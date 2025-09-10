@@ -1,0 +1,85 @@
+<program> ::= <package_decl> <imports> <decls>
+
+<package_decl> ::= "package" <ident>
+
+<imports> ::= <import_decl> <imports> | <empty>
+<import_decl> ::= "import" <import_spec>
+<import_spec> ::= <string> | "(" <import_list> ")"
+<import_list> ::= <string> <import_list> | <empty>
+
+<decls> ::= <decl> <decls> | <empty>
+<decl> ::= <var_decl> | <func_decl>
+
+<var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
+
+<type> ::= "int" | "bool" | "string" | "float64" | "chan" <type> | "[" "]" <type> | "sync.Mutex" | "sync.WaitGroup" | <ident>
+
+<func_decl> ::= "func" <ident> "(" <params> ")" <type> <block> | "func" <ident> "(" <params> ")" <block>
+
+<params> ::= <param_list> | <empty>
+<param_list> ::= <param> | <param> "," <param_list>
+<param> ::= <ident> <type>
+
+<block> ::= "{" <stmts> "}"
+<stmts> ::= <stmt> <stmts> | <empty>
+
+<stmt> ::= <var_decl> | <short_var_decl> | <expr> | <go_stmt> | <send_stmt> | <assign_stmt> | <if_stmt> | <for_stmt> | <switch_stmt> | <select_stmt> | <return_stmt>
+
+<go_stmt> ::= "go" <expr>
+<send_stmt> ::= <ident> "<-" <expr>
+<assign_stmt> ::= <ident> "=" <expr>
+<short_var_decl> ::= <ident> ":=" <expr>
+<if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "else" <block>
+<for_stmt> ::= "for" <block> | "for" <expr> <block> | "for" <range_clause> <block>
+<switch_stmt> ::= "switch" <expr> "{" <cases> "}" | "switch" "{" <cases> "}"
+<select_stmt> ::= "select" "{" <select_cases> "}"
+<return_stmt> ::= "return" | "return" <expr>
+
+<range_clause> ::= <ident> ":=" "range" <expr> | <ident> "," <ident> ":=" "range" <expr>
+
+<cases> ::= <case> <cases> | <empty>
+<case> ::= "case" <expr> ":" <stmts> | "default" ":" <stmts>
+
+<select_cases> ::= <select_case> <select_cases> | <empty>
+<select_case> ::= "case" <channel_op> ":" <stmts> | "default" ":" <stmts>
+<channel_op> ::= <chan_recv> | <send_stmt> | <ident> ":=" <chan_recv>
+<chan_recv> ::= "<-" <ident>
+
+<expr> ::= <or_expr>
+
+<or_expr> ::= <and_expr> | <or_expr> "||" <and_expr>
+<and_expr> ::= <eq_expr> | <and_expr> "&&" <eq_expr>
+<eq_expr> ::= <rel_expr> | <eq_expr> "==" <rel_expr> | <eq_expr> "!=" <rel_expr>
+<rel_expr> ::= <add_expr> | <rel_expr> "<" <add_expr> | <rel_expr> ">" <add_expr>
+<add_expr> ::= <mul_expr> | <add_expr> "+" <mul_expr> | <add_expr> "-" <mul_expr>
+<mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr>
+
+<unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <postfix_expr>
+<postfix_expr> ::= <primary_expr> | <postfix_expr> "." <ident>
+<primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <chan_recv> | "(" <expr> ")"
+
+<call_expr> ::= <ident> "(" <args> ")"
+<args> ::= <arg_list> | <empty>
+<arg_list> ::= <expr> | <expr> "," <arg_list>
+
+<chan_expr> ::= "make" "(" "chan" <type> ")" | "make" "(" "chan" <type> "," <expr> ")"
+
+<slice_literal> ::= "[" "]" <type> "{" <elem_list> "}"
+<elem_list> ::= <expr_list> | <empty>
+<expr_list> ::= <expr> | <expr> "," <expr_list>
+
+<literal> ::= <int> | <string> | "true" | "false" | <float>
+
+<ident> ::= <letter> | <letter> <ident_rest>
+<ident_rest> ::= <letter> <ident_rest> | <digit> <ident_rest> | <empty>
+
+<int> ::= <digit> | <digit> <int>
+<float> ::= <int> "." <int>
+<string> ::= '"' <chars> '"'
+<chars> ::= <char> <chars> | <empty>
+
+<letter> ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" | "_"
+<digit> ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+<char> ::= <letter> | <digit> | " " | "!" | "#" | "$" | "%" | "&" | "'" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
+
+<empty> ::=

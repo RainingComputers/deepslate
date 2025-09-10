@@ -1,0 +1,1283 @@
+package dupher
+
+import (
+	"strings"
+	"testing"
+)
+
+type TestCase struct {
+	name        string
+	input       string
+	want        any
+	wantErr     bool
+	wantErrMsg  string
+	wantErrLine int
+	wantErrCol  int
+}
+
+func isEqualWant(a, b any) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	switch av := a.(type) {
+	case Node:
+		if bv, ok := b.(Node); ok {
+			return IsEqual(av, bv)
+		}
+
+	case []StmtNode:
+		if bv, ok := b.([]StmtNode); ok {
+			if len(av) != len(bv) {
+				return false
+			}
+
+			for i := range av {
+				if !IsEqual(av[i], bv[i]) {
+					return false
+				}
+			}
+
+			return true
+		}
+	}
+	return false
+}
+
+func runTests(t *testing.T, tests []TestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input := tt.input
+			if wrap != nil {
+				input = wrap(tt.input)
+			}
+
+			p := NewParser(strings.NewReader(input))
+			got, err := p.Parse()
+
+			if tt.wantErr || tt.wantErrMsg != "" {
+				if err == nil {
+					t.Errorf("Expected error but got nil")
+					return
+				}
+
+				parseErr, ok := err.(*ParseError)
+
+				if !ok {
+					t.Errorf("Expected ParseError, got %T", err)
+					return
+				}
+
+				if tt.wantErrMsg != "" && !strings.Contains(parseErr.Message, tt.wantErrMsg) {
+					t.Errorf("Error message = %q, want containing %q", parseErr.Message, tt.wantErrMsg)
+				}
+
+				if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
+					t.Errorf("Error line = %d, want %d", parseErr.Line, tt.wantErrLine)
+				}
+
+				if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
+					t.Errorf("Error column = %d, want %d", parseErr.Column, tt.wantErrCol)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Parse() error = %v", err)
+			}
+
+			var actual any
+			if unwrap != nil {
+				actual = unwrap(got)
+			} else {
+				actual = got
+			}
+
+			if tt.want != nil && !isEqualWant(actual, tt.want) {
+				t.Errorf("Got %v, want %v", actual, tt.want)
+			}
+		})
+	}
+}
+
+func TestPackageDecl(t *testing.T) {
+	tests := []TestCase{
+		{
+			name:  "simple package declaration",
+			input: "package main",
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls:       []DeclNode{},
+			},
+		},
+		{
+			name:  "package with custom name",
+			input: "package mypackage",
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "mypackage"},
+				Imports:     []ImportDeclNode{},
+				Decls:       []DeclNode{},
+			},
+		},
+		{
+			name:    "missing package keyword",
+			input:   "main",
+			wantErr: true,
+		},
+		{
+			name:    "missing package name",
+			input:   "package",
+			wantErr: true,
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestImports(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "single import",
+			input: `package main
+import "fmt"`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{{Specs: []string{"fmt"}}},
+				Decls:       []DeclNode{},
+			},
+		},
+		{
+			name: "multiple single imports",
+			input: `package main
+import "fmt"
+import "strings"`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports: []ImportDeclNode{
+					{Specs: []string{"fmt"}},
+					{Specs: []string{"strings"}},
+				},
+				Decls: []DeclNode{},
+			},
+		},
+		{
+			name: "grouped imports",
+			input: `package main
+import (
+	"fmt"
+	"strings"
+	"io"
+)`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{{Specs: []string{"fmt", "strings", "io"}}},
+				Decls:       []DeclNode{},
+			},
+		},
+		{
+			name:  "no imports",
+			input: "package main",
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls:       []DeclNode{},
+			},
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestVarDecl(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "var declaration without init",
+			input: `package main
+var x int`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+				},
+			},
+		},
+		{
+			name: "var declaration with init",
+			input: `package main
+var x int = 42`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "x",
+						Type: &BasicTypeNode{Name: "int"},
+						Init: &BasicLitNode{Kind: INT, Value: "42"},
+					},
+				},
+			},
+		},
+		{
+			name: "multiple var declarations",
+			input: `package main
+var x int
+var y bool = true
+var z string = "hello"`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+					&VarDeclNode{
+						Name: "y",
+						Type: &BasicTypeNode{Name: "bool"},
+						Init: &BasicLitNode{Kind: BOOL, Value: "true"},
+					},
+					&VarDeclNode{
+						Name: "z",
+						Type: &BasicTypeNode{Name: "string"},
+						Init: &BasicLitNode{Kind: STRING, Value: "hello"},
+					},
+				},
+			},
+		},
+		{
+			name: "var with channel type",
+			input: `package main
+var ch chan int`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "ch",
+						Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+					},
+				},
+			},
+		},
+		{
+			name: "var with int type",
+			input: `package main
+var m int`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "m",
+						Type: &BasicTypeNode{Name: "int"},
+					},
+				},
+			},
+		},
+		{
+			name: "var with slice type",
+			input: `package main
+var items []int`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "items",
+						Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+					},
+				},
+			},
+		},
+		{
+			name: "var with nested slice type",
+			input: `package main
+var matrix [][]string`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "matrix",
+						Type: &SliceTypeNode{
+							Elem: &SliceTypeNode{
+								Elem: &BasicTypeNode{Name: "string"},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "var with user-defined type",
+			input: `package main
+var person Person`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "person",
+						Type: &UserTypeNode{Name: "Person"},
+					},
+				},
+			},
+		},
+		{
+			name: "var with imported type",
+			input: `package main
+var client http.Client`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&VarDeclNode{
+						Name: "client",
+						Type: &UserTypeNode{Name: "http.Client"},
+					},
+				},
+			},
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestFuncDecl(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "function with no params and no return",
+			input: `package main
+func foo() {
+}`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&FuncDeclNode{
+						Name:   "foo",
+						Params: nil,
+						Body:   &BlockNode{Stmts: []StmtNode{}},
+					},
+				},
+			},
+		},
+		{
+			name: "function with params and return type",
+			input: `package main
+func add(x int, y int) int {
+	return x
+}`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&FuncDeclNode{
+						Name: "add",
+						Params: []*ParamNode{
+							{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+							{Name: "y", Type: &BasicTypeNode{Name: "int"}},
+						},
+						Result: &BasicTypeNode{Name: "int"},
+						Body: &BlockNode{
+							Stmts: []StmtNode{
+								&ReturnStmtNode{Result: &IdentNode{Name: "x"}},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "function with single param",
+			input: `package main
+func print(msg string) {
+}`,
+			want: &ProgramNode{
+				PackageDecl: &PackageDeclNode{Name: "main"},
+				Imports:     []ImportDeclNode{},
+				Decls: []DeclNode{
+					&FuncDeclNode{
+						Name: "print",
+						Params: []*ParamNode{
+							{Name: "msg", Type: &BasicTypeNode{Name: "string"}},
+						},
+						Body: &BlockNode{Stmts: []StmtNode{}},
+					},
+				},
+			},
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestStatements(t *testing.T) {
+	wrapStmt := func(input string) string {
+		return "package main\nfunc test() {\n" + input + "\n}"
+	}
+
+	unwrapStmt := func(prog *ProgramNode) interface{} {
+		if len(prog.Decls) == 0 {
+			return []StmtNode{}
+		}
+		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		if !ok {
+			return []StmtNode{}
+		}
+		return funcDecl.Body.Stmts
+	}
+
+	tests := []TestCase{
+		{
+			name:  "go statement",
+			input: "go foo()",
+			want: []StmtNode{
+				&GoStmtNode{Call: &CallExprNode{Fun: "foo", Args: nil}},
+			},
+		},
+		{
+			name:  "send statement with channel",
+			input: "ch <- 42",
+			want: []StmtNode{
+				&SendStmtNode{
+					Chan:  &IdentNode{Name: "ch"},
+					Value: &BasicLitNode{Kind: INT, Value: "42"},
+				},
+			},
+		},
+		{
+			name:  "assignment statement",
+			input: "x = 10",
+			want: []StmtNode{
+				&AssignStmtNode{
+					Lhs: "x",
+					Rhs: &BasicLitNode{Kind: INT, Value: "10"},
+				},
+			},
+		},
+		{
+			name:  "channel receive as expression statement",
+			input: "<-ch",
+			want: []StmtNode{
+				&ExprStmtNode{
+					X: &ChanRecvNode{
+						Chan: &IdentNode{Name: "ch"},
+					},
+				},
+			},
+		},
+		{
+			name: "if statement without else",
+			input: `if x {
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Then: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "if statement with else",
+			input: `if x {
+} else {
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Then: &BlockNode{Stmts: []StmtNode{}},
+					Else: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "for loop with condition",
+			input: `for x {
+}`,
+			want: []StmtNode{
+				&ForStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Body: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "infinite for loop",
+			input: `for {
+}`,
+			want: []StmtNode{
+				&ForStmtNode{
+					Body: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "for range with single var",
+			input: `for i := range items {
+}`,
+			want: []StmtNode{
+				&ForStmtNode{
+					Range: &RangeClauseNode{
+						Key: "i",
+						X:   &IdentNode{Name: "items"},
+					},
+					Body: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "for range with two vars",
+			input: `for k, v := range items {
+}`,
+			want: []StmtNode{
+				&ForStmtNode{
+					Range: &RangeClauseNode{
+						Key:   "k",
+						Value: "v",
+						X:     &IdentNode{Name: "items"},
+					},
+					Body: &BlockNode{Stmts: []StmtNode{}},
+				},
+			},
+		},
+		{
+			name: "switch with expression",
+			input: `switch x {
+case 1:
+case 2:
+default:
+}`,
+			want: []StmtNode{
+				&SwitchStmtNode{
+					Tag: &IdentNode{Name: "x"},
+					Cases: []*CaseClauseNode{
+						{List: &BasicLitNode{Kind: INT, Value: "1"}, Body: []StmtNode{}},
+						{List: &BasicLitNode{Kind: INT, Value: "2"}, Body: []StmtNode{}},
+						{Default: true, Body: []StmtNode{}},
+					},
+				},
+			},
+		},
+		{
+			name: "switch without expression",
+			input: `switch {
+case true:
+}`,
+			want: []StmtNode{
+				&SwitchStmtNode{
+					Cases: []*CaseClauseNode{
+						{List: &BasicLitNode{Kind: BOOL, Value: "true"}, Body: []StmtNode{}},
+					},
+				},
+			},
+		},
+		{
+			name: "select statement",
+			input: `select {
+case <-ch:
+case ch <- 42:
+case x := <-ch2:
+default:
+}`,
+			want: []StmtNode{
+				&SelectStmtNode{
+					Cases: []*CaseClauseNode{
+						{List: &ChanRecvNode{Chan: &IdentNode{Name: "ch"}}, Body: []StmtNode{}},
+						{List: &SendStmtNode{Chan: &IdentNode{Name: "ch"}, Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
+						{List: &ShortVarDeclNode{Name: "x", Init: &ChanRecvNode{Chan: &IdentNode{Name: "ch2"}}}, Body: []StmtNode{}},
+						{Default: true, Body: []StmtNode{}},
+					},
+				},
+			},
+		},
+		{
+			name:  "return without value",
+			input: "return",
+			want: []StmtNode{
+				&ReturnStmtNode{},
+			},
+		},
+		{
+			name:  "return with value",
+			input: "return 42",
+			want: []StmtNode{
+				&ReturnStmtNode{Result: &BasicLitNode{Kind: INT, Value: "42"}},
+			},
+		},
+	}
+
+	runTests(t, tests, wrapStmt, unwrapStmt)
+}
+
+func TestStatementsErrors(t *testing.T) {
+	wrapStmt := func(input string) string {
+		return "package main\nfunc test() {\n" + input + "\n}"
+	}
+
+	tests := []TestCase{
+		{
+			name: "select with invalid identifier case",
+			input: `select {
+case x:
+}`,
+			wantErrMsg: "expected channel operation",
+		},
+	}
+
+	runTests(t, tests, wrapStmt, nil)
+}
+
+func TestExpressions(t *testing.T) {
+	wrapExpr := func(input string) string {
+		return "package main\nfunc test() {\n" + input + "\n}"
+	}
+
+	unwrapExpr := func(prog *ProgramNode) interface{} {
+		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		if !ok {
+			return nil
+		}
+
+		if len(funcDecl.Body.Stmts) != 1 {
+			return nil
+		}
+
+		exprStmt, ok := funcDecl.Body.Stmts[0].(*ExprStmtNode)
+		if !ok {
+			return nil
+		}
+
+		return exprStmt.X
+	}
+
+	tests := []TestCase{
+		{
+			name:  "identifier",
+			input: "x",
+			want:  &IdentNode{Name: "x"},
+		},
+		{
+			name:  "int literal",
+			input: "42",
+			want:  &BasicLitNode{Kind: INT, Value: "42"},
+		},
+		{
+			name:  "float literal",
+			input: "3.14",
+			want:  &BasicLitNode{Kind: FLOAT, Value: "3.14"},
+		},
+		{
+			name:  "string literal",
+			input: `"hello"`,
+			want:  &BasicLitNode{Kind: STRING, Value: "hello"},
+		},
+		{
+			name:  "bool true",
+			input: "true",
+			want:  &BasicLitNode{Kind: BOOL, Value: "true"},
+		},
+		{
+			name:  "bool false",
+			input: "false",
+			want:  &BasicLitNode{Kind: BOOL, Value: "false"},
+		},
+		{
+			name:  "binary expr add",
+			input: "x + y",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "+",
+				Y:  &IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "binary expr multiply",
+			input: "x * y",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "*",
+				Y:  &IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "binary expr precedence",
+			input: "x + y * z",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "+",
+				Y: &BinaryExprNode{
+					X:  &IdentNode{Name: "y"},
+					Op: "*",
+					Y:  &IdentNode{Name: "z"},
+				},
+			},
+		},
+		{
+			name:  "comparison equal",
+			input: "x == y",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "==",
+				Y:  &IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "logical and",
+			input: "x && y",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "&&",
+				Y:  &IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "unary not",
+			input: "!x",
+			want: &UnaryExprNode{
+				Op: "!",
+				X:  &IdentNode{Name: "x"},
+			},
+		},
+		{
+			name:  "unary minus",
+			input: "-42",
+			want: &UnaryExprNode{
+				Op: "-",
+				X:  &BasicLitNode{Kind: INT, Value: "42"},
+			},
+		},
+		{
+			name:  "channel receive",
+			input: "x + (<-ch)",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "+",
+				Y: &ChanRecvNode{
+					Chan: &IdentNode{Name: "ch"},
+				},
+			},
+		},
+		{
+			name:  "function call no args",
+			input: "foo()",
+			want:  &CallExprNode{Fun: "foo", Args: nil},
+		},
+		{
+			name:  "function call one arg",
+			input: "foo(42)",
+			want: &CallExprNode{
+				Fun:  "foo",
+				Args: []ExprNode{&BasicLitNode{Kind: INT, Value: "42"}},
+			},
+		},
+		{
+			name:  "function call multiple args",
+			input: "foo(x, y, 42)",
+			want: &CallExprNode{
+				Fun: "foo",
+				Args: []ExprNode{
+					&IdentNode{Name: "x"},
+					&IdentNode{Name: "y"},
+					&BasicLitNode{Kind: INT, Value: "42"},
+				},
+			},
+		},
+		{
+			name:  "make chan without size",
+			input: "make(chan int)",
+			want: &ChanExprNode{
+				Type: &BasicTypeNode{Name: "int"},
+			},
+		},
+		{
+			name:  "make chan with size",
+			input: "make(chan string, 10)",
+			want: &ChanExprNode{
+				Type: &BasicTypeNode{Name: "string"},
+				Size: &BasicLitNode{Kind: INT, Value: "10"},
+			},
+		},
+		{
+			name:  "slice literal empty",
+			input: "[]int{}",
+			want: &SliceLiteralNode{
+				Type:  &BasicTypeNode{Name: "int"},
+				Elems: nil,
+			},
+		},
+		{
+			name:  "slice literal with elements",
+			input: "[]int{1, 2, 3}",
+			want: &SliceLiteralNode{
+				Type: &BasicTypeNode{Name: "int"},
+				Elems: []ExprNode{
+					&BasicLitNode{Kind: INT, Value: "1"},
+					&BasicLitNode{Kind: INT, Value: "2"},
+					&BasicLitNode{Kind: INT, Value: "3"},
+				},
+			},
+		},
+		{
+			name:  "parentheses override multiplication",
+			input: "(x + y) * z",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X:  &IdentNode{Name: "x"},
+					Op: "+",
+					Y:  &IdentNode{Name: "y"},
+				},
+				Op: "*",
+				Y:  &IdentNode{Name: "z"},
+			},
+		},
+		{
+			name:  "multiplication binds tighter than addition",
+			input: "x + y * z + w",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X:  &IdentNode{Name: "x"},
+					Op: "+",
+					Y: &BinaryExprNode{
+						X:  &IdentNode{Name: "y"},
+						Op: "*",
+						Y:  &IdentNode{Name: "z"},
+					},
+				},
+				Op: "+",
+				Y:  &IdentNode{Name: "w"},
+			},
+		},
+		{
+			name:  "logical and binds tighter than logical or",
+			input: "x || y && z",
+			want: &BinaryExprNode{
+				X:  &IdentNode{Name: "x"},
+				Op: "||",
+				Y: &BinaryExprNode{
+					X:  &IdentNode{Name: "y"},
+					Op: "&&",
+					Y:  &IdentNode{Name: "z"},
+				},
+			},
+		},
+		{
+			name:  "comparison binds tighter than logical and",
+			input: "x < y && z > w",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X:  &IdentNode{Name: "x"},
+					Op: "<",
+					Y:  &IdentNode{Name: "y"},
+				},
+				Op: "&&",
+				Y: &BinaryExprNode{
+					X:  &IdentNode{Name: "z"},
+					Op: ">",
+					Y:  &IdentNode{Name: "w"},
+				},
+			},
+		},
+		{
+			name:  "complex expression",
+			input: "x + y * z == w && a || b",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X: &BinaryExprNode{
+						X: &BinaryExprNode{
+							X:  &IdentNode{Name: "x"},
+							Op: "+",
+							Y: &BinaryExprNode{
+								X:  &IdentNode{Name: "y"},
+								Op: "*",
+								Y:  &IdentNode{Name: "z"},
+							},
+						},
+						Op: "==",
+						Y:  &IdentNode{Name: "w"},
+					},
+					Op: "&&",
+					Y:  &IdentNode{Name: "a"},
+				},
+				Op: "||",
+				Y:  &IdentNode{Name: "b"},
+			},
+		},
+		{
+			name:  "parentheses simple grouping",
+			input: "(x)",
+			want:  &IdentNode{Name: "x"},
+		},
+		{
+			name:  "parentheses nested grouping",
+			input: "((x + y) * z)",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X:  &IdentNode{Name: "x"},
+					Op: "+",
+					Y:  &IdentNode{Name: "y"},
+				},
+				Op: "*",
+				Y:  &IdentNode{Name: "z"},
+			},
+		},
+		{
+			name:  "parentheses mixed with operations",
+			input: "(x + y) * (z - w)",
+			want: &BinaryExprNode{
+				X: &BinaryExprNode{
+					X:  &IdentNode{Name: "x"},
+					Op: "+",
+					Y:  &IdentNode{Name: "y"},
+				},
+				Op: "*",
+				Y: &BinaryExprNode{
+					X:  &IdentNode{Name: "z"},
+					Op: "-",
+					Y:  &IdentNode{Name: "w"},
+				},
+			},
+		},
+		{
+			name:  "parentheses with function calls",
+			input: "foo((x + y), z)",
+			want: &CallExprNode{
+				Fun: "foo",
+				Args: []ExprNode{
+					&BinaryExprNode{
+						X:  &IdentNode{Name: "x"},
+						Op: "+",
+						Y:  &IdentNode{Name: "y"},
+					},
+					&IdentNode{Name: "z"},
+				},
+			},
+		},
+		{
+			name:  "parentheses with channel receive",
+			input: "(<-ch) + x",
+			want: &BinaryExprNode{
+				X: &ChanRecvNode{
+					Chan: &IdentNode{Name: "ch"},
+				},
+				Op: "+",
+				Y:  &IdentNode{Name: "x"},
+			},
+		},
+		{
+			name:  "field access",
+			input: "person.name",
+			want: &SelectorNode{
+				X:        &IdentNode{Name: "person", Position: 8},
+				Field:    "name",
+				Position: 8,
+			},
+		},
+		{
+			name:  "chained field access",
+			input: "config.server.port",
+			want: &SelectorNode{
+				X: &SelectorNode{
+					X:        &IdentNode{Name: "config", Position: 8},
+					Field:    "server",
+					Position: 8,
+				},
+				Field:    "port",
+				Position: 8,
+			},
+		},
+		{
+			name:  "method call on field",
+			input: "obj.method()",
+			want: &CallExprNode{
+				Fun:      "method",
+				Args:     nil,
+				Position: 8,
+			},
+		},
+	}
+
+	runTests(t, tests, wrapExpr, unwrapExpr)
+}
+
+func TestAllTypes(t *testing.T) {
+	wrapType := func(input string) string {
+		return "package main\nvar x " + input
+	}
+
+	unwrapType := func(prog *ProgramNode) interface{} {
+		if len(prog.Decls) == 0 {
+			return nil
+		}
+		varDecl, ok := prog.Decls[0].(*VarDeclNode)
+		if !ok {
+			return nil
+		}
+		return varDecl.Type
+	}
+
+	tests := []TestCase{
+		{
+			name:  "int type",
+			input: "int",
+			want:  &BasicTypeNode{Name: "int"},
+		},
+		{
+			name:  "bool type",
+			input: "bool",
+			want:  &BasicTypeNode{Name: "bool"},
+		},
+		{
+			name:  "string type",
+			input: "string",
+			want:  &BasicTypeNode{Name: "string"},
+		},
+		{
+			name:  "float64 type",
+			input: "float64",
+			want:  &BasicTypeNode{Name: "float64"},
+		},
+		{
+			name:  "sync.Mutex type",
+			input: "sync.Mutex",
+			want:  &BasicTypeNode{Name: "sync.Mutex"},
+		},
+		{
+			name:  "sync.WaitGroup type",
+			input: "sync.WaitGroup",
+			want:  &BasicTypeNode{Name: "sync.WaitGroup"},
+		},
+		{
+			name:  "channel type",
+			input: "chan int",
+			want:  &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+		},
+		{
+			name:  "nested channel type",
+			input: "chan chan bool",
+			want:  &ChanTypeNode{Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "bool"}}},
+		},
+		{
+			name:  "slice type",
+			input: "[]int",
+			want:  &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+		},
+		{
+			name:  "nested slice type",
+			input: "[][]bool",
+			want:  &SliceTypeNode{Elem: &SliceTypeNode{Elem: &BasicTypeNode{Name: "bool"}}},
+		},
+		{
+			name:  "slice of channels",
+			input: "[]chan string",
+			want:  &SliceTypeNode{Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "string"}}},
+		},
+		{
+			name:  "user-defined type",
+			input: "MyStruct",
+			want:  &UserTypeNode{Name: "MyStruct"},
+		},
+		{
+			name:  "imported type",
+			input: "http.Client",
+			want:  &UserTypeNode{Name: "http.Client"},
+		},
+		{
+			name:  "slice of user type",
+			input: "[]Person",
+			want:  &SliceTypeNode{Elem: &UserTypeNode{Name: "Person"}},
+		},
+		{
+			name:  "channel of user type",
+			input: "chan Message",
+			want:  &ChanTypeNode{Elem: &UserTypeNode{Name: "Message"}},
+		},
+	}
+
+	runTests(t, tests, wrapType, unwrapType)
+}
+
+func TestCompletePrograms(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "hello world program",
+			input: `package main
+import "fmt"
+func main() {
+	fmt.Println("Hello, World!")
+}`,
+		},
+		{
+			name: "program with variables and functions",
+			input: `package main
+import (
+	"fmt"
+	"sync"
+)
+var wg sync.WaitGroup
+var counter int
+func increment() {
+	counter = counter + 1
+}
+func main() {
+	for counter < 10 {
+		go increment()
+	}
+}`,
+		},
+		{
+			name: "program with channels",
+			input: `package main
+var ch chan int
+func sender() {
+	ch <- 42
+}
+func receiver() {
+	var x int
+	x = (<-ch)
+}
+func main() {
+	ch = make(chan int)
+	go sender()
+	go receiver()
+}`,
+		},
+		{
+			name: "program with switch and select",
+			input: `package main
+var ch chan int
+func test(x int) {
+	switch x {
+	case 1:
+	default:
+	}
+	
+	select {
+	case (<-ch):
+	default:
+	}
+}`,
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestComplexNesting(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "complex nested structure",
+			input: `package main
+var items []int
+var ch chan int
+func complex() {
+	for i, v := range items {
+		if i > 10 {
+			switch i {
+			case 20:
+				for {
+					select {
+					case (<-ch):
+						if v == 0 {
+							return
+						} else {
+							ch <- v + 1
+						}
+					default:
+						return
+					}
+				}
+			default:
+				return
+			}
+		}
+	}
+}`,
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestParseErrors(t *testing.T) {
+	tests := []TestCase{
+		{
+			name:        "missing package name",
+			input:       "package",
+			wantErrMsg:  "expected identifier",
+			wantErrLine: 1,
+		},
+		{
+			name:        "invalid token in expression",
+			input:       "package main\nfunc test() {\n@\n}",
+			wantErrMsg:  "unexpected token",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing closing brace",
+			input:       "package main\nfunc test() {",
+			wantErrMsg:  "expected '}'",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing type in var decl",
+			input:       "package main\nvar x",
+			wantErrMsg:  "expected type",
+			wantErrLine: 2,
+		},
+		{
+			name:        "invalid function declaration",
+			input:       "package main\nfunc () {}",
+			wantErrMsg:  "expected identifier",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing expression in return",
+			input:       "package main\nfunc test() int {\nreturn\n}",
+			wantErrMsg:  "",
+			wantErrLine: 3,
+		},
+		{
+			name:        "invalid import spec",
+			input:       "package main\nimport 123",
+			wantErrMsg:  "expected",
+			wantErrLine: 2,
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+}
+
+func TestErrorFormatting(t *testing.T) {
+	tests := []TestCase{
+		{
+			name: "error formatting with caret",
+			input: `package main
+func test() {
+	x = @
+}`,
+			wantErrMsg: "unexpected token",
+		},
+	}
+
+	runTests(t, tests, nil, nil)
+
+	p := NewParser(strings.NewReader(tests[0].input))
+	_, err := p.Parse()
+
+	parseErr := err.(*ParseError)
+	errStr := parseErr.Error()
+
+	if !strings.Contains(errStr, "^") {
+		t.Errorf("Error string doesn't contain position marker (^)")
+	}
+
+	if !strings.Contains(errStr, "x = @") {
+		t.Errorf("Error string doesn't contain the problematic line")
+	}
+
+}
