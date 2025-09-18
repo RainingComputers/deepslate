@@ -56,7 +56,7 @@ func runTests(t *testing.T, tests []TestCase, wrap func(string) string, unwrap f
 				input = wrap(tt.input)
 			}
 
-			p := NewParser(strings.NewReader(input))
+			p := NewParser(input)
 			got, err := p.Parse()
 
 			if tt.wantErr || tt.wantErrMsg != "" {
@@ -1181,7 +1181,7 @@ func complex() {
 			case 20:
 				for {
 					select {
-					case (<-ch):
+					case <-ch:
 						if v == 0 {
 							return
 						} else {
@@ -1266,7 +1266,7 @@ func test() {
 
 	runTests(t, tests, nil, nil)
 
-	p := NewParser(strings.NewReader(tests[0].input))
+	p := NewParser(tests[0].input)
 	_, err := p.Parse()
 
 	parseErr := err.(*ParseError)
