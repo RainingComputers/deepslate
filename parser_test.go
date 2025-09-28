@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-type TestCase struct {
+type ParseTestCase struct {
 	name        string
 	input       string
 	want        any
@@ -48,7 +48,7 @@ func isEqualWant(a, b any) bool {
 	return false
 }
 
-func runTests(t *testing.T, tests []TestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
+func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			input := tt.input
@@ -106,7 +106,7 @@ func runTests(t *testing.T, tests []TestCase, wrap func(string) string, unwrap f
 }
 
 func TestPackageDecl(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name:  "simple package declaration",
 			input: "package main",
@@ -137,11 +137,11 @@ func TestPackageDecl(t *testing.T) {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestImports(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "single import",
 			input: `package main
@@ -191,164 +191,132 @@ import (
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestVarDecl(t *testing.T) {
-	tests := []TestCase{
+	wrapStmt := func(input string) string {
+		return "package main\nfunc test() {\n" + input + "\n}"
+	}
+
+	unwrapStmt := func(prog *ProgramNode) interface{} {
+		if len(prog.Decls) == 0 {
+			return []StmtNode{}
+		}
+		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		if !ok {
+			return []StmtNode{}
+		}
+		return funcDecl.Body.Stmts
+	}
+
+	tests := []ParseTestCase{
 		{
-			name: "var declaration without init",
-			input: `package main
-var x int`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+			name:  "var declaration without init",
+			input: "var x int",
+			want: []StmtNode{
+				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+			},
+		},
+		{
+			name:  "var declaration with init",
+			input: "var x int = 42",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "x",
+					Type: &BasicTypeNode{Name: "int"},
+					Init: &BasicLitNode{Kind: INT, Value: "42"},
 				},
 			},
 		},
 		{
-			name: "var declaration with init",
-			input: `package main
-var x int = 42`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "x",
-						Type: &BasicTypeNode{Name: "int"},
-						Init: &BasicLitNode{Kind: INT, Value: "42"},
-					},
+			name:  "multiple var declarations",
+			input: "var x int\nvar y bool = true\nvar z string = \"hello\"",
+			want: []StmtNode{
+				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+				&VarDeclNode{
+					Name: "y",
+					Type: &BasicTypeNode{Name: "bool"},
+					Init: &BasicLitNode{Kind: BOOL, Value: "true"},
+				},
+				&VarDeclNode{
+					Name: "z",
+					Type: &BasicTypeNode{Name: "string"},
+					Init: &BasicLitNode{Kind: STRING, Value: "hello"},
 				},
 			},
 		},
 		{
-			name: "multiple var declarations",
-			input: `package main
-var x int
-var y bool = true
-var z string = "hello"`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
-					&VarDeclNode{
-						Name: "y",
-						Type: &BasicTypeNode{Name: "bool"},
-						Init: &BasicLitNode{Kind: BOOL, Value: "true"},
-					},
-					&VarDeclNode{
-						Name: "z",
-						Type: &BasicTypeNode{Name: "string"},
-						Init: &BasicLitNode{Kind: STRING, Value: "hello"},
-					},
+			name:  "var with channel type",
+			input: "var ch chan int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "ch",
+					Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
 				},
 			},
 		},
 		{
-			name: "var with channel type",
-			input: `package main
-var ch chan int`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "ch",
-						Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
-					},
+			name:  "var with int type",
+			input: "var m int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "m",
+					Type: &BasicTypeNode{Name: "int"},
 				},
 			},
 		},
 		{
-			name: "var with int type",
-			input: `package main
-var m int`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "m",
-						Type: &BasicTypeNode{Name: "int"},
-					},
+			name:  "var with slice type",
+			input: "var items []int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "items",
+					Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
 				},
 			},
 		},
 		{
-			name: "var with slice type",
-			input: `package main
-var items []int`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "items",
-						Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
-					},
-				},
-			},
-		},
-		{
-			name: "var with nested slice type",
-			input: `package main
-var matrix [][]string`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "matrix",
-						Type: &SliceTypeNode{
-							Elem: &SliceTypeNode{
-								Elem: &BasicTypeNode{Name: "string"},
-							},
+			name:  "var with nested slice type",
+			input: "var matrix [][]string",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "matrix",
+					Type: &SliceTypeNode{
+						Elem: &SliceTypeNode{
+							Elem: &BasicTypeNode{Name: "string"},
 						},
 					},
 				},
 			},
 		},
 		{
-			name: "var with user-defined type",
-			input: `package main
-var person Person`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "person",
-						Type: &UserTypeNode{Name: "Person"},
-					},
+			name:  "var with user-defined type",
+			input: "var person Person",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "person",
+					Type: &UserTypeNode{Name: "Person"},
 				},
 			},
 		},
 		{
-			name: "var with imported type",
-			input: `package main
-var client http.Client`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&VarDeclNode{
-						Name: "client",
-						Type: &UserTypeNode{Name: "http.Client"},
-					},
+			name:  "var with imported type",
+			input: "var client http.Client",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "client",
+					Type: &UserTypeNode{Name: "http.Client"},
 				},
 			},
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
 func TestFuncDecl(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "function with no params and no return",
 			input: `package main
@@ -413,7 +381,7 @@ func print(msg string) {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestStatements(t *testing.T) {
@@ -432,7 +400,7 @@ func TestStatements(t *testing.T) {
 		return funcDecl.Body.Stmts
 	}
 
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name:  "go statement",
 			input: "go foo()",
@@ -586,10 +554,10 @@ default:
 }`,
 			want: []StmtNode{
 				&SelectStmtNode{
-					Cases: []*CaseClauseNode{
-						{List: &ChanRecvNode{Chan: &IdentNode{Name: "ch"}}, Body: []StmtNode{}},
-						{List: &SendStmtNode{Chan: &IdentNode{Name: "ch"}, Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
-						{List: &ShortVarDeclNode{Name: "x", Init: &ChanRecvNode{Chan: &IdentNode{Name: "ch2"}}}, Body: []StmtNode{}},
+					Cases: []*SelectCaseNode{
+						{Op: &ChanRecvOpNode{Chan: &IdentNode{Name: "ch"}}, Body: []StmtNode{}},
+						{Op: &ChanSendOpNode{Chan: &IdentNode{Name: "ch"}, Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
+						{Op: &ChanRecvAssignOpNode{Name: "x", Chan: &IdentNode{Name: "ch2"}}, Body: []StmtNode{}},
 						{Default: true, Body: []StmtNode{}},
 					},
 				},
@@ -611,7 +579,7 @@ default:
 		},
 	}
 
-	runTests(t, tests, wrapStmt, unwrapStmt)
+	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
 func TestStatementsErrors(t *testing.T) {
@@ -619,7 +587,7 @@ func TestStatementsErrors(t *testing.T) {
 		return "package main\nfunc test() {\n" + input + "\n}"
 	}
 
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "select with invalid identifier case",
 			input: `select {
@@ -629,7 +597,7 @@ case x:
 		},
 	}
 
-	runTests(t, tests, wrapStmt, nil)
+	runParserTests(t, tests, wrapStmt, nil)
 }
 
 func TestExpressions(t *testing.T) {
@@ -655,7 +623,7 @@ func TestExpressions(t *testing.T) {
 		return exprStmt.X
 	}
 
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name:  "identifier",
 			input: "x",
@@ -968,59 +936,32 @@ func TestExpressions(t *testing.T) {
 				Y:  &IdentNode{Name: "x"},
 			},
 		},
-		{
-			name:  "field access",
-			input: "person.name",
-			want: &SelectorNode{
-				X:        &IdentNode{Name: "person", Position: 8},
-				Field:    "name",
-				Position: 8,
-			},
-		},
-		{
-			name:  "chained field access",
-			input: "config.server.port",
-			want: &SelectorNode{
-				X: &SelectorNode{
-					X:        &IdentNode{Name: "config", Position: 8},
-					Field:    "server",
-					Position: 8,
-				},
-				Field:    "port",
-				Position: 8,
-			},
-		},
-		{
-			name:  "method call on field",
-			input: "obj.method()",
-			want: &CallExprNode{
-				Fun:      "method",
-				Args:     nil,
-				Position: 8,
-			},
-		},
 	}
 
-	runTests(t, tests, wrapExpr, unwrapExpr)
+	runParserTests(t, tests, wrapExpr, unwrapExpr)
 }
 
 func TestAllTypes(t *testing.T) {
 	wrapType := func(input string) string {
-		return "package main\nvar x " + input
+		return "package main\nfunc test() {\nvar x " + input + "\n}"
 	}
 
 	unwrapType := func(prog *ProgramNode) interface{} {
 		if len(prog.Decls) == 0 {
 			return nil
 		}
-		varDecl, ok := prog.Decls[0].(*VarDeclNode)
+		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		if !ok || len(funcDecl.Body.Stmts) == 0 {
+			return nil
+		}
+		varDecl, ok := funcDecl.Body.Stmts[0].(*VarDeclNode)
 		if !ok {
 			return nil
 		}
 		return varDecl.Type
 	}
 
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name:  "int type",
 			input: "int",
@@ -1098,17 +1039,17 @@ func TestAllTypes(t *testing.T) {
 		},
 	}
 
-	runTests(t, tests, wrapType, unwrapType)
+	runParserTests(t, tests, wrapType, unwrapType)
 }
 
 func TestCompletePrograms(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "hello world program",
 			input: `package main
 import "fmt"
 func main() {
-	fmt.Println("Hello, World!")
+	Println("Hello, World!")
 }`,
 		},
 		{
@@ -1118,12 +1059,13 @@ import (
 	"fmt"
 	"sync"
 )
-var wg sync.WaitGroup
-var counter int
 func increment() {
+	var counter int
 	counter = counter + 1
 }
 func main() {
+	var wg sync.WaitGroup
+	var counter int
 	for counter < 10 {
 		go increment()
 	}
@@ -1132,15 +1074,17 @@ func main() {
 		{
 			name: "program with channels",
 			input: `package main
-var ch chan int
 func sender() {
+	var ch chan int
 	ch <- 42
 }
 func receiver() {
+	var ch chan int
 	var x int
 	x = (<-ch)
 }
 func main() {
+	var ch chan int
 	ch = make(chan int)
 	go sender()
 	go receiver()
@@ -1149,13 +1093,13 @@ func main() {
 		{
 			name: "program with switch and select",
 			input: `package main
-var ch chan int
 func test(x int) {
+	var ch chan int
 	switch x {
 	case 1:
 	default:
 	}
-	
+
 	select {
 	case (<-ch):
 	default:
@@ -1164,17 +1108,17 @@ func test(x int) {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestComplexNesting(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "complex nested structure",
 			input: `package main
-var items []int
-var ch chan int
 func complex() {
+	var items []int
+	var ch chan int
 	for i, v := range items {
 		if i > 10 {
 			switch i {
@@ -1200,11 +1144,11 @@ func complex() {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestParseErrors(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name:        "missing package name",
 			input:       "package",
@@ -1225,9 +1169,9 @@ func TestParseErrors(t *testing.T) {
 		},
 		{
 			name:        "missing type in var decl",
-			input:       "package main\nvar x",
+			input:       "package main\nfunc test() {\nvar x\n}",
 			wantErrMsg:  "expected type",
-			wantErrLine: 2,
+			wantErrLine: 4,
 		},
 		{
 			name:        "invalid function declaration",
@@ -1249,11 +1193,11 @@ func TestParseErrors(t *testing.T) {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 }
 
 func TestErrorFormatting(t *testing.T) {
-	tests := []TestCase{
+	tests := []ParseTestCase{
 		{
 			name: "error formatting with caret",
 			input: `package main
@@ -1264,7 +1208,7 @@ func test() {
 		},
 	}
 
-	runTests(t, tests, nil, nil)
+	runParserTests(t, tests, nil, nil)
 
 	p := NewParser(tests[0].input)
 	_, err := p.Parse()

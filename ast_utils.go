@@ -161,7 +161,7 @@ func IsEqual(a, b Node) bool {
 		}
 
 		for i := range n1.Cases {
-			if !isCaseClauseEqual(n1.Cases[i], n2.Cases[i]) {
+			if !isSelectCaseEqual(n1.Cases[i], n2.Cases[i]) {
 				return false
 			}
 		}
@@ -223,10 +223,6 @@ func IsEqual(a, b Node) bool {
 		}
 
 		return true
-
-	case *SelectorNode:
-		n2, ok := b.(*SelectorNode)
-		return ok && n1.Field == n2.Field && IsEqual(n1.X, n2.X)
 
 	default:
 		return false
@@ -291,6 +287,50 @@ func isCaseClauseEqual(a, b *CaseClauseNode) bool {
 	}
 
 	return true
+}
+
+func isSelectCaseEqual(a, b *SelectCaseNode) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if a.Default != b.Default || !isChanOpEqual(a.Op, b.Op) || len(a.Body) != len(b.Body) {
+		return false
+	}
+	for i := range a.Body {
+		if !IsEqual(a.Body[i], b.Body[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isChanOpEqual(a, b ChanOpNode) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+
+	switch n1 := a.(type) {
+	case *ChanRecvOpNode:
+		n2, ok := b.(*ChanRecvOpNode)
+		return ok && IsEqual(n1.Chan, n2.Chan)
+
+	case *ChanSendOpNode:
+		n2, ok := b.(*ChanSendOpNode)
+		return ok && IsEqual(n1.Chan, n2.Chan) && IsEqual(n1.Value, n2.Value)
+
+	case *ChanRecvAssignOpNode:
+		n2, ok := b.(*ChanRecvAssignOpNode)
+		return ok && n1.Name == n2.Name && IsEqual(n1.Chan, n2.Chan)
+
+	default:
+		return false
+	}
 }
 
 func Print(node Node) {
@@ -493,8 +533,5 @@ func printNode(node Node, indent int) {
 			printNode(elem, indent+1)
 		}
 
-	case *SelectorNode:
-		fmt.Printf("%sSelector: %s\n", prefix, n.Field)
-		printNode(n.X, indent+1)
 	}
 }

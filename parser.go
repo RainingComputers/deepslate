@@ -6,28 +6,6 @@ import (
 	"unicode"
 )
 
-type ParseError struct {
-	Message string
-	Line    int
-	Column  int
-	Source  string
-}
-
-func (e *ParseError) Error() string {
-	if e.Source == "" {
-		return fmt.Sprintf("line %d:%d: %s", e.Line, e.Column, e.Message)
-	}
-
-	lines := strings.Split(e.Source, "\n")
-	if e.Line <= 0 || e.Line > len(lines) {
-		return fmt.Sprintf("line %d:%d: %s", e.Line, e.Column, e.Message)
-	}
-
-	line := lines[e.Line-1]
-	pointer := strings.Repeat(" ", e.Column-1) + "^"
-
-	return fmt.Sprintf("line %d:%d: %s\n%s\n%s", e.Line, e.Column, e.Message, line, pointer)
-}
 
 type Token struct {
 	Text string
@@ -225,12 +203,10 @@ func (p *Parser) parseDecls() ([]DeclNode, error) {
 
 func (p *Parser) parseDecl() (DeclNode, error) {
 	switch p.peek() {
-	case "var":
-		return p.parseVarDecl()
 	case "func":
 		return p.parseFuncDecl()
 	default:
-		return nil, p.error(fmt.Sprintf("expected declaration, got '%s'", p.peek()))
+		return nil, p.error(fmt.Sprintf("expected func declaration, got '%s'", p.peek()))
 	}
 }
 
@@ -752,8 +728,8 @@ func (p *Parser) parseCase() (*CaseClauseNode, error) {
 	return &CaseClauseNode{List: list, Body: stmts, Position: pos}, nil
 }
 
-func (p *Parser) parseSelectCases() ([]*CaseClauseNode, error) {
-	var cases []*CaseClauseNode
+func (p *Parser) parseSelectCases() ([]*SelectCaseNode, error) {
+	var cases []*SelectCaseNode
 
 	for p.peek() == "case" || p.peek() == "default" {
 		c, err := p.parseSelectCase()
@@ -767,7 +743,7 @@ func (p *Parser) parseSelectCases() ([]*CaseClauseNode, error) {
 	return cases, nil
 }
 
-func (p *Parser) parseSelectCase() (*CaseClauseNode, error) {
+func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 	pos := p.pos
 
 	if p.consume("default") {
@@ -780,17 +756,18 @@ func (p *Parser) parseSelectCase() (*CaseClauseNode, error) {
 			return nil, err
 		}
 
-		return &CaseClauseNode{Default: true, Body: stmts, Position: pos}, nil
+		return &SelectCaseNode{Default: true, Body: stmts, Position: pos}, nil
 	}
 
 	if err := p.expect("case"); err != nil {
 		return nil, err
 	}
 
-	var chanOp ExprNode
+	var chanOp ChanOpNode
 	var err error
 
 	if p.isIdent() && p.peekAhead(1) == ":=" && p.peekAhead(2) == "<-" {
+		// x := <-ch
 		name := p.current
 		namePos := p.pos
 		p.next()
@@ -802,9 +779,9 @@ func (p *Parser) parseSelectCase() (*CaseClauseNode, error) {
 			return nil, err
 		}
 
-		chanRecv := &ChanRecvNode{Chan: ch, Position: p.pos}
-		chanOp = &ShortVarDeclNode{Name: name, Init: chanRecv, Position: namePos}
+		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: ch, Position: namePos}
 	} else if p.isIdent() && p.peekAhead(1) == "<-" {
+		// ch <- value
 		name := p.current
 		namePos := p.pos
 		p.next()
@@ -815,14 +792,17 @@ func (p *Parser) parseSelectCase() (*CaseClauseNode, error) {
 			return nil, err
 		}
 
-		chanOp = &SendStmtNode{Chan: &IdentNode{Name: name, Position: namePos}, Value: value, Position: pos}
+		chanOp = &ChanSendOpNode{Chan: &IdentNode{Name: name, Position: namePos}, Value: value, Position: pos}
 	} else {
-		chanOp, err = p.parseExpr()
+		// <-ch
+		expr, err := p.parseExpr()
 		if err != nil {
 			return nil, err
 		}
 
-		if _, ok := chanOp.(*ChanRecvNode); !ok {
+		if chanRecv, ok := expr.(*ChanRecvNode); ok {
+			chanOp = &ChanRecvOpNode{Chan: chanRecv.Chan, Position: chanRecv.Position}
+		} else {
 			return nil, p.error("expected channel operation in select case")
 		}
 	}
@@ -836,7 +816,7 @@ func (p *Parser) parseSelectCase() (*CaseClauseNode, error) {
 		return nil, err
 	}
 
-	return &CaseClauseNode{List: chanOp, Body: stmts, Position: pos}, nil
+	return &SelectCaseNode{Op: chanOp, Body: stmts, Position: pos}, nil
 }
 
 func (p *Parser) parseExpr() (ExprNode, error) {
@@ -895,51 +875,10 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 		return &UnaryExprNode{Op: "-", X: x, Position: pos}, nil
 
 	default:
-		return p.parsePostfixExpr()
+		return p.parsePrimaryExpr()
 	}
 }
 
-func (p *Parser) parsePostfixExpr() (ExprNode, error) {
-	expr, err := p.parsePrimaryExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for {
-		if p.peek() == "." {
-			p.next()
-			if !p.isIdent() {
-				return nil, p.error("expected field name after '.'")
-			}
-
-			field := p.current
-			p.next()
-			expr = &SelectorNode{X: expr, Field: field, Position: expr.Pos()}
-		} else if p.peek() == "(" {
-			p.next()
-			args, err := p.parseArgs()
-			if err != nil {
-				return nil, err
-			}
-
-			if err := p.expect(")"); err != nil {
-				return nil, err
-			}
-
-			if sel, ok := expr.(*SelectorNode); ok {
-				expr = &CallExprNode{Fun: sel.Field, Args: args, Position: expr.Pos()}
-			} else if ident, ok := expr.(*IdentNode); ok {
-				expr = &CallExprNode{Fun: ident.Name, Args: args, Position: expr.Pos()}
-			} else {
-				return nil, p.error("invalid function call")
-			}
-		} else {
-			break
-		}
-	}
-
-	return expr, nil
-}
 
 func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	pos := p.pos
@@ -981,7 +920,27 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	}
 
 	if p.isIdent() {
-		return p.parseIdent()
+		ident, err := p.parseIdent()
+		if err != nil {
+			return nil, err
+		}
+
+		// Check for function call
+		if p.peek() == "(" {
+			p.next()
+			args, err := p.parseArgs()
+			if err != nil {
+				return nil, err
+			}
+
+			if err := p.expect(")"); err != nil {
+				return nil, err
+			}
+
+			return &CallExprNode{Fun: ident.Name, Args: args, Position: ident.Position}, nil
+		}
+
+		return ident, nil
 	}
 
 	return nil, p.error(fmt.Sprintf("unexpected token: '%s'", p.peek()))

@@ -40,7 +40,6 @@ type VarDeclNode struct {
 }
 
 func (v *VarDeclNode) Pos() int  { return v.Position }
-func (v *VarDeclNode) declNode() {}
 func (v *VarDeclNode) stmtNode() {}
 
 type ShortVarDeclNode struct {
@@ -51,7 +50,6 @@ type ShortVarDeclNode struct {
 
 func (s *ShortVarDeclNode) Pos() int  { return s.Position }
 func (s *ShortVarDeclNode) stmtNode() {}
-func (s *ShortVarDeclNode) exprNode() {}
 
 type FuncDeclNode struct {
 	Name     string
@@ -145,7 +143,6 @@ type SendStmtNode struct {
 
 func (s *SendStmtNode) Pos() int  { return s.Position }
 func (s *SendStmtNode) stmtNode() {}
-func (s *SendStmtNode) exprNode() {}
 
 type AssignStmtNode struct {
 	Lhs      string
@@ -186,7 +183,7 @@ func (s *SwitchStmtNode) Pos() int  { return s.Position }
 func (s *SwitchStmtNode) stmtNode() {}
 
 type SelectStmtNode struct {
-	Cases    []*CaseClauseNode
+	Cases    []*SelectCaseNode
 	Position int
 }
 
@@ -218,6 +215,46 @@ type CaseClauseNode struct {
 }
 
 func (c *CaseClauseNode) Pos() int { return c.Position }
+
+type SelectCaseNode struct {
+	Op       ChanOpNode
+	Body     []StmtNode
+	Default  bool
+	Position int
+}
+
+func (s *SelectCaseNode) Pos() int { return s.Position }
+
+type ChanOpNode interface {
+	Node
+	chanOpNode()
+}
+
+type ChanRecvOpNode struct {
+	Chan     ExprNode
+	Position int
+}
+
+func (c *ChanRecvOpNode) Pos() int    { return c.Position }
+func (c *ChanRecvOpNode) chanOpNode() {}
+
+type ChanSendOpNode struct {
+	Chan     ExprNode
+	Value    ExprNode
+	Position int
+}
+
+func (c *ChanSendOpNode) Pos() int    { return c.Position }
+func (c *ChanSendOpNode) chanOpNode() {}
+
+type ChanRecvAssignOpNode struct {
+	Name     string
+	Chan     ExprNode
+	Position int
+}
+
+func (c *ChanRecvAssignOpNode) Pos() int    { return c.Position }
+func (c *ChanRecvAssignOpNode) chanOpNode() {}
 
 type ExprNode interface {
 	Node
@@ -302,11 +339,3 @@ type SliceLiteralNode struct {
 func (s *SliceLiteralNode) Pos() int  { return s.Position }
 func (s *SliceLiteralNode) exprNode() {}
 
-type SelectorNode struct {
-	X        ExprNode
-	Field    string
-	Position int
-}
-
-func (s *SelectorNode) Pos() int  { return s.Position }
-func (s *SelectorNode) exprNode() {}

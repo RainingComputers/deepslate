@@ -8,7 +8,7 @@
 <import_list> ::= <string> <import_list> | <empty>
 
 <decls> ::= <decl> <decls> | <empty>
-<decl> ::= <var_decl> | <func_decl>
+<decl> ::= <func_decl>
 
 <var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
 
@@ -54,8 +54,7 @@
 <add_expr> ::= <mul_expr> | <add_expr> "+" <mul_expr> | <add_expr> "-" <mul_expr>
 <mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr>
 
-<unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <postfix_expr>
-<postfix_expr> ::= <primary_expr> | <postfix_expr> "." <ident>
+<unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <primary_expr>
 <primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <chan_recv> | "(" <expr> ")"
 
 <call_expr> ::= <ident> "(" <args> ")"

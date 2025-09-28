@@ -34,13 +34,13 @@ func (TaskError) error() {}
 
 type TaskCtx struct{}
 
-func (ctx TaskCtx) CreateHTTPEvent()  {}
-func (ctx TaskCtx) CreateTimerEvent() {}
-func (ctx TaskCtx) SetVar()           {}
-func (ctx TaskCtx) GetVar()           {}
-func (ctx TaskCtx) WorkflowID()       {}
-func (ctx TaskCtx) ExecutionID()      {}
-func (ctx TaskCtx) GetUserContext()   {}
+func (ctx TaskCtx) CreateHTTPEvent()      {}
+func (ctx TaskCtx) CreateTimerEvent()     {}
+func (ctx TaskCtx) SetVar()               {}
+func (ctx TaskCtx) GetVar()               {}
+func (ctx TaskCtx) CreateChannel() string { return "" }
+func (ctx TaskCtx) WorkflowID()           {}
+func (ctx TaskCtx) ExecutionID()          {}
 
 // ----------------------------------------------------------------------------
 // Task that can yield and resume
@@ -59,11 +59,10 @@ type Task struct {
 type ExprCtx struct{}
 type Expr = func(ExprCtx) any
 
-func (ctx *ExprCtx) SetVar()         {}
-func (ctx *ExprCtx) GetVar()         {}
-func (ctx *ExprCtx) WorkflowID()     {}
-func (ctx *ExprCtx) ExecutionID()    {}
-func (ctx *ExprCtx) GetUserContext() {}
+func (ctx *ExprCtx) SetVar()      {}
+func (ctx *ExprCtx) GetVar()      {}
+func (ctx *ExprCtx) WorkflowID()  {}
+func (ctx *ExprCtx) ExecutionID() {}
 
 // ----------------------------------------------------------------------------
 // Block types to define a program
