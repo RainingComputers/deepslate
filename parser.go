@@ -6,7 +6,6 @@ import (
 	"unicode"
 )
 
-
 type Token struct {
 	Text string
 	Line int
@@ -208,34 +207,6 @@ func (p *Parser) parseDecl() (DeclNode, error) {
 	default:
 		return nil, p.error(fmt.Sprintf("expected func declaration, got '%s'", p.peek()))
 	}
-}
-
-func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
-	pos := p.pos
-
-	if err := p.expect("var"); err != nil {
-		return nil, err
-	}
-
-	name, err := p.parseIdent()
-	if err != nil {
-		return nil, err
-	}
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	var init ExprNode
-	if p.consume("=") {
-		init, err = p.parseExpr()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return &VarDeclNode{Name: name.Name, Type: typ, Init: init, Position: pos}, nil
 }
 
 func (p *Parser) parseType() (TypeNode, error) {
@@ -481,6 +452,34 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 
 		return &ExprStmtNode{X: expr, Position: pos}, nil
 	}
+}
+
+func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
+	pos := p.pos
+
+	if err := p.expect("var"); err != nil {
+		return nil, err
+	}
+
+	name, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
+
+	typ, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	var init ExprNode
+	if p.consume("=") {
+		init, err = p.parseExpr()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return &VarDeclNode{Name: name.Name, Type: typ, Init: init, Position: pos}, nil
 }
 
 func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
@@ -767,7 +766,6 @@ func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 	var err error
 
 	if p.isIdent() && p.peekAhead(1) == ":=" && p.peekAhead(2) == "<-" {
-		// x := <-ch
 		name := p.current
 		namePos := p.pos
 		p.next()
@@ -781,7 +779,6 @@ func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 
 		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: ch, Position: namePos}
 	} else if p.isIdent() && p.peekAhead(1) == "<-" {
-		// ch <- value
 		name := p.current
 		namePos := p.pos
 		p.next()
@@ -794,7 +791,6 @@ func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 
 		chanOp = &ChanSendOpNode{Chan: &IdentNode{Name: name, Position: namePos}, Value: value, Position: pos}
 	} else {
-		// <-ch
 		expr, err := p.parseExpr()
 		if err != nil {
 			return nil, err
@@ -879,7 +875,6 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 	}
 }
 
-
 func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	pos := p.pos
 
@@ -925,7 +920,6 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 			return nil, err
 		}
 
-		// Check for function call
 		if p.peek() == "(" {
 			p.next()
 			args, err := p.parseArgs()

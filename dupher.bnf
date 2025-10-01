@@ -10,8 +10,6 @@
 <decls> ::= <decl> <decls> | <empty>
 <decl> ::= <func_decl>
 
-<var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
-
 <type> ::= "int" | "bool" | "string" | "float64" | "chan" <type> | "[" "]" <type> | "sync.Mutex" | "sync.WaitGroup" | <ident>
 
 <func_decl> ::= "func" <ident> "(" <params> ")" <type> <block> | "func" <ident> "(" <params> ")" <block>
@@ -25,6 +23,7 @@
 
 <stmt> ::= <var_decl> | <short_var_decl> | <expr> | <go_stmt> | <send_stmt> | <assign_stmt> | <if_stmt> | <for_stmt> | <switch_stmt> | <select_stmt> | <return_stmt>
 
+<var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
 <go_stmt> ::= "go" <expr>
 <send_stmt> ::= <ident> "<-" <expr>
 <assign_stmt> ::= <ident> "=" <expr>

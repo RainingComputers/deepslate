@@ -57,7 +57,7 @@ func decl(ctx *TranspileContext, node DeclNode, depth int) (string, error) {
 	default:
 		return "", &TranspileError{
 			Message: "unexpected DeclNode type",
-			Node: node,
+			Node:    node,
 		}
 	}
 }
@@ -144,7 +144,7 @@ func type_(node TypeNode) (string, error) {
 	default:
 		return "", &TranspileError{
 			Message: "unexpected TypeNode type",
-			Node: node,
+			Node:    node,
 		}
 	}
 }
@@ -193,7 +193,7 @@ func stmt(ctx *TranspileContext, node StmtNode) (string, error) {
 	default:
 		return "", &TranspileError{
 			Message: "unexpected StmtNode type",
-			Node: node,
+			Node:    node,
 		}
 	}
 }
@@ -262,7 +262,7 @@ func expr(ctx *TranspileContext, node ExprNode) (string, string, error) {
 	case *CallExprNode:
 		return "", "", &TranspileError{
 			Message: "function call not implemented",
-			Node: node,
+			Node:    node,
 		}
 	case *ChanExprNode:
 		return chanExpr(ctx, *exprNode)
@@ -271,7 +271,7 @@ func expr(ctx *TranspileContext, node ExprNode) (string, string, error) {
 	default:
 		return "", "", &TranspileError{
 			Message: "unexpected ExprNode type",
-			Node: node,
+			Node:    node,
 		}
 	}
 }
@@ -375,7 +375,6 @@ func sliceLiteral(ctx *TranspileContext, node SliceLiteralNode) (string, string,
 
 	return res, sliceType, nil
 }
-
 
 func indent(depth int) string {
 	return strings.Repeat("\t", depth)

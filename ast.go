@@ -338,4 +338,3 @@ type SliceLiteralNode struct {
 
 func (s *SliceLiteralNode) Pos() int  { return s.Position }
 func (s *SliceLiteralNode) exprNode() {}
-
