@@ -516,9 +516,21 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 
 	var els *BlockNode
 	if p.consume("else") {
-		els, err = p.parseBlock()
-		if err != nil {
-			return nil, err
+		if p.peek() == "if" {
+			elseIfStmt, err := p.parseIfStmt()
+			if err != nil {
+				return nil, err
+			}
+
+			els = &BlockNode{
+				Stmts:    []StmtNode{elseIfStmt},
+				Position: elseIfStmt.Position,
+			}
+		} else {
+			els, err = p.parseBlock()
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 

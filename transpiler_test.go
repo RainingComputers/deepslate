@@ -47,10 +47,18 @@ type Body = []Block
 
 type AwaitBlock struct{ task Task }
 type SyncBlock struct{ stmt func(Context) }
+type IfBlock struct {
+	expr func(Context) bool
+	yes  Body
+	no   Body
+}
+type PassBlock struct{}
 type ProgramBlock struct{ body Body }
 
 func (AwaitBlock) isBlock()   {}
 func (SyncBlock) isBlock()    {}
+func (IfBlock) isBlock()      {}
+func (PassBlock) isBlock()    {}
 func (ProgramBlock) isBlock() {}
 
 func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
@@ -58,6 +66,12 @@ func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
 }
 func Sync(stmt func(Context)) SyncBlock {
 	return SyncBlock{stmt: stmt}
+}
+func If(expr func(Context) bool, yes Body, no Body) IfBlock {
+	return IfBlock{expr: expr, yes: yes, no: no}
+}
+func Pass() PassBlock {
+	return PassBlock{}
 }
 func Program(body Body) ProgramBlock {
 	return ProgramBlock{body: body}
@@ -259,6 +273,136 @@ func test() ProgramBlock {
 		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }),
 		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
 		Sleep(func(ctx Context) string { return "5s" }),
+	})
+}
+`,
+		},
+		{
+			name: "if statement without else",
+			input: `package main
+
+func test() {
+	var x int = 10
+	var flag bool = true
+	if flag {
+		x = 20
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
+		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
+		}, Body{Pass()}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	})
+}
+`,
+		},
+		{
+			name: "if statement with else",
+			input: `package main
+
+func test() {
+	var x int = 10
+	var flag bool = true
+	if flag {
+		x = 20
+	} else {
+		x = 30
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
+		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
+		}, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+		}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	})
+}
+`,
+		},
+		{
+			name: "if statement with elif",
+			input: `package main
+
+func test() {
+	var x int = 10
+	var a bool = true
+	var b bool = false
+	if a {
+		x = 20
+	} else if b {
+		x = 30
+	} else {
+		x = 40
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
+		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
+		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
+		}, Body{
+			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+			}, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
+			}),
+		}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	})
+}
+`,
+		},
+		{
+			name: "nested if statement",
+			input: `package main
+
+func test() {
+	var x int = 10
+	var a bool = true
+	var b bool = false
+	if a {
+		if b {
+			x = 20
+		} else {
+			x = 30
+		}
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
+		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
+		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body{
+			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
+			}, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+			}),
+		}, Body{Pass()}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	})
 }
 `,

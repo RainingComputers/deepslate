@@ -463,6 +463,177 @@ func TestStatements(t *testing.T) {
 			},
 		},
 		{
+			name: "if statement with else if",
+			input: `if x {
+	var a int = 1
+} else if y {
+	var b int = 2
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Then: &BlockNode{Stmts: []StmtNode{
+						&VarDeclNode{
+							Name: "a",
+							Type: &BasicTypeNode{Name: "int"},
+							Init: &BasicLitNode{Kind: INT, Value: "1"},
+						},
+					}},
+					Else: &BlockNode{Stmts: []StmtNode{
+						&IfStmtNode{
+							Cond: &IdentNode{Name: "y"},
+							Then: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "b",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "2"},
+								},
+							}},
+						},
+					}},
+				},
+			},
+		},
+		{
+			name: "if statement with else if else",
+			input: `if x {
+	var a int = 1
+} else if y {
+	var b int = 2
+} else {
+	var c int = 3
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Then: &BlockNode{Stmts: []StmtNode{
+						&VarDeclNode{
+							Name: "a",
+							Type: &BasicTypeNode{Name: "int"},
+							Init: &BasicLitNode{Kind: INT, Value: "1"},
+						},
+					}},
+					Else: &BlockNode{Stmts: []StmtNode{
+						&IfStmtNode{
+							Cond: &IdentNode{Name: "y"},
+							Then: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "b",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "2"},
+								},
+							}},
+							Else: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "c",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "3"},
+								},
+							}},
+						},
+					}},
+				},
+			},
+		},
+		{
+			name: "nested if statements",
+			input: `if a {
+	if b {
+		var x int = 1
+	} else {
+		var y int = 2
+	}
+} else {
+	var z int = 3
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "a"},
+					Then: &BlockNode{Stmts: []StmtNode{
+						&IfStmtNode{
+							Cond: &IdentNode{Name: "b"},
+							Then: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "x",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "1"},
+								},
+							}},
+							Else: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "y",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "2"},
+								},
+							}},
+						},
+					}},
+					Else: &BlockNode{Stmts: []StmtNode{
+						&VarDeclNode{
+							Name: "z",
+							Type: &BasicTypeNode{Name: "int"},
+							Init: &BasicLitNode{Kind: INT, Value: "3"},
+						},
+					}},
+				},
+			},
+		},
+		{
+			name: "multiple else if chain",
+			input: `if x {
+	var a int = 1
+} else if y {
+	var b int = 2
+} else if z {
+	var c int = 3
+} else {
+	var d int = 4
+}`,
+			want: []StmtNode{
+				&IfStmtNode{
+					Cond: &IdentNode{Name: "x"},
+					Then: &BlockNode{Stmts: []StmtNode{
+						&VarDeclNode{
+							Name: "a",
+							Type: &BasicTypeNode{Name: "int"},
+							Init: &BasicLitNode{Kind: INT, Value: "1"},
+						},
+					}},
+					Else: &BlockNode{Stmts: []StmtNode{
+						&IfStmtNode{
+							Cond: &IdentNode{Name: "y"},
+							Then: &BlockNode{Stmts: []StmtNode{
+								&VarDeclNode{
+									Name: "b",
+									Type: &BasicTypeNode{Name: "int"},
+									Init: &BasicLitNode{Kind: INT, Value: "2"},
+								},
+							}},
+							Else: &BlockNode{Stmts: []StmtNode{
+								&IfStmtNode{
+									Cond: &IdentNode{Name: "z"},
+									Then: &BlockNode{Stmts: []StmtNode{
+										&VarDeclNode{
+											Name: "c",
+											Type: &BasicTypeNode{Name: "int"},
+											Init: &BasicLitNode{Kind: INT, Value: "3"},
+										},
+									}},
+									Else: &BlockNode{Stmts: []StmtNode{
+										&VarDeclNode{
+											Name: "d",
+											Type: &BasicTypeNode{Name: "int"},
+											Init: &BasicLitNode{Kind: INT, Value: "4"},
+										},
+									}},
+								},
+							}},
+						},
+					}},
+				},
+			},
+		},
+		{
 			name: "for loop with condition",
 			input: `for x {
 }`,

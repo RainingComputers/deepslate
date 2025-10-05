@@ -154,7 +154,7 @@ func block(ctx TranspileContext, node BlockNode, depth int) (string, error) {
 	}
 
 	if len(stmts) == 0 {
-		return "Body{}", nil
+		return "Body{Pass()}", nil
 	}
 
 	res := "Body{\n"
@@ -188,10 +188,7 @@ func stmt(ctx TranspileContext, node StmtNode, depth int) (string, error) {
 	case *AssignStmtNode:
 		return assign(ctx, *stmtNode)
 	case *IfStmtNode:
-		return "", &TranspileError{
-			Message: "if not implemented",
-			Node:    node,
-		}
+		return ifStmt(ctx, *stmtNode, depth)
 	case *ForStmtNode:
 		return "", &TranspileError{
 			Message: "loops not implemented",
@@ -294,6 +291,37 @@ func return_(ctx TranspileContext, node ReturnStmtNode) (string, error) {
 	}
 
 	return syncWrap(fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", "__return__", retNodeStr)), nil
+}
+
+func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
+	condNodeStr, condType, err := expr(ctx, node.Cond)
+	if err != nil {
+		return "", err
+	}
+
+	if condType != "bool" {
+		return "", &TranspileError{
+			Message: fmt.Sprintf("if condition must be bool, got %s", condType),
+			Node:    &node,
+		}
+	}
+
+	yesBodyStr, err := block(ctx, *node.Then, depth+1)
+	if err != nil {
+		return "", err
+	}
+
+	var noBodyStr string
+	if node.Else == nil {
+		noBodyStr = "Body{Pass()}"
+	} else {
+		noBodyStr, err = block(ctx, *node.Else, depth+1)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", condNodeStr, yesBodyStr, noBodyStr), nil
 }
 
 func expr(ctx TranspileContext, node ExprNode) (string, string, error) {
