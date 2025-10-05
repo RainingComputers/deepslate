@@ -8,13 +8,72 @@ import (
 	"testing"
 )
 
-const ctxStub = `
-type ctxType struct{}
-func (c ctxType) SetVar(name string, value interface{}) {}
-func (c ctxType) GetVar(name string) interface{} { return nil }
-func (c ctxType) CreateChannel(args ...interface{}) string { return "" }
+const stub = `
+func httpListen(method string, url string, headers map[string]string, data []byte) {}
+func httpRequest(method string, url string, headers map[string]string, data []byte) {}
+func sleep(duration string) {}
 
-var ctx ctxType
+type Context struct{}
+func (c Context) SetVar(name string, value interface{}) {}
+func (c Context) GetVar(name string) interface{} { return nil }
+func (c Context) CreateChannel(args ...interface{}) string { return "" }
+func (c Context) CreateHTTPEvent()              {}
+func (c Context) CreateTimerEvent()             {}
+
+type Event interface{ eventID() string }
+type HTTPEvent struct{}
+type TimerEvent struct{}
+func (h *HTTPEvent) eventID() string  { return "" }
+func (h *TimerEvent) eventID() string { return "" }
+
+type TaskStatus interface{ isTaskStatus() }
+type TaskPending struct{}
+type TaskError struct{ err error }
+type TaskDone struct{}
+func (TaskPending) isTaskStatus() {}
+func (TaskDone) isTaskStatus()    {}
+func (TaskError) isTaskStatus()   {}
+
+type StartFunc = func(ctx Context) ([]Event, error)
+type TriggerFunc = func(ctx Context, event Event) TaskStatus
+
+type Task struct {
+	start   StartFunc
+	trigger TriggerFunc
+}
+
+type Block interface{ isBlock() }
+type Body = []Block
+
+type AwaitBlock struct{ task Task }
+type SyncBlock struct{ stmt func(Context) }
+type ProgramBlock struct{ body Body }
+
+func (AwaitBlock) isBlock()   {}
+func (SyncBlock) isBlock()    {}
+func (ProgramBlock) isBlock() {}
+
+func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
+	return AwaitBlock{task: Task{start: start, trigger: trigger}}
+}
+func Sync(stmt func(Context)) SyncBlock {
+	return SyncBlock{stmt: stmt}
+}
+func Program(body Body) ProgramBlock {
+	return ProgramBlock{body: body}
+}
+
+func HttpListen(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) AwaitBlock {
+	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) TaskStatus { return TaskDone{} })
+}
+func HttpRequest(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) SyncBlock {
+	return Sync(func(ctx Context) {})
+}
+func Sleep(duration func(Context) string) AwaitBlock {
+	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) TaskStatus { return TaskDone{} })
+}
+
+func main() {}
 
 `
 
@@ -26,9 +85,9 @@ type TranspileTestCase struct {
 
 func addStub(code string) string {
 	if strings.Contains(code, "import (") {
-		return strings.Replace(code, ")\n", ")"+ctxStub, 1)
+		return strings.Replace(code, ")\n", ")"+stub, 1)
 	} else {
-		return strings.Replace(code, "package main", "package main"+ctxStub, 1)
+		return strings.Replace(code, "package main", "package main"+stub, 1)
 	}
 }
 
@@ -43,26 +102,29 @@ func validateGoSyntax(t *testing.T, code string, testName string) {
 	if _, err := tempFile.WriteString(code); err != nil {
 		t.Fatalf("Failed to write to temp file for %s: %v", testName, err)
 	}
-	tempFile.Close()
 
-	cmd := exec.Command("go", "build", "-o", filepath.Join(os.TempDir(), "dummy"), tempFile.Name())
-	output, err := cmd.CombinedOutput()
-	outputStr := string(output)
+	fmtCmd := exec.Command("go", "fmt", tempFile.Name())
+	fmtOutput, fmtErr := fmtCmd.CombinedOutput()
+	if fmtErr != nil {
+		t.Errorf("Go fmt failed for %s:\n%s", testName, string(fmtOutput))
+	}
 
+	compCmd := exec.Command("go", "build", "-o", filepath.Join(os.TempDir(), "dummy"), tempFile.Name())
+	compOutput, err := compCmd.CombinedOutput()
 	if err != nil {
-		t.Errorf("Go compilation failed for %s:\n%s", testName, outputStr)
+		t.Errorf("Go compilation failed for %s:\n%s", testName, string(compOutput))
 	}
 }
 
 func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			validateGoSyntax(t, tt.input, tt.name+" input")
+			validateGoSyntax(t, addStub(tt.input), tt.name+" input")
 			validateGoSyntax(t, addStub(tt.want), tt.name+" want")
 
 			p := NewParser(tt.input)
-			got_ast, err := p.Parse()
 
+			got_ast, err := p.Parse()
 			if err != nil {
 				t.Fatalf("Parse() error = %v", err)
 			}
@@ -84,13 +146,8 @@ func TestTranspiler(t *testing.T) {
 		{
 			name: "program skeleton",
 			input: `package main
-
-func main() {
-}
 `,
 			want: `package main
-func main() {
-}
 `,
 		},
 		{
@@ -104,18 +161,16 @@ func test() int {
 	_ = x
 	return y
 }
-
-func main() {}
 `,
 			want: `package main
-func test() int {
-	ctx.SetVar("x", (42))
-	ctx.SetVar("y", (10))
-	ctx.SetVar("x", (5))
-	ctx.SetVar("_", (ctx.GetVar("x").(int)))
-	return (ctx.GetVar("y").(int))
-}
-func main() {
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (42)) }),
+		Sync(func(ctx Context) { ctx.SetVar("y", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("x", (5)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		Sync(func(ctx Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
+	})
 }
 `,
 		},
@@ -138,26 +193,24 @@ func test() {
 	_ = "hello"
 	_ = true
 }
-
-func main() {}
 `,
 			want: `package main
-func test() {
-	ctx.SetVar("x", (1))
-	ctx.SetVar("y", (2))
-	ctx.SetVar("a", (3))
-	ctx.SetVar("b", (4))
-	ctx.SetVar("n", (5))
-	ctx.SetVar("flag", (false))
-	ctx.SetVar("_", (((ctx.GetVar("x").(int)) + (ctx.GetVar("y").(int)))))
-	ctx.SetVar("_", (((ctx.GetVar("a").(int)) * (ctx.GetVar("b").(int)))))
-	ctx.SetVar("_", ((!(ctx.GetVar("flag").(bool)))))
-	ctx.SetVar("_", (ctx.GetVar("n").(int)))
-	ctx.SetVar("_", (42))
-	ctx.SetVar("_", ("hello"))
-	ctx.SetVar("_", (true))
-}
-func main() {
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (1)) }),
+		Sync(func(ctx Context) { ctx.SetVar("y", (2)) }),
+		Sync(func(ctx Context) { ctx.SetVar("a", (3)) }),
+		Sync(func(ctx Context) { ctx.SetVar("b", (4)) }),
+		Sync(func(ctx Context) { ctx.SetVar("n", (5)) }),
+		Sync(func(ctx Context) { ctx.SetVar("flag", (false)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (((ctx.GetVar("x").(int)) + (ctx.GetVar("y").(int))))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (((ctx.GetVar("a").(int)) * (ctx.GetVar("b").(int))))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ((!(ctx.GetVar("flag").(bool))))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("n").(int))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (42)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ("hello")) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (true)) }),
+	})
 }
 `,
 		},
@@ -173,19 +226,17 @@ func test() {
 	_ = []bool{true, false}
 	_ = []int{x, y, 42}
 }
-
-func main() {}
 `,
 			want: `package main
-func test() {
-	ctx.SetVar("x", (10))
-	ctx.SetVar("y", (20))
-	ctx.SetVar("_", ([]int{1, 2, 3}))
-	ctx.SetVar("_", ([]string{"hello", "world"}))
-	ctx.SetVar("_", ([]bool{true, false}))
-	ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42}))
-}
-func main() {
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ([]bool{true, false})) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42})) }),
+	})
 }
 `,
 		},
@@ -199,17 +250,38 @@ func test() {
 	_ = make(chan string, 5)
 	_ = make(chan bool, size)
 }
-
-func main() {}
 `,
 			want: `package main
-func test() {
-	ctx.SetVar("size", (10))
-	ctx.SetVar("_", (ctx.CreateChannel()))
-	ctx.SetVar("_", (ctx.CreateChannel(5)))
-	ctx.SetVar("_", (ctx.CreateChannel(ctx.GetVar("size").(int))))
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("size", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel())) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel(5))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel(ctx.GetVar("size").(int)))) }),
+	})
 }
-func main() {
+`,
+		},
+		{
+			name: "function calls",
+			input: `package main
+
+func test() {
+	var data []byte
+	httpListen("GET", "http://example.com", nil, data)
+	httpRequest("POST", "http://api.com", nil, nil)
+	httpRequest("PUT", "http://api.com", nil, data)
+	sleep("5s")
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
+		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }),
+		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
+		Sleep(func(ctx Context) string { return "5s" }),
+	})
 }
 `,
 		},

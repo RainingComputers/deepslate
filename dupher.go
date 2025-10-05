@@ -71,6 +71,7 @@ type Block interface{ isBlock() }
 type Body = []Block
 
 type AwaitBlock struct{ task Task }
+type SyncBlock struct{ stmt func() }
 type IfBlock struct {
 	expr Expr
 	body Body
@@ -146,8 +147,8 @@ func (JumpInstr) isInstruction()  {}
 
 /* testing */
 
-func createTestFlow() {
-	flow := Program(Body{
+func createTestFlow() ProgramBlock {
+	return Program(Body{
 		Await(func(ctx TaskCtx) ([]Event, error) {
 			return []Event{}, nil
 		}, func(ctx TaskCtx, even Event) TaskStatus {
@@ -177,5 +178,4 @@ func createTestFlow() {
 			return TaskDone{}
 		}),
 	})
-	_ = flow
 }
