@@ -241,28 +241,6 @@ func test() ProgramBlock {
 `,
 		},
 		{
-			name: "channel expression",
-			input: `package main
-
-func test() {
-	var size int = 10
-	_ = make(chan int)
-	_ = make(chan string, 5)
-	_ = make(chan bool, size)
-}
-`,
-			want: `package main
-func test() ProgramBlock {
-	return Program(Body{
-		Sync(func(ctx Context) { ctx.SetVar("size", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel())) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel(5))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.CreateChannel(ctx.GetVar("size").(int)))) }),
-	})
-}
-`,
-		},
-		{
 			name: "function calls",
 			input: `package main
 
