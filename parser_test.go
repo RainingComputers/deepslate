@@ -66,7 +66,6 @@ func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) strin
 				}
 
 				parseErr, ok := err.(*ParseError)
-
 				if !ok {
 					t.Errorf("Expected ParseError, got %T", err)
 					return
