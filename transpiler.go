@@ -154,7 +154,7 @@ func block(ctx TranspileContext, node BlockNode, depth int) (string, error) {
 	}
 
 	if len(stmts) == 0 {
-		return "Body{Pass()}", nil
+		return emptyBody(), nil
 	}
 
 	res := "Body{\n"
@@ -235,7 +235,7 @@ func varDecl(ctx TranspileContext, node VarDeclNode) (string, error) {
 		}
 	}
 
-	return syncWrap(fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", node.Name, initNodeStr)), nil
+	return syncWrap(setVar(node.Name, initNodeStr)), nil
 }
 
 func shortVarDecl(ctx TranspileContext, node ShortVarDeclNode) (string, error) {
@@ -253,7 +253,7 @@ func shortVarDecl(ctx TranspileContext, node ShortVarDeclNode) (string, error) {
 
 	ctx.varTypes[node.Name] = initType
 
-	return syncWrap(fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", node.Name, initNodeStr)), nil
+	return syncWrap(setVar(node.Name, initNodeStr)), nil
 }
 
 func assign(ctx TranspileContext, node AssignStmtNode) (string, error) {
@@ -271,7 +271,7 @@ func assign(ctx TranspileContext, node AssignStmtNode) (string, error) {
 
 	ctx.varTypes[node.Lhs] = rhsType
 
-	return syncWrap(fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", node.Lhs, rhsNodeStr)), nil
+	return syncWrap(setVar(node.Lhs, rhsNodeStr)), nil
 }
 
 func return_(ctx TranspileContext, node ReturnStmtNode) (string, error) {
@@ -287,7 +287,7 @@ func return_(ctx TranspileContext, node ReturnStmtNode) (string, error) {
 		}
 	}
 
-	return syncWrap(fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", "__return__", retNodeStr)), nil
+	return retWrap(setVar("__return__", retNodeStr)), nil
 }
 
 func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
@@ -310,7 +310,7 @@ func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
 
 	var noBodyStr string
 	if node.Else == nil {
-		noBodyStr = "Body{Pass()}"
+		noBodyStr = emptyBody()
 	} else {
 		noBodyStr, err = block(ctx, *node.Else, depth+1)
 		if err != nil {
@@ -318,7 +318,7 @@ func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
 		}
 	}
 
-	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", condNodeStr, yesBodyStr, noBodyStr), nil
+	return ifWrap(condNodeStr, yesBodyStr, noBodyStr), nil
 }
 
 func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, error) {
@@ -345,7 +345,7 @@ func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, e
 			return "", err
 		}
 	} else {
-		defaultNodeStr = "Body{Pass()}"
+		defaultNodeStr = emptyBody()
 	}
 
 	res := ""
@@ -379,7 +379,7 @@ func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, e
 			noBodyStr = "Body{\n" + indent(depth+1) + res + ",\n" + indent(depth) + "}"
 		}
 
-		res = fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", condStr, yesBodyStr, noBodyStr)
+		res = ifWrap(condStr, yesBodyStr, noBodyStr)
 	}
 
 	return res, nil
@@ -427,7 +427,7 @@ func ident(ctx TranspileContext, node IdentNode) (string, string, error) {
 		}
 	}
 
-	return fmt.Sprintf("ctx.GetVar(\"%s\").(%s)", node.Name, varType), varType, nil
+	return getVar(node.Name, varType), varType, nil
 }
 
 func basicLiteral(node BasicLitNode) (string, string, error) {
@@ -571,9 +571,29 @@ func syncWrap(stmt string) string {
 	return fmt.Sprintf("Sync(func(ctx Context) { %s })", stmt)
 }
 
+func retWrap(stmt string) string {
+	return fmt.Sprintf("Ret(func(ctx Context) { %s })", stmt)
+}
+
+func ifWrap(cond string, yes string, no string) string {
+	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", cond, yes, no)
+}
+
 func funcWrap(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
 	return fmt.Sprintf("%s(%s)", funcName, argsStr)
+}
+
+func getVar(name string, typ string) string {
+	return fmt.Sprintf("ctx.GetVar(\"%s\").(%s)", name, typ)
+}
+
+func setVar(name string, value string) string {
+	return fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", name, value)
+}
+
+func emptyBody() string {
+	return "Body{Pass()}"
 }
 
 func argsList(ctx TranspileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode) ([]string, error) {

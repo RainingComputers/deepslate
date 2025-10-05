@@ -47,6 +47,7 @@ type Body = []Block
 
 type AwaitBlock struct{ task Task }
 type SyncBlock struct{ stmt func(Context) }
+type RetBlock struct{ stmt func(Context) }
 type IfBlock struct {
 	expr func(Context) bool
 	yes  Body
@@ -57,6 +58,7 @@ type ProgramBlock struct{ body Body }
 
 func (AwaitBlock) isBlock()   {}
 func (SyncBlock) isBlock()    {}
+func (RetBlock) isBlock()     {}
 func (IfBlock) isBlock()      {}
 func (PassBlock) isBlock()    {}
 func (ProgramBlock) isBlock() {}
@@ -66,6 +68,9 @@ func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
 }
 func Sync(stmt func(Context)) SyncBlock {
 	return SyncBlock{stmt: stmt}
+}
+func Ret(stmt func(Context)) RetBlock {
+	return RetBlock{stmt: stmt}
 }
 func If(expr func(Context) bool, yes Body, no Body) IfBlock {
 	return IfBlock{expr: expr, yes: yes, no: no}
@@ -183,7 +188,7 @@ func test() ProgramBlock {
 		Sync(func(ctx Context) { ctx.SetVar("y", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("x", (5)) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-		Sync(func(ctx Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
+		Ret(func(ctx Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
 	})
 }
 `,
