@@ -195,10 +195,7 @@ func stmt(ctx TranspileContext, node StmtNode, depth int) (string, error) {
 			Node:    node,
 		}
 	case *SwitchStmtNode:
-		return "", &TranspileError{
-			Message: "switch not implemented",
-			Node:    node,
-		}
+		return switchStmt(ctx, *stmtNode, depth)
 	case *SelectStmtNode:
 		return "", &TranspileError{
 			Message: "channels not implemented",
@@ -322,6 +319,70 @@ func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
 	}
 
 	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", condNodeStr, yesBodyStr, noBodyStr), nil
+}
+
+func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, error) {
+	tagNodeStr, tagType, err := expr(ctx, node.Tag)
+	if err != nil {
+		return "", err
+	}
+
+	var defaultNode *BlockNode
+	var caseNodes []*CaseClauseNode
+
+	for _, caseNode := range node.Cases {
+		if caseNode.Default {
+			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
+		} else {
+			caseNodes = append(caseNodes, caseNode)
+		}
+	}
+
+	var defaultNodeStr string
+	if defaultNode != nil {
+		defaultNodeStr, err = block(ctx, *defaultNode, depth+1)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		defaultNodeStr = "Body{Pass()}"
+	}
+
+	res := ""
+
+	for i := len(caseNodes) - 1; i >= 0; i-- {
+		caseNode := caseNodes[i]
+
+		caseExprNodeStr, caseExprType, err := expr(ctx, caseNode.List)
+		if err != nil {
+			return "", err
+		}
+
+		if caseExprType != tagType {
+			return "", &TranspileError{
+				Message: fmt.Sprintf("case value type %s does not match switch tag type %s", caseExprType, tagType),
+				Node:    caseNode,
+			}
+		}
+
+		condStr := fmt.Sprintf("((%s) == (%s))", tagNodeStr, caseExprNodeStr)
+
+		yesBodyStr, err := block(ctx, BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}, depth+1)
+		if err != nil {
+			return "", err
+		}
+
+		var noBodyStr string
+		if i == len(caseNodes)-1 {
+			noBodyStr = defaultNodeStr
+		} else {
+			noBodyStr = "Body{\n" + indent(depth+1) + res + ",\n" + indent(depth) + "}"
+		}
+
+		res = fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", condStr, yesBodyStr, noBodyStr)
+	}
+
+	return res, nil
 }
 
 func expr(ctx TranspileContext, node ExprNode) (string, string, error) {

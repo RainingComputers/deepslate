@@ -587,13 +587,9 @@ func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
 		return nil, err
 	}
 
-	var tag ExprNode
-	var err error
-	if p.peek() != "{" {
-		tag, err = p.parseExpr()
-		if err != nil {
-			return nil, err
-		}
+	tag, err := p.parseExpr()
+	if err != nil {
+		return nil, err
 	}
 
 	if err := p.expect("{"); err != nil {

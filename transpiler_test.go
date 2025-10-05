@@ -407,6 +407,85 @@ func test() ProgramBlock {
 }
 `,
 		},
+		{
+			name: "switch statement",
+			input: `package main
+
+func test() {
+	var x int = 10
+	switch x {
+	case 1:
+		x = 20
+	case 2:
+		x = 30
+	default:
+		x = 40
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
+		}, Body{
+			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+		}, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
+		}),
+		}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	})
+}
+`,
+		},
+		{
+			name: "nested switch statement",
+			input: `package main
+
+func test() {
+	var x int = 10
+	var y int = 20
+	switch x {
+	case 1:
+		switch y {
+		case 10:
+			x = 100
+		case 20:
+			x = 200
+		}
+	case 2:
+		x = 30
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body{
+		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
+		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
+		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body{
+			If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (100)) }),
+			}, Body{
+				If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, Body{
+				Sync(func(ctx Context) { ctx.SetVar("x", (200)) }),
+			}, Body{Pass()}),
+			}),
+		}, Body{
+			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body{
+			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+		}, Body{Pass()}),
+		}),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	})
+}
+`,
+		},
 	}
 
 	runTranspilerTests(t, tests)

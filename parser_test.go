@@ -702,19 +702,6 @@ default:
 			},
 		},
 		{
-			name: "switch without expression",
-			input: `switch {
-case true:
-}`,
-			want: []StmtNode{
-				&SwitchStmtNode{
-					Cases: []*CaseClauseNode{
-						{List: &BasicLitNode{Kind: BOOL, Value: "true"}, Body: []StmtNode{}},
-					},
-				},
-			},
-		},
-		{
 			name: "select statement",
 			input: `select {
 case <-ch:

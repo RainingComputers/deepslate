@@ -30,7 +30,7 @@
 <short_var_decl> ::= <ident> ":=" <expr>
 <if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "else" <if_stmt> | "if" <expr> <block> "else" <block>
 <for_stmt> ::= "for" <block> | "for" <expr> <block> | "for" <range_clause> <block>
-<switch_stmt> ::= "switch" <expr> "{" <cases> "}" | "switch" "{" <cases> "}"
+<switch_stmt> ::= "switch" <expr> "{" <cases> "}"
 <select_stmt> ::= "select" "{" <select_cases> "}"
 <return_stmt> ::= "return" | "return" <expr>
 
