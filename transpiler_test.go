@@ -43,26 +43,41 @@ type Task struct {
 }
 
 type Block interface{ isBlock() }
-type Body = []Block
+
+type BodyBlock struct{ stmts []Block }
+type BodyLabeledBlock struct {
+	label string
+	stmts []Block
+}
 
 type AwaitBlock struct{ task Task }
 type SyncBlock struct{ stmt func(Context) }
 type RetBlock struct{ stmt func(Context) }
 type IfBlock struct {
 	expr func(Context) bool
-	yes  Body
-	no   Body
+	yes  Block
+	no   Block
 }
 type PassBlock struct{}
-type ProgramBlock struct{ body Body }
+type GotoBlock struct{ name string }
+type ProgramBlock struct{ body Block }
 
-func (AwaitBlock) isBlock()   {}
-func (SyncBlock) isBlock()    {}
-func (RetBlock) isBlock()     {}
-func (IfBlock) isBlock()      {}
-func (PassBlock) isBlock()    {}
-func (ProgramBlock) isBlock() {}
+func (BodyBlock) isBlock()        {}
+func (BodyLabeledBlock) isBlock() {}
+func (AwaitBlock) isBlock()       {}
+func (SyncBlock) isBlock()        {}
+func (RetBlock) isBlock()         {}
+func (IfBlock) isBlock()          {}
+func (PassBlock) isBlock()        {}
+func (GotoBlock) isBlock()        {}
+func (ProgramBlock) isBlock()     {}
 
+func Body(stmts ...Block) BodyBlock {
+	return BodyBlock{stmts: stmts}
+}
+func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
+	return BodyLabeledBlock{label: label, stmts: stmts}
+}
 func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
 	return AwaitBlock{task: Task{start: start, trigger: trigger}}
 }
@@ -72,13 +87,16 @@ func Sync(stmt func(Context)) SyncBlock {
 func Ret(stmt func(Context)) RetBlock {
 	return RetBlock{stmt: stmt}
 }
-func If(expr func(Context) bool, yes Body, no Body) IfBlock {
+func If(expr func(Context) bool, yes Block, no Block) IfBlock {
 	return IfBlock{expr: expr, yes: yes, no: no}
 }
 func Pass() PassBlock {
 	return PassBlock{}
 }
-func Program(body Body) ProgramBlock {
+func Goto(name string) GotoBlock {
+	return GotoBlock{name: name}
+}
+func Program(body Block) ProgramBlock {
 	return ProgramBlock{body: body}
 }
 
@@ -183,13 +201,13 @@ func test() int {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (42)) }),
 		Sync(func(ctx Context) { ctx.SetVar("y", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("x", (5)) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 		Ret(func(ctx Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -215,7 +233,7 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (1)) }),
 		Sync(func(ctx Context) { ctx.SetVar("y", (2)) }),
 		Sync(func(ctx Context) { ctx.SetVar("a", (3)) }),
@@ -229,7 +247,7 @@ func test() ProgramBlock {
 		Sync(func(ctx Context) { ctx.SetVar("_", (42)) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", ("hello")) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", (true)) }),
-	})
+	))
 }
 `,
 		},
@@ -248,14 +266,14 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", ([]bool{true, false})) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42})) }),
-	})
+	))
 }
 `,
 		},
@@ -273,12 +291,12 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
 		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }),
 		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
 		Sleep(func(ctx Context) string { return "5s" }),
-	})
+	))
 }
 `,
 		},
@@ -297,14 +315,14 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body{
+		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		}, Body{Pass()}),
+		), Body(Pass())),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -325,16 +343,16 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body{
+		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		}, Body{
+		), Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-		}),
+		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -358,21 +376,21 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
 		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body{
+		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		}, Body{
-			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body{
+		), Body(
+			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-			}, Body{
+			), Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
-			}),
-		}),
+			)),
+		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -396,19 +414,19 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
 		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body{
-			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body{
+		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body(
+			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-			}, Body{
+			), Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-			}),
-		}, Body{Pass()}),
+			)),
+		), Body(Pass())),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -431,19 +449,19 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body{
+		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		}, Body{
-			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body{
+		), Body(
+			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-		}, Body{
+		), Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
-		}),
-		}),
+		)),
+		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
 }
 `,
 		},
@@ -470,24 +488,118 @@ func test() {
 `,
 			want: `package main
 func test() ProgramBlock {
-	return Program(Body{
+	return Program(Body(
 		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
 		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
-		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body{
-			If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, Body{
+		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body(
+			If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (100)) }),
-			}, Body{
-				If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, Body{
+			), Body(
+				If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, Body(
 				Sync(func(ctx Context) { ctx.SetVar("x", (200)) }),
-			}, Body{Pass()}),
-			}),
-		}, Body{
-			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body{
+			), Body(Pass())),
+			)),
+		), Body(
+			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
 			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-		}, Body{Pass()}),
-		}),
+		), Body(Pass())),
+		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-	})
+	))
+}
+`,
+		},
+		{
+			name: "for loop with condition",
+			input: `package main
+
+func test() {
+	var x int = 0
+	for x < 3 {
+		x = x + 1
+	}
+	_ = x
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body(
+		Sync(func(ctx Context) { ctx.SetVar("x", (0)) }),
+		BodyLabeled("__label_13__",
+			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) < (3)) }, Body(
+				Sync(func(ctx Context) { ctx.SetVar("x", (((ctx.GetVar("x").(int)) + (1)))) }),
+				Goto("__label_13__"),
+			), Body(Pass())),
+		),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+	))
+}
+`,
+		},
+		{
+			name: "for range with single variable",
+			input: `package main
+
+func test() {
+	var nums []int = []int{1, 2, 3}
+	var sum int = 0
+	for i := range nums {
+		sum = sum + i
+	}
+	_ = sum
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body(
+		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
+		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
+		BodyLabeled("__label_29__",
+			Sync(func(ctx Context) { ctx.SetVar("__counter_29__", (0)) }),
+			If(func(ctx Context) bool { return (ctx.GetVar("__counter_29__").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
+				Sync(func(ctx Context) { ctx.SetVar("i", (ctx.GetVar("__counter_29__").(int))) }),
+				Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("i").(int))))) }),
+				Sync(func(ctx Context) { ctx.SetVar("__counter_29__", ((ctx.GetVar("__counter_29__").(int) + 1))) }),
+				Goto("__label_29__"),
+			), Body(Pass())),
+		),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+	))
+}
+`,
+		},
+		{
+			name: "for range with two variables",
+			input: `package main
+
+func test() {
+	var nums []int = []int{10, 20, 30}
+	var sum int = 0
+	for i, v := range nums {
+		_ = i
+		sum = sum + v
+	}
+	_ = sum
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body(
+		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
+		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
+		BodyLabeled("__label_29__",
+			Sync(func(ctx Context) { ctx.SetVar("__counter_29__", (0)) }),
+			If(func(ctx Context) bool { return (ctx.GetVar("__counter_29__").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
+				Sync(func(ctx Context) { ctx.SetVar("i", (ctx.GetVar("__counter_29__").(int))) }),
+				Sync(func(ctx Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("__counter_29__").(int)])) }),
+				Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
+				Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("v").(int))))) }),
+				Sync(func(ctx Context) { ctx.SetVar("__counter_29__", ((ctx.GetVar("__counter_29__").(int) + 1))) }),
+				Goto("__label_29__"),
+			), Body(Pass())),
+		),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+	))
 }
 `,
 		},

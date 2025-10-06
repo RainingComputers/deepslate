@@ -138,32 +138,61 @@ func type_(node TypeNode) (string, error) {
 }
 
 func block(ctx TranspileContext, node BlockNode, depth int) (string, error) {
-	var stmts []string
+	return blockWrap(ctx, node, depth, nil, nil, "")
+}
+
+func blockWrap(ctx TranspileContext, node BlockNode, depth int, before []string, after []string, label string) (string, error) {
+	stmtStrs, err := stmts(ctx, node, depth)
+	if err != nil {
+		return "", err
+	}
+
+	allStmts := make([]string, 0, len(before)+len(stmtStrs)+len(after))
+
+	for _, stmt := range before {
+		allStmts = append(allStmts, indent(depth)+stmt)
+	}
+	allStmts = append(allStmts, stmtStrs...)
+	for _, stmt := range after {
+		allStmts = append(allStmts, indent(depth)+stmt)
+	}
+
+	if len(allStmts) == 0 {
+		return emptyBody(), nil
+	}
+
+	var res string
+	if label != "" {
+		res = fmt.Sprintf("BodyLabeled(\"%s\",\n", label)
+	} else {
+		res = "Body(\n"
+	}
+
+	for _, stmt := range allStmts {
+		res += stmt + ",\n"
+	}
+	res += indent(depth-1) + ")"
+
+	return res, nil
+}
+
+func stmts(ctx TranspileContext, node BlockNode, depth int) ([]string, error) {
+	var result []string
 
 	for _, stmtNode := range node.Stmts {
 		stmtNodeStr, err := stmt(ctx, stmtNode, depth)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 
 		if stmtNodeStr == "" {
 			continue
 		}
 
-		stmts = append(stmts, fmt.Sprintf("%s%s", indent(depth), stmtNodeStr))
+		result = append(result, fmt.Sprintf("%s%s", indent(depth), stmtNodeStr))
 	}
 
-	if len(stmts) == 0 {
-		return emptyBody(), nil
-	}
-
-	res := "Body{\n"
-	for _, stmt := range stmts {
-		res += stmt + ",\n"
-	}
-	res += indent(depth-1) + "}"
-
-	return res, nil
+	return result, nil
 }
 
 func stmt(ctx TranspileContext, node StmtNode, depth int) (string, error) {
@@ -190,10 +219,7 @@ func stmt(ctx TranspileContext, node StmtNode, depth int) (string, error) {
 	case *IfStmtNode:
 		return ifStmt(ctx, *stmtNode, depth)
 	case *ForStmtNode:
-		return "", &TranspileError{
-			Message: "loops not implemented",
-			Node:    node,
-		}
+		return forStmt(ctx, *stmtNode, depth)
 	case *SwitchStmtNode:
 		return switchStmt(ctx, *stmtNode, depth)
 	case *SelectStmtNode:
@@ -376,13 +402,113 @@ func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, e
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
-			noBodyStr = "Body{\n" + indent(depth+1) + res + ",\n" + indent(depth) + "}"
+			noBodyStr = "Body(\n" + indent(depth+1) + res + ",\n" + indent(depth) + ")"
 		}
 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr)
 	}
 
 	return res, nil
+}
+
+func forStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, error) {
+	if node.Range != nil {
+		return forRangeStmt(ctx, node, depth)
+	} else if node.Cond != nil {
+		return forExprStmt(ctx, node, depth)
+	} else {
+		return forEverStmt(ctx, node, depth)
+	}
+}
+
+func forEverStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, error) {
+	labelName := fmt.Sprintf("__label_%d__", node.Position)
+	after := []string{gotoWrap(labelName)}
+
+	return blockWrap(ctx, *node.Body, depth+2, nil, after, labelName)
+}
+
+func forExprStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, error) {
+	labelName := fmt.Sprintf("__label_%d__", node.Position)
+
+	condNodeStr, condType, err := expr(ctx, node.Cond)
+	if err != nil {
+		return "", err
+	}
+
+	if condType != "bool" {
+		return "", &TranspileError{
+			Message: fmt.Sprintf("for condition must be bool, got %s", condType),
+			Node:    &node,
+		}
+	}
+
+	after := []string{gotoWrap(labelName)}
+	loopBodyStr, err := blockWrap(ctx, *node.Body, depth+2, nil, after, "")
+	if err != nil {
+		return "", err
+	}
+
+	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody())
+	before := []string{ifStmt}
+	return blockWrap(ctx, BlockNode{}, depth+1, before, nil, labelName)
+}
+
+func forRangeStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, error) {
+	counterName := fmt.Sprintf("__counter_%d__", node.Position)
+	labelName := fmt.Sprintf("__label_%d__", node.Position)
+
+	rangeExprNodeStr, rangeExprType, err := expr(ctx, node.Range.X)
+	if err != nil {
+		return "", err
+	}
+
+	elemType, err := rangeElemType(node, rangeExprType)
+	if err != nil {
+		return "", err
+	}
+
+	ctx.varTypes[counterName] = "int"
+	ctx.varTypes[node.Range.Key] = "int"
+	if node.Range.Value != "" {
+		ctx.varTypes[node.Range.Value] = elemType
+	}
+
+	before := []string{syncWrap(setVar(node.Range.Key, getVar(counterName, "int")))}
+	if node.Range.Value != "" {
+		indexExpr := fmt.Sprintf("%s[%s]", rangeExprNodeStr, getVar(counterName, "int"))
+		before = append(before, syncWrap(setVar(node.Range.Value, indexExpr)))
+	}
+
+	after := []string{
+		syncWrap(setVar(counterName, fmt.Sprintf("(%s + 1)", getVar(counterName, "int")))),
+		gotoWrap(labelName),
+	}
+
+	loopBodyStr, err := blockWrap(ctx, *node.Body, depth+2, before, after, "")
+	if err != nil {
+		return "", err
+	}
+
+	condStr := fmt.Sprintf("(%s < len(%s))", getVar(counterName, "int"), rangeExprNodeStr)
+	ifStmt := ifWrap(condStr, loopBodyStr, emptyBody())
+
+	outerBefore := []string{
+		syncWrap(setVar(counterName, "0")),
+		ifStmt,
+	}
+	return blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, labelName)
+}
+
+func rangeElemType(node ForStmtNode, type_ string) (string, error) {
+	if strings.HasPrefix(type_, "[]") {
+		return type_[2:], nil
+	} else {
+		return "", &TranspileError{
+			Message: fmt.Sprintf("cannot range over type %s", type_),
+			Node:    &node,
+		}
+	}
 }
 
 func expr(ctx TranspileContext, node ExprNode) (string, string, error) {
@@ -593,7 +719,11 @@ func setVar(name string, value string) string {
 }
 
 func emptyBody() string {
-	return "Body{Pass()}"
+	return "Body(Pass())"
+}
+
+func gotoWrap(name string) string {
+	return fmt.Sprintf("Goto(\"%s\")", name)
 }
 
 func argsList(ctx TranspileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode) ([]string, error) {
