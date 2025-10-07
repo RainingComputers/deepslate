@@ -24,7 +24,7 @@
 <stmt> ::= <var_decl> | <short_var_decl> | <expr> | <go_stmt> | <send_stmt> | <assign_stmt> | <if_stmt> | <for_stmt> | <switch_stmt> | <select_stmt> | <return_stmt>
 
 <var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
-<go_stmt> ::= "go" <expr>
+<go_stmt> ::= "go" <call_expr>
 <send_stmt> ::= <ident> "<-" <expr>
 <assign_stmt> ::= <ident> "=" <expr>
 <short_var_decl> ::= <ident> ":=" <expr>

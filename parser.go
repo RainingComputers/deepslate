@@ -302,10 +302,10 @@ func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 		return nil, err
 	}
 
-	return &FuncDeclNode{Name: name.Name, Params: params, Result: result, Body: body, Position: pos}, nil
+	return &FuncDeclNode{Name: name.Name, Params: params, Result: result, Body: *body, Position: pos}, nil
 }
 
-func (p *Parser) parseParams() ([]*ParamNode, error) {
+func (p *Parser) parseParams() ([]ParamNode, error) {
 	if p.peek() == ")" {
 		return nil, nil
 	}
@@ -313,8 +313,8 @@ func (p *Parser) parseParams() ([]*ParamNode, error) {
 	return p.parseParamList()
 }
 
-func (p *Parser) parseParamList() ([]*ParamNode, error) {
-	var params []*ParamNode
+func (p *Parser) parseParamList() ([]ParamNode, error) {
+	var params []ParamNode
 
 	param, err := p.parseParam()
 	if err != nil {
@@ -335,20 +335,20 @@ func (p *Parser) parseParamList() ([]*ParamNode, error) {
 	return params, nil
 }
 
-func (p *Parser) parseParam() (*ParamNode, error) {
+func (p *Parser) parseParam() (ParamNode, error) {
 	pos := p.pos
 
 	name, err := p.parseIdent()
 	if err != nil {
-		return nil, err
+		return ParamNode{}, err
 	}
 
 	typ, err := p.parseType()
 	if err != nil {
-		return nil, err
+		return ParamNode{}, err
 	}
 
-	return &ParamNode{Name: name.Name, Type: typ, Position: pos}, nil
+	return ParamNode{Name: name.Name, Type: typ, Position: pos}, nil
 }
 
 func (p *Parser) parseBlock() (*BlockNode, error) {
@@ -442,7 +442,7 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				return nil, err
 			}
 
-			return &SendStmtNode{Chan: &IdentNode{Name: name, Position: namePos}, Value: value, Position: pos}, nil
+			return &SendStmtNode{Chan: name, Value: value, Position: namePos}, nil
 		}
 
 		expr, err := p.parseExpr()
@@ -489,12 +489,17 @@ func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
 		return nil, err
 	}
 
-	call, err := p.parseExpr()
+	expr, err := p.parseExpr()
 	if err != nil {
 		return nil, err
 	}
 
-	return &GoStmtNode{Call: call, Position: pos}, nil
+	call, ok := expr.(*CallExprNode)
+	if !ok {
+		return nil, p.error("go statement requires a function call")
+	}
+
+	return &GoStmtNode{Call: *call, Position: pos}, nil
 }
 
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
@@ -534,7 +539,7 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 		}
 	}
 
-	return &IfStmtNode{Cond: cond, Then: then, Else: els, Position: pos}, nil
+	return &IfStmtNode{Cond: cond, Then: *then, Else: els, Position: pos}, nil
 }
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {
@@ -550,7 +555,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 			return nil, err
 		}
 
-		return &ForStmtNode{Body: body, Position: pos}, nil
+		return &ForStmtNode{Body: *body, Position: pos}, nil
 	}
 
 	if p.isIdent() && (p.peekAhead(1) == ":=" || (p.peekAhead(1) == "," && p.peekAhead(3) == ":=")) {
@@ -564,7 +569,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 			return nil, err
 		}
 
-		return &ForStmtNode{Range: rangeClause, Body: body, Position: pos}, nil
+		return &ForStmtNode{Range: rangeClause, Body: *body, Position: pos}, nil
 	}
 
 	cond, err := p.parseExpr()
@@ -577,7 +582,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 		return nil, err
 	}
 
-	return &ForStmtNode{Cond: cond, Body: body, Position: pos}, nil
+	return &ForStmtNode{Cond: cond, Body: *body, Position: pos}, nil
 }
 
 func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
@@ -658,13 +663,13 @@ func (p *Parser) parseRangeClause() (*RangeClauseNode, error) {
 		return nil, err
 	}
 
-	var value string
+	var value *string
 	if p.consume(",") {
 		valueIdent, err := p.parseIdent()
 		if err != nil {
 			return nil, err
 		}
-		value = valueIdent.Name
+		value = &valueIdent.Name
 	}
 
 	if err := p.expect(":="); err != nil {
@@ -683,8 +688,8 @@ func (p *Parser) parseRangeClause() (*RangeClauseNode, error) {
 	return &RangeClauseNode{Key: key.Name, Value: value, X: x, Position: pos}, nil
 }
 
-func (p *Parser) parseCases() ([]*CaseClauseNode, error) {
-	var cases []*CaseClauseNode
+func (p *Parser) parseCases() ([]CaseClauseNode, error) {
+	var cases []CaseClauseNode
 
 	for p.peek() == "case" || p.peek() == "default" {
 		c, err := p.parseCase()
@@ -698,45 +703,45 @@ func (p *Parser) parseCases() ([]*CaseClauseNode, error) {
 	return cases, nil
 }
 
-func (p *Parser) parseCase() (*CaseClauseNode, error) {
+func (p *Parser) parseCase() (CaseClauseNode, error) {
 	pos := p.pos
 
 	if p.consume("default") {
 		if err := p.expect(":"); err != nil {
-			return nil, err
+			return CaseClauseNode{}, err
 		}
 
 		stmts, err := p.parseStmts()
 		if err != nil {
-			return nil, err
+			return CaseClauseNode{}, err
 		}
 
-		return &CaseClauseNode{Default: true, Body: stmts, Position: pos}, nil
+		return CaseClauseNode{Default: true, Body: stmts, Position: pos}, nil
 	}
 
 	if err := p.expect("case"); err != nil {
-		return nil, err
+		return CaseClauseNode{}, err
 	}
 
 	list, err := p.parseExpr()
 	if err != nil {
-		return nil, err
+		return CaseClauseNode{}, err
 	}
 
 	if err := p.expect(":"); err != nil {
-		return nil, err
+		return CaseClauseNode{}, err
 	}
 
 	stmts, err := p.parseStmts()
 	if err != nil {
-		return nil, err
+		return CaseClauseNode{}, err
 	}
 
-	return &CaseClauseNode{List: list, Body: stmts, Position: pos}, nil
+	return CaseClauseNode{List: list, Body: stmts, Position: pos}, nil
 }
 
-func (p *Parser) parseSelectCases() ([]*SelectCaseNode, error) {
-	var cases []*SelectCaseNode
+func (p *Parser) parseSelectCases() ([]SelectCaseNode, error) {
+	var cases []SelectCaseNode
 
 	for p.peek() == "case" || p.peek() == "default" {
 		c, err := p.parseSelectCase()
@@ -750,24 +755,24 @@ func (p *Parser) parseSelectCases() ([]*SelectCaseNode, error) {
 	return cases, nil
 }
 
-func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
+func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 	pos := p.pos
 
 	if p.consume("default") {
 		if err := p.expect(":"); err != nil {
-			return nil, err
+			return SelectCaseNode{}, err
 		}
 
 		stmts, err := p.parseStmts()
 		if err != nil {
-			return nil, err
+			return SelectCaseNode{}, err
 		}
 
-		return &SelectCaseNode{Default: true, Body: stmts, Position: pos}, nil
+		return SelectCaseNode{Default: true, Body: stmts, Position: pos}, nil
 	}
 
 	if err := p.expect("case"); err != nil {
-		return nil, err
+		return SelectCaseNode{}, err
 	}
 
 	var chanOp ChanOpNode
@@ -780,12 +785,14 @@ func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 		p.next()
 		p.next()
 
-		ch, err := p.parseIdent()
-		if err != nil {
-			return nil, err
+		if !p.isIdent() {
+			return SelectCaseNode{}, p.error("expected channel identifier after <-")
 		}
 
-		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: ch, Position: namePos}
+		chanName := p.current
+		p.next()
+
+		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: chanName, Position: namePos}
 	} else if p.isIdent() && p.peekAhead(1) == "<-" {
 		name := p.current
 		namePos := p.pos
@@ -794,33 +801,33 @@ func (p *Parser) parseSelectCase() (*SelectCaseNode, error) {
 
 		value, err := p.parseExpr()
 		if err != nil {
-			return nil, err
+			return SelectCaseNode{}, err
 		}
 
-		chanOp = &ChanSendOpNode{Chan: &IdentNode{Name: name, Position: namePos}, Value: value, Position: pos}
+		chanOp = &ChanSendOpNode{Chan: name, Value: value, Position: namePos}
 	} else {
 		expr, err := p.parseExpr()
 		if err != nil {
-			return nil, err
+			return SelectCaseNode{}, err
 		}
 
 		if chanRecv, ok := expr.(*ChanRecvNode); ok {
 			chanOp = &ChanRecvOpNode{Chan: chanRecv.Chan, Position: chanRecv.Position}
 		} else {
-			return nil, p.error("expected channel operation in select case")
+			return SelectCaseNode{}, p.error("expected channel operation in select case")
 		}
 	}
 
 	if err := p.expect(":"); err != nil {
-		return nil, err
+		return SelectCaseNode{}, err
 	}
 
 	stmts, err := p.parseStmts()
 	if err != nil {
-		return nil, err
+		return SelectCaseNode{}, err
 	}
 
-	return &SelectCaseNode{Op: chanOp, Body: stmts, Position: pos}, nil
+	return SelectCaseNode{Op: chanOp, Body: stmts, Position: pos}, nil
 }
 
 func (p *Parser) parseExpr() (ExprNode, error) {
@@ -910,12 +917,14 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 
 	if p.peek() == "<-" {
 		p.next()
-		ch, err := p.parseIdent()
-		if err != nil {
-			return nil, err
+		if !p.isIdent() {
+			return nil, p.error("expected channel identifier after <-")
 		}
 
-		return &ChanRecvNode{Chan: ch, Position: pos}, nil
+		chanName := p.current
+		p.next()
+
+		return &ChanRecvNode{Chan: chanName, Position: pos}, nil
 	}
 
 	if p.isLiteral() {

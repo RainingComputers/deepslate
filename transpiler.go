@@ -67,7 +67,7 @@ func funcDecl(ctx TranspileContext, node FuncDeclNode) (string, error) {
 		return "", err
 	}
 
-	bodyNodeStr, err := block(ctx, *node.Body, 2)
+	bodyNodeStr, err := block(ctx, node.Body, 2)
 	if err != nil {
 		return "", err
 	}
@@ -89,7 +89,7 @@ func funcDecl(ctx TranspileContext, node FuncDeclNode) (string, error) {
 	), nil
 }
 
-func params(ctx TranspileContext, node []*ParamNode) (string, error) {
+func params(ctx TranspileContext, node []ParamNode) (string, error) {
 	res := ""
 
 	for idx, paramNode := range node {
@@ -329,7 +329,7 @@ func ifStmt(ctx TranspileContext, node IfStmtNode, depth int) (string, error) {
 		}
 	}
 
-	yesBodyStr, err := block(ctx, *node.Then, depth+1)
+	yesBodyStr, err := block(ctx, node.Then, depth+1)
 	if err != nil {
 		return "", err
 	}
@@ -360,7 +360,7 @@ func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, e
 		if caseNode.Default {
 			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
 		} else {
-			caseNodes = append(caseNodes, caseNode)
+			caseNodes = append(caseNodes, &caseNode)
 		}
 	}
 
@@ -425,7 +425,7 @@ func forEverStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, err
 	labelName := fmt.Sprintf("__label_%d__", node.Position)
 	after := []string{gotoWrap(labelName)}
 
-	return blockWrap(ctx, *node.Body, depth+2, nil, after, labelName)
+	return blockWrap(ctx, node.Body, depth+2, nil, after, labelName)
 }
 
 func forExprStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, error) {
@@ -444,7 +444,7 @@ func forExprStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, err
 	}
 
 	after := []string{gotoWrap(labelName)}
-	loopBodyStr, err := blockWrap(ctx, *node.Body, depth+2, nil, after, "")
+	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, "")
 	if err != nil {
 		return "", err
 	}
@@ -470,14 +470,14 @@ func forRangeStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, er
 
 	ctx.varTypes[counterName] = "int"
 	ctx.varTypes[node.Range.Key] = "int"
-	if node.Range.Value != "" {
-		ctx.varTypes[node.Range.Value] = elemType
+	if node.Range.Value != nil {
+		ctx.varTypes[*node.Range.Value] = elemType
 	}
 
 	before := []string{syncWrap(setVar(node.Range.Key, getVar(counterName, "int")))}
-	if node.Range.Value != "" {
+	if node.Range.Value != nil {
 		indexExpr := fmt.Sprintf("%s[%s]", rangeExprNodeStr, getVar(counterName, "int"))
-		before = append(before, syncWrap(setVar(node.Range.Value, indexExpr)))
+		before = append(before, syncWrap(setVar(*node.Range.Value, indexExpr)))
 	}
 
 	after := []string{
@@ -485,7 +485,7 @@ func forRangeStmt(ctx TranspileContext, node ForStmtNode, depth int) (string, er
 		gotoWrap(labelName),
 	}
 
-	loopBodyStr, err := blockWrap(ctx, *node.Body, depth+2, before, after, "")
+	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, before, after, "")
 	if err != nil {
 		return "", err
 	}

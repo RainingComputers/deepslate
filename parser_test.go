@@ -328,7 +328,7 @@ func foo() {
 					&FuncDeclNode{
 						Name:   "foo",
 						Params: nil,
-						Body:   &BlockNode{Stmts: []StmtNode{}},
+						Body:   BlockNode{Stmts: []StmtNode{}},
 					},
 				},
 			},
@@ -345,12 +345,12 @@ func add(x int, y int) int {
 				Decls: []DeclNode{
 					&FuncDeclNode{
 						Name: "add",
-						Params: []*ParamNode{
+						Params: []ParamNode{
 							{Name: "x", Type: &BasicTypeNode{Name: "int"}},
 							{Name: "y", Type: &BasicTypeNode{Name: "int"}},
 						},
 						Result: &BasicTypeNode{Name: "int"},
-						Body: &BlockNode{
+						Body: BlockNode{
 							Stmts: []StmtNode{
 								&ReturnStmtNode{Result: &IdentNode{Name: "x"}},
 							},
@@ -370,10 +370,10 @@ func print(msg string) {
 				Decls: []DeclNode{
 					&FuncDeclNode{
 						Name: "print",
-						Params: []*ParamNode{
+						Params: []ParamNode{
 							{Name: "msg", Type: &BasicTypeNode{Name: "string"}},
 						},
-						Body: &BlockNode{Stmts: []StmtNode{}},
+						Body: BlockNode{Stmts: []StmtNode{}},
 					},
 				},
 			},
@@ -404,7 +404,7 @@ func TestStatements(t *testing.T) {
 			name:  "go statement",
 			input: "go foo()",
 			want: []StmtNode{
-				&GoStmtNode{Call: &CallExprNode{Fun: "foo", Args: nil}},
+				&GoStmtNode{Call: CallExprNode{Fun: "foo", Args: nil}},
 			},
 		},
 		{
@@ -412,7 +412,7 @@ func TestStatements(t *testing.T) {
 			input: "ch <- 42",
 			want: []StmtNode{
 				&SendStmtNode{
-					Chan:  &IdentNode{Name: "ch"},
+					Chan:  "ch",
 					Value: &BasicLitNode{Kind: INT, Value: "42"},
 				},
 			},
@@ -433,7 +433,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&ExprStmtNode{
 					X: &ChanRecvNode{
-						Chan: &IdentNode{Name: "ch"},
+						Chan: "ch",
 					},
 				},
 			},
@@ -445,7 +445,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Then: &BlockNode{Stmts: []StmtNode{}},
+					Then: BlockNode{Stmts: []StmtNode{}},
 				},
 			},
 		},
@@ -457,7 +457,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Then: &BlockNode{Stmts: []StmtNode{}},
+					Then: BlockNode{Stmts: []StmtNode{}},
 					Else: &BlockNode{Stmts: []StmtNode{}},
 				},
 			},
@@ -472,7 +472,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Then: &BlockNode{Stmts: []StmtNode{
+					Then: BlockNode{Stmts: []StmtNode{
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
@@ -482,7 +482,7 @@ func TestStatements(t *testing.T) {
 					Else: &BlockNode{Stmts: []StmtNode{
 						&IfStmtNode{
 							Cond: &IdentNode{Name: "y"},
-							Then: &BlockNode{Stmts: []StmtNode{
+							Then: BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
@@ -506,7 +506,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Then: &BlockNode{Stmts: []StmtNode{
+					Then: BlockNode{Stmts: []StmtNode{
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
@@ -516,7 +516,7 @@ func TestStatements(t *testing.T) {
 					Else: &BlockNode{Stmts: []StmtNode{
 						&IfStmtNode{
 							Cond: &IdentNode{Name: "y"},
-							Then: &BlockNode{Stmts: []StmtNode{
+							Then: BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
@@ -549,10 +549,10 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "a"},
-					Then: &BlockNode{Stmts: []StmtNode{
+					Then: BlockNode{Stmts: []StmtNode{
 						&IfStmtNode{
 							Cond: &IdentNode{Name: "b"},
-							Then: &BlockNode{Stmts: []StmtNode{
+							Then: BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "x",
 									Type: &BasicTypeNode{Name: "int"},
@@ -592,7 +592,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&IfStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Then: &BlockNode{Stmts: []StmtNode{
+					Then: BlockNode{Stmts: []StmtNode{
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
@@ -602,7 +602,7 @@ func TestStatements(t *testing.T) {
 					Else: &BlockNode{Stmts: []StmtNode{
 						&IfStmtNode{
 							Cond: &IdentNode{Name: "y"},
-							Then: &BlockNode{Stmts: []StmtNode{
+							Then: BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
@@ -612,7 +612,7 @@ func TestStatements(t *testing.T) {
 							Else: &BlockNode{Stmts: []StmtNode{
 								&IfStmtNode{
 									Cond: &IdentNode{Name: "z"},
-									Then: &BlockNode{Stmts: []StmtNode{
+									Then: BlockNode{Stmts: []StmtNode{
 										&VarDeclNode{
 											Name: "c",
 											Type: &BasicTypeNode{Name: "int"},
@@ -640,7 +640,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&ForStmtNode{
 					Cond: &IdentNode{Name: "x"},
-					Body: &BlockNode{Stmts: []StmtNode{}},
+					Body: BlockNode{Stmts: []StmtNode{}},
 				},
 			},
 		},
@@ -650,7 +650,7 @@ func TestStatements(t *testing.T) {
 }`,
 			want: []StmtNode{
 				&ForStmtNode{
-					Body: &BlockNode{Stmts: []StmtNode{}},
+					Body: BlockNode{Stmts: []StmtNode{}},
 				},
 			},
 		},
@@ -664,7 +664,7 @@ func TestStatements(t *testing.T) {
 						Key: "i",
 						X:   &IdentNode{Name: "items"},
 					},
-					Body: &BlockNode{Stmts: []StmtNode{}},
+					Body: BlockNode{Stmts: []StmtNode{}},
 				},
 			},
 		},
@@ -676,10 +676,10 @@ func TestStatements(t *testing.T) {
 				&ForStmtNode{
 					Range: &RangeClauseNode{
 						Key:   "k",
-						Value: "v",
+						Value: func() *string { s := "v"; return &s }(),
 						X:     &IdentNode{Name: "items"},
 					},
-					Body: &BlockNode{Stmts: []StmtNode{}},
+					Body: BlockNode{Stmts: []StmtNode{}},
 				},
 			},
 		},
@@ -693,7 +693,7 @@ default:
 			want: []StmtNode{
 				&SwitchStmtNode{
 					Tag: &IdentNode{Name: "x"},
-					Cases: []*CaseClauseNode{
+					Cases: []CaseClauseNode{
 						{List: &BasicLitNode{Kind: INT, Value: "1"}, Body: []StmtNode{}},
 						{List: &BasicLitNode{Kind: INT, Value: "2"}, Body: []StmtNode{}},
 						{Default: true, Body: []StmtNode{}},
@@ -711,10 +711,10 @@ default:
 }`,
 			want: []StmtNode{
 				&SelectStmtNode{
-					Cases: []*SelectCaseNode{
-						{Op: &ChanRecvOpNode{Chan: &IdentNode{Name: "ch"}}, Body: []StmtNode{}},
-						{Op: &ChanSendOpNode{Chan: &IdentNode{Name: "ch"}, Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
-						{Op: &ChanRecvAssignOpNode{Name: "x", Chan: &IdentNode{Name: "ch2"}}, Body: []StmtNode{}},
+					Cases: []SelectCaseNode{
+						{Op: &ChanRecvOpNode{Chan: "ch"}, Body: []StmtNode{}},
+						{Op: &ChanSendOpNode{Chan: "ch", Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
+						{Op: &ChanRecvAssignOpNode{Name: "x", Chan: "ch2"}, Body: []StmtNode{}},
 						{Default: true, Body: []StmtNode{}},
 					},
 				},
@@ -883,7 +883,7 @@ func TestExpressions(t *testing.T) {
 				X:  &IdentNode{Name: "x"},
 				Op: "+",
 				Y: &ChanRecvNode{
-					Chan: &IdentNode{Name: "ch"},
+					Chan: "ch",
 				},
 			},
 		},
@@ -1087,7 +1087,7 @@ func TestExpressions(t *testing.T) {
 			input: "(<-ch) + x",
 			want: &BinaryExprNode{
 				X: &ChanRecvNode{
-					Chan: &IdentNode{Name: "ch"},
+					Chan: "ch",
 				},
 				Op: "+",
 				Y:  &IdentNode{Name: "x"},

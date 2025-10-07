@@ -1,6 +1,9 @@
 package dupher
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 func IsEqual(a, b Node) bool {
 	if a == nil && b == nil {
@@ -14,219 +17,405 @@ func IsEqual(a, b Node) bool {
 	switch n1 := a.(type) {
 	case *ProgramNode:
 		n2, ok := b.(*ProgramNode)
-		if !ok {
-			return false
-		}
-
-		if !IsEqual(n1.PackageDecl, n2.PackageDecl) {
-			return false
-		}
-
-		if len(n1.Imports) != len(n2.Imports) {
-			return false
-		}
-
-		for i := range n1.Imports {
-			if !isImportDeclEqual(n1.Imports[i], n2.Imports[i]) {
-				return false
-			}
-		}
-
-		if len(n1.Decls) != len(n2.Decls) {
-			return false
-		}
-
-		for i := range n1.Decls {
-			if !IsEqual(n1.Decls[i], n2.Decls[i]) {
-				return false
-			}
-		}
-
-		return true
+		return ok && isProgramNodeEqual(n1, n2)
 
 	case *PackageDeclNode:
 		n2, ok := b.(*PackageDeclNode)
-		return ok && n1.Name == n2.Name
+		return ok && isPackageDeclNodeEqual(n1, n2)
+
+	case ImportDeclNode:
+		n2, ok := b.(ImportDeclNode)
+		return ok && isImportDeclEqual(n1, n2)
 
 	case *VarDeclNode:
 		n2, ok := b.(*VarDeclNode)
-		return ok && n1.Name == n2.Name && IsEqual(n1.Type, n2.Type) && IsEqual(n1.Init, n2.Init)
+		return ok && isVarDeclNodeEqual(n1, n2)
 
 	case *ShortVarDeclNode:
 		n2, ok := b.(*ShortVarDeclNode)
-		return ok && n1.Name == n2.Name && IsEqual(n1.Init, n2.Init)
+		return ok && isShortVarDeclNodeEqual(n1, n2)
 
 	case *FuncDeclNode:
 		n2, ok := b.(*FuncDeclNode)
-		if !ok || n1.Name != n2.Name || !IsEqual(n1.Result, n2.Result) || !IsEqual(n1.Body, n2.Body) {
-			return false
-		}
-
-		if len(n1.Params) != len(n2.Params) {
-			return false
-		}
-
-		for i := range n1.Params {
-			if !isParamEqual(n1.Params[i], n2.Params[i]) {
-				return false
-			}
-		}
-
-		return true
+		return ok && isFuncDeclNodeEqual(n1, n2)
 
 	case *BasicTypeNode:
 		n2, ok := b.(*BasicTypeNode)
-		return ok && n1.Name == n2.Name
+		return ok && isBasicTypeNodeEqual(n1, n2)
 
 	case *ChanTypeNode:
 		n2, ok := b.(*ChanTypeNode)
-		return ok && IsEqual(n1.Elem, n2.Elem)
+		return ok && isChanTypeNodeEqual(n1, n2)
 
 	case *SliceTypeNode:
 		n2, ok := b.(*SliceTypeNode)
-		return ok && IsEqual(n1.Elem, n2.Elem)
+		return ok && isSliceTypeNodeEqual(n1, n2)
 
 	case *UserTypeNode:
 		n2, ok := b.(*UserTypeNode)
-		return ok && n1.Name == n2.Name
+		return ok && isUserTypeNodeEqual(n1, n2)
 
 	case *BlockNode:
 		n2, ok := b.(*BlockNode)
-		if !ok {
-			return false
-		}
+		return ok && isBlockNodePtrEqual(n1, n2)
 
-		if n1 == nil && n2 == nil {
-			return true
-		}
+	case BlockNode:
+		n2, ok := b.(BlockNode)
+		return ok && isBlockNodeEqual(n1, n2)
 
-		if n1 == nil || n2 == nil {
-			return false
-		}
+	case ParamNode:
+		n2, ok := b.(ParamNode)
+		return ok && isParamEqual(n1, n2)
 
-		if len(n1.Stmts) != len(n2.Stmts) {
-			return false
-		}
+	case CallExprNode:
+		n2, ok := b.(CallExprNode)
+		return ok && isCallExprNodeEqual(n1, n2)
 
-		for i := range n1.Stmts {
-			if !IsEqual(n1.Stmts[i], n2.Stmts[i]) {
-				return false
-			}
-		}
+	case CaseClauseNode:
+		n2, ok := b.(CaseClauseNode)
+		return ok && isCaseClauseEqual(n1, n2)
 
-		return true
+	case SelectCaseNode:
+		n2, ok := b.(SelectCaseNode)
+		return ok && isSelectCaseEqual(n1, n2)
 
 	case *ExprStmtNode:
 		n2, ok := b.(*ExprStmtNode)
-		return ok && IsEqual(n1.X, n2.X)
+		return ok && isExprStmtNodeEqual(n1, n2)
 
 	case *GoStmtNode:
 		n2, ok := b.(*GoStmtNode)
-		return ok && IsEqual(n1.Call, n2.Call)
+		return ok && isGoStmtNodeEqual(n1, n2)
 
 	case *SendStmtNode:
 		n2, ok := b.(*SendStmtNode)
-		return ok && IsEqual(n1.Chan, n2.Chan) && IsEqual(n1.Value, n2.Value)
+		return ok && isSendStmtNodeEqual(n1, n2)
 
 	case *AssignStmtNode:
 		n2, ok := b.(*AssignStmtNode)
-		return ok && n1.Lhs == n2.Lhs && IsEqual(n1.Rhs, n2.Rhs)
+		return ok && isAssignStmtNodeEqual(n1, n2)
 
 	case *IfStmtNode:
 		n2, ok := b.(*IfStmtNode)
-		return ok && IsEqual(n1.Cond, n2.Cond) && IsEqual(n1.Then, n2.Then) && IsEqual(n1.Else, n2.Else)
+		return ok && isIfStmtNodeEqual(n1, n2)
 
 	case *ForStmtNode:
 		n2, ok := b.(*ForStmtNode)
-		return ok && IsEqual(n1.Cond, n2.Cond) && isRangeClauseEqual(n1.Range, n2.Range) && IsEqual(n1.Body, n2.Body)
+		return ok && isForStmtNodeEqual(n1, n2)
 
 	case *SwitchStmtNode:
 		n2, ok := b.(*SwitchStmtNode)
-		if !ok || !IsEqual(n1.Tag, n2.Tag) || len(n1.Cases) != len(n2.Cases) {
-			return false
-		}
-
-		for i := range n1.Cases {
-			if !isCaseClauseEqual(n1.Cases[i], n2.Cases[i]) {
-				return false
-			}
-		}
-
-		return true
+		return ok && isSwitchStmtNodeEqual(n1, n2)
 
 	case *SelectStmtNode:
 		n2, ok := b.(*SelectStmtNode)
-		if !ok || len(n1.Cases) != len(n2.Cases) {
-			return false
-		}
-
-		for i := range n1.Cases {
-			if !isSelectCaseEqual(n1.Cases[i], n2.Cases[i]) {
-				return false
-			}
-		}
-
-		return true
+		return ok && isSelectStmtNodeEqual(n1, n2)
 
 	case *ReturnStmtNode:
 		n2, ok := b.(*ReturnStmtNode)
-		return ok && IsEqual(n1.Result, n2.Result)
+		return ok && isReturnStmtNodeEqual(n1, n2)
 
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
-		return ok && n1.Name == n2.Name
+		return ok && isIdentNodeEqual(n1, n2)
 
 	case *BasicLitNode:
 		n2, ok := b.(*BasicLitNode)
-		return ok && n1.Kind == n2.Kind && n1.Value == n2.Value
+		return ok && isBasicLitNodeEqual(n1, n2)
 
 	case *BinaryExprNode:
 		n2, ok := b.(*BinaryExprNode)
-		return ok && n1.Op == n2.Op && IsEqual(n1.X, n2.X) && IsEqual(n1.Y, n2.Y)
+		return ok && isBinaryExprNodeEqual(n1, n2)
 
 	case *UnaryExprNode:
 		n2, ok := b.(*UnaryExprNode)
-		return ok && n1.Op == n2.Op && IsEqual(n1.X, n2.X)
+		return ok && isUnaryExprNodeEqual(n1, n2)
 
 	case *ChanRecvNode:
 		n2, ok := b.(*ChanRecvNode)
-		return ok && IsEqual(n1.Chan, n2.Chan)
+		return ok && isChanRecvNodeEqual(n1, n2)
 
 	case *CallExprNode:
 		n2, ok := b.(*CallExprNode)
-		if !ok || n1.Fun != n2.Fun || len(n1.Args) != len(n2.Args) {
-			return false
-		}
-
-		for i := range n1.Args {
-			if !IsEqual(n1.Args[i], n2.Args[i]) {
-				return false
-			}
-		}
-
-		return true
+		return ok && isCallExprNodePtrEqual(n1, n2)
 
 	case *ChanExprNode:
 		n2, ok := b.(*ChanExprNode)
-		return ok && IsEqual(n1.Type, n2.Type) && IsEqual(n1.Size, n2.Size)
+		return ok && isChanExprNodeEqual(n1, n2)
 
 	case *SliceLiteralNode:
 		n2, ok := b.(*SliceLiteralNode)
-		if !ok || !IsEqual(n1.Type, n2.Type) || len(n1.Elems) != len(n2.Elems) {
-			return false
-		}
+		return ok && isSliceLiteralNodeEqual(n1, n2)
 
-		for i := range n1.Elems {
-			if !IsEqual(n1.Elems[i], n2.Elems[i]) {
-				return false
-			}
-		}
+	case *RangeClauseNode:
+		n2, ok := b.(*RangeClauseNode)
+		return ok && isRangeClauseEqual(n1, n2)
 
-		return true
+	case *ChanRecvOpNode:
+		n2, ok := b.(*ChanRecvOpNode)
+		return ok && isChanRecvOpNodeEqual(n1, n2)
+
+	case *ChanSendOpNode:
+		n2, ok := b.(*ChanSendOpNode)
+		return ok && isChanSendOpNodeEqual(n1, n2)
+
+	case *ChanRecvAssignOpNode:
+		n2, ok := b.(*ChanRecvAssignOpNode)
+		return ok && isChanRecvAssignOpNodeEqual(n1, n2)
 
 	default:
 		return false
 	}
+}
+
+func isProgramNodeEqual(a, b *ProgramNode) bool {
+	if !IsEqual(a.PackageDecl, b.PackageDecl) {
+		return false
+	}
+
+	if len(a.Imports) != len(b.Imports) {
+		return false
+	}
+
+	for i := range a.Imports {
+		if !IsEqual(a.Imports[i], b.Imports[i]) {
+			return false
+		}
+	}
+
+	if len(a.Decls) != len(b.Decls) {
+		return false
+	}
+
+	for i := range a.Decls {
+		if !IsEqual(a.Decls[i], b.Decls[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isPackageDeclNodeEqual(a, b *PackageDeclNode) bool {
+	return a.Name == b.Name
+}
+
+func isVarDeclNodeEqual(a, b *VarDeclNode) bool {
+	return a.Name == b.Name && IsEqual(a.Type, b.Type) && IsEqual(a.Init, b.Init)
+}
+
+func isShortVarDeclNodeEqual(a, b *ShortVarDeclNode) bool {
+	return a.Name == b.Name && IsEqual(a.Init, b.Init)
+}
+
+func isFuncDeclNodeEqual(a, b *FuncDeclNode) bool {
+	if a.Name != b.Name || !IsEqual(a.Result, b.Result) || !IsEqual(a.Body, b.Body) {
+		return false
+	}
+
+	if len(a.Params) != len(b.Params) {
+		return false
+	}
+
+	for i := range a.Params {
+		if !IsEqual(a.Params[i], b.Params[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isBasicTypeNodeEqual(a, b *BasicTypeNode) bool {
+	return a.Name == b.Name
+}
+
+func isChanTypeNodeEqual(a, b *ChanTypeNode) bool {
+	return IsEqual(a.Elem, b.Elem)
+}
+
+func isSliceTypeNodeEqual(a, b *SliceTypeNode) bool {
+	return IsEqual(a.Elem, b.Elem)
+}
+
+func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
+	return a.Name == b.Name
+}
+
+func isBlockNodePtrEqual(a, b *BlockNode) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	return isStmtsEqual(a.Stmts, b.Stmts)
+}
+
+func isBlockNodeEqual(a, b BlockNode) bool {
+	return isStmtsEqual(a.Stmts, b.Stmts)
+}
+
+func isStmtsEqual(a, b []StmtNode) bool {
+	if len(a) != len(b) {
+		return false
+	}
+
+	for i := range a {
+		if !IsEqual(a[i], b[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isParamEqual(a, b ParamNode) bool {
+	return a.Name == b.Name && IsEqual(a.Type, b.Type)
+}
+
+func isCallExprNodeEqual(a, b CallExprNode) bool {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	for i := range a.Args {
+		if !IsEqual(a.Args[i], b.Args[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isCaseClauseEqual(a, b CaseClauseNode) bool {
+	return a.Default == b.Default && IsEqual(a.List, b.List) && isStmtsEqual(a.Body, b.Body)
+}
+
+func isSelectCaseEqual(a, b SelectCaseNode) bool {
+	return a.Default == b.Default && IsEqual(a.Op, b.Op) && isStmtsEqual(a.Body, b.Body)
+}
+
+func isExprStmtNodeEqual(a, b *ExprStmtNode) bool {
+	return IsEqual(a.X, b.X)
+}
+
+func isGoStmtNodeEqual(a, b *GoStmtNode) bool {
+	return IsEqual(a.Call, b.Call)
+}
+
+func isSendStmtNodeEqual(a, b *SendStmtNode) bool {
+	return a.Chan == b.Chan && IsEqual(a.Value, b.Value)
+}
+
+func isAssignStmtNodeEqual(a, b *AssignStmtNode) bool {
+	return a.Lhs == b.Lhs && IsEqual(a.Rhs, b.Rhs)
+}
+
+func isIfStmtNodeEqual(a, b *IfStmtNode) bool {
+	return IsEqual(a.Cond, b.Cond) && IsEqual(a.Then, b.Then) && IsEqual(a.Else, b.Else)
+}
+
+func isForStmtNodeEqual(a, b *ForStmtNode) bool {
+	return IsEqual(a.Cond, b.Cond) && IsEqual(a.Range, b.Range) && IsEqual(a.Body, b.Body)
+}
+
+func isSwitchStmtNodeEqual(a, b *SwitchStmtNode) bool {
+	if !IsEqual(a.Tag, b.Tag) || len(a.Cases) != len(b.Cases) {
+		return false
+	}
+
+	for i := range a.Cases {
+		if !IsEqual(a.Cases[i], b.Cases[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isSelectStmtNodeEqual(a, b *SelectStmtNode) bool {
+	if len(a.Cases) != len(b.Cases) {
+		return false
+	}
+
+	for i := range a.Cases {
+		if !IsEqual(a.Cases[i], b.Cases[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isReturnStmtNodeEqual(a, b *ReturnStmtNode) bool {
+	return IsEqual(a.Result, b.Result)
+}
+
+func isIdentNodeEqual(a, b *IdentNode) bool {
+	return a.Name == b.Name
+}
+
+func isBasicLitNodeEqual(a, b *BasicLitNode) bool {
+	return a.Kind == b.Kind && a.Value == b.Value
+}
+
+func isBinaryExprNodeEqual(a, b *BinaryExprNode) bool {
+	return a.Op == b.Op && IsEqual(a.X, b.X) && IsEqual(a.Y, b.Y)
+}
+
+func isUnaryExprNodeEqual(a, b *UnaryExprNode) bool {
+	return a.Op == b.Op && IsEqual(a.X, b.X)
+}
+
+func isChanRecvNodeEqual(a, b *ChanRecvNode) bool {
+	return a.Chan == b.Chan
+}
+
+func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	for i := range a.Args {
+		if !IsEqual(a.Args[i], b.Args[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isChanExprNodeEqual(a, b *ChanExprNode) bool {
+	return IsEqual(a.Type, b.Type) && IsEqual(a.Size, b.Size)
+}
+
+func isSliceLiteralNodeEqual(a, b *SliceLiteralNode) bool {
+	if !IsEqual(a.Type, b.Type) || len(a.Elems) != len(b.Elems) {
+		return false
+	}
+
+	for i := range a.Elems {
+		if !IsEqual(a.Elems[i], b.Elems[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isChanRecvOpNodeEqual(a, b *ChanRecvOpNode) bool {
+	return a.Chan == b.Chan
+}
+
+func isChanSendOpNodeEqual(a, b *ChanSendOpNode) bool {
+	return a.Chan == b.Chan && IsEqual(a.Value, b.Value)
+}
+
+func isChanRecvAssignOpNodeEqual(a, b *ChanRecvAssignOpNode) bool {
+	return a.Name == b.Name && a.Chan == b.Chan
 }
 
 func isImportDeclEqual(a, b ImportDeclNode) bool {
@@ -243,18 +432,6 @@ func isImportDeclEqual(a, b ImportDeclNode) bool {
 	return true
 }
 
-func isParamEqual(a, b *ParamNode) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	return a.Name == b.Name && IsEqual(a.Type, b.Type)
-}
-
 func isRangeClauseEqual(a, b *RangeClauseNode) bool {
 	if a == nil && b == nil {
 		return true
@@ -264,73 +441,14 @@ func isRangeClauseEqual(a, b *RangeClauseNode) bool {
 		return false
 	}
 
-	return a.Key == b.Key && a.Value == b.Value && IsEqual(a.X, b.X)
-}
-
-func isCaseClauseEqual(a, b *CaseClauseNode) bool {
-	if a == nil && b == nil {
-		return true
+	if (a.Value == nil) != (b.Value == nil) {
+		return false
 	}
-
-	if a == nil || b == nil {
+	if a.Value != nil && *a.Value != *b.Value {
 		return false
 	}
 
-	if a.Default != b.Default || !IsEqual(a.List, b.List) || len(a.Body) != len(b.Body) {
-		return false
-	}
-
-	for i := range a.Body {
-		if !IsEqual(a.Body[i], b.Body[i]) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func isSelectCaseEqual(a, b *SelectCaseNode) bool {
-	if a == nil && b == nil {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-	if a.Default != b.Default || !isChanOpEqual(a.Op, b.Op) || len(a.Body) != len(b.Body) {
-		return false
-	}
-	for i := range a.Body {
-		if !IsEqual(a.Body[i], b.Body[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func isChanOpEqual(a, b ChanOpNode) bool {
-	if a == nil && b == nil {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch n1 := a.(type) {
-	case *ChanRecvOpNode:
-		n2, ok := b.(*ChanRecvOpNode)
-		return ok && IsEqual(n1.Chan, n2.Chan)
-
-	case *ChanSendOpNode:
-		n2, ok := b.(*ChanSendOpNode)
-		return ok && IsEqual(n1.Chan, n2.Chan) && IsEqual(n1.Value, n2.Value)
-
-	case *ChanRecvAssignOpNode:
-		n2, ok := b.(*ChanRecvAssignOpNode)
-		return ok && n1.Name == n2.Name && IsEqual(n1.Chan, n2.Chan)
-
-	default:
-		return false
-	}
+	return a.Key == b.Key && IsEqual(a.X, b.X)
 }
 
 func Print(node Node) {
@@ -338,10 +456,7 @@ func Print(node Node) {
 }
 
 func printNode(node Node, indent int) {
-	prefix := ""
-	for i := 0; i < indent; i++ {
-		prefix += "  "
-	}
+	prefix := strings.Repeat("  ", indent)
 
 	switch n := node.(type) {
 	case *ProgramNode:
@@ -349,11 +464,9 @@ func printNode(node Node, indent int) {
 		if n.PackageDecl != nil {
 			printNode(n.PackageDecl, indent+1)
 		}
-
 		for _, imp := range n.Imports {
 			printNode(&imp, indent+1)
 		}
-
 		for _, decl := range n.Decls {
 			printNode(decl, indent+1)
 		}
@@ -369,7 +482,6 @@ func printNode(node Node, indent int) {
 		if n.Type != nil {
 			printNode(n.Type, indent+1)
 		}
-
 		if n.Init != nil {
 			printNode(n.Init, indent+1)
 		}
@@ -380,17 +492,14 @@ func printNode(node Node, indent int) {
 
 	case *FuncDeclNode:
 		fmt.Printf("%sFunc: %s\n", prefix, n.Name)
-		for _, p := range n.Params {
-			printNode(p, indent+1)
+		for i := range n.Params {
+			printNode(n.Params[i], indent+1)
 		}
-
 		if n.Result != nil {
 			printNode(n.Result, indent+1)
 		}
 
-		if n.Body != nil {
-			printNode(n.Body, indent+1)
-		}
+		printNode(n.Body, indent+1)
 
 	case *BasicTypeNode:
 		fmt.Printf("%sType: %s\n", prefix, n.Name)
@@ -407,7 +516,17 @@ func printNode(node Node, indent int) {
 		fmt.Printf("%sParam: %s\n", prefix, n.Name)
 		printNode(n.Type, indent+1)
 
+	case ParamNode:
+		fmt.Printf("%sParam: %s\n", prefix, n.Name)
+		printNode(n.Type, indent+1)
+
 	case *BlockNode:
+		fmt.Printf("%sBlock\n", prefix)
+		for _, stmt := range n.Stmts {
+			printNode(stmt, indent+1)
+		}
+
+	case BlockNode:
 		fmt.Printf("%sBlock\n", prefix)
 		for _, stmt := range n.Stmts {
 			printNode(stmt, indent+1)
@@ -422,10 +541,7 @@ func printNode(node Node, indent int) {
 		printNode(n.Call, indent+1)
 
 	case *SendStmtNode:
-		fmt.Printf("%sSendStmt\n", prefix)
-		if n.Chan != nil {
-			printNode(n.Chan, indent+1)
-		}
+		fmt.Printf("%sSendStmt: %s <-\n", prefix, n.Chan)
 		printNode(n.Value, indent+1)
 
 	case *AssignStmtNode:
@@ -445,11 +561,9 @@ func printNode(node Node, indent int) {
 		if n.Cond != nil {
 			printNode(n.Cond, indent+1)
 		}
-
 		if n.Range != nil {
 			printNode(n.Range, indent+1)
 		}
-
 		printNode(n.Body, indent+1)
 
 	case *SwitchStmtNode:
@@ -457,15 +571,14 @@ func printNode(node Node, indent int) {
 		if n.Tag != nil {
 			printNode(n.Tag, indent+1)
 		}
-
-		for _, c := range n.Cases {
-			printNode(c, indent+1)
+		for i := range n.Cases {
+			printNode(n.Cases[i], indent+1)
 		}
 
 	case *SelectStmtNode:
 		fmt.Printf("%sSelectStmt\n", prefix)
-		for _, c := range n.Cases {
-			printNode(c, indent+1)
+		for i := range n.Cases {
+			printNode(n.Cases[i], indent+1)
 		}
 
 	case *ReturnStmtNode:
@@ -476,8 +589,8 @@ func printNode(node Node, indent int) {
 
 	case *RangeClauseNode:
 		fmt.Printf("%sRange: %s", prefix, n.Key)
-		if n.Value != "" {
-			fmt.Printf(", %s", n.Value)
+		if n.Value != nil {
+			fmt.Printf(", %s", *n.Value)
 		}
 		fmt.Printf(" :=\n")
 		printNode(n.X, indent+1)
@@ -489,7 +602,17 @@ func printNode(node Node, indent int) {
 			fmt.Printf("%sCase:\n", prefix)
 			printNode(n.List, indent+1)
 		}
+		for _, stmt := range n.Body {
+			printNode(stmt, indent+1)
+		}
 
+	case CaseClauseNode:
+		if n.Default {
+			fmt.Printf("%sDefault:\n", prefix)
+		} else {
+			fmt.Printf("%sCase:\n", prefix)
+			printNode(n.List, indent+1)
+		}
 		for _, stmt := range n.Body {
 			printNode(stmt, indent+1)
 		}
@@ -510,10 +633,15 @@ func printNode(node Node, indent int) {
 		printNode(n.X, indent+1)
 
 	case *ChanRecvNode:
-		fmt.Printf("%sChanRecv: <-\n", prefix)
-		printNode(n.Chan, indent+1)
+		fmt.Printf("%sChanRecv: <- %s\n", prefix, n.Chan)
 
 	case *CallExprNode:
+		fmt.Printf("%sCall: %s\n", prefix, n.Fun)
+		for _, arg := range n.Args {
+			printNode(arg, indent+1)
+		}
+
+	case CallExprNode:
 		fmt.Printf("%sCall: %s\n", prefix, n.Fun)
 		for _, arg := range n.Args {
 			printNode(arg, indent+1)
