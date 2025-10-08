@@ -13,7 +13,23 @@ type SourceError interface {
 	GetSource() string
 }
 
-func formatSourceError(err SourceError) string {
+func caret(sourceLine string, column int) string {
+	var caret strings.Builder
+
+	for i := 0; i < len(sourceLine) && i < column-1; i++ {
+		if sourceLine[i] == '\t' {
+			caret.WriteByte('\t')
+		} else {
+			caret.WriteByte(' ')
+		}
+	}
+
+	caret.WriteByte('^')
+
+	return caret.String()
+}
+
+func format(err SourceError) string {
 	message := err.GetMessage()
 	line := err.GetLine()
 	column := err.GetColumn()
@@ -24,22 +40,15 @@ func formatSourceError(err SourceError) string {
 	}
 
 	lines := strings.Split(source, "\n")
+
 	if line <= 0 || line > len(lines) {
 		return fmt.Sprintf("line %d:%d: %s", line, column, message)
 	}
 
 	sourceLine := lines[line-1]
-	var caret strings.Builder
-	for i := 0; i < len(sourceLine) && i < column-1; i++ {
-		if sourceLine[i] == '\t' {
-			caret.WriteByte('\t')
-		} else {
-			caret.WriteByte(' ')
-		}
-	}
-	caret.WriteByte('^')
+	caretLine := caret(sourceLine, column)
 
-	return fmt.Sprintf("line %d:%d: %s\n\t%s\n\t%s", line, column, message, sourceLine, caret.String())
+	return fmt.Sprintf("line %d:%d: %s\n\t%s\n\t%s", line, column, message, sourceLine, caretLine)
 }
 
 type ParseError struct {
@@ -55,7 +64,7 @@ func (e *ParseError) GetColumn() int     { return e.Column }
 func (e *ParseError) GetSource() string  { return e.Source }
 
 func (e *ParseError) Error() string {
-	return formatSourceError(e)
+	return format(e)
 }
 
 type TranspileError struct {
@@ -70,6 +79,7 @@ func (e *TranspileError) GetLine() int {
 	if e.Node == nil {
 		return 0
 	}
+
 	pos := e.Node.Pos()
 	line, _ := getLineColumn(e.Source, pos)
 	return line
@@ -90,7 +100,8 @@ func (e *TranspileError) Error() string {
 	if e.Node == nil {
 		return fmt.Sprintf("transpile error: %s", e.Message)
 	}
-	return formatSourceError(e)
+
+	return format(e)
 }
 
 func getLineColumn(source string, pos int) (line, column int) {
@@ -104,5 +115,6 @@ func getLineColumn(source string, pos int) (line, column int) {
 			column++
 		}
 	}
+
 	return line, column
 }
