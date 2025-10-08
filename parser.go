@@ -6,12 +6,6 @@ import (
 	"unicode"
 )
 
-type Token struct {
-	Text string
-	Line int
-	Col  int
-}
-
 type Parser struct {
 	tokens []Token
 	token  Token

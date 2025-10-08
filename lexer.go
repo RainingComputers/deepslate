@@ -4,6 +4,12 @@ import (
 	"unicode"
 )
 
+type Token struct {
+	Text string
+	Line int
+	Col  int
+}
+
 func Tokenize(source string) []Token {
 	var tokens []Token
 	runes := []rune(source)
