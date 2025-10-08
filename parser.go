@@ -13,19 +13,17 @@ type Token struct {
 }
 
 type Parser struct {
-	tokens   []Token
-	tokenIdx int
-	current  string
-	line     int
-	col      int
-	source   string
-	pos      int
+	tokens []Token
+	token  Token
+	source string
+	pos    int
 }
 
 func NewParser(source string) *Parser {
 	p := &Parser{
 		source: source,
 		tokens: Tokenize(source),
+		token:  Token{Line: 1, Col: 1},
 	}
 	p.next()
 
@@ -33,24 +31,20 @@ func NewParser(source string) *Parser {
 }
 
 func (p *Parser) next() {
-	if p.tokenIdx < len(p.tokens) {
-		t := p.tokens[p.tokenIdx]
-		p.current = t.Text
-		p.line = t.Line
-		p.col = t.Col
-		p.tokenIdx++
+	if p.pos < len(p.tokens) {
+		p.token = p.tokens[p.pos]
 		p.pos++
 	} else {
-		p.current = ""
+		p.token = Token{Text: "", Line: p.token.Line, Col: p.token.Col}
 	}
 }
 
 func (p *Parser) peek() string {
-	return p.current
+	return p.token.Text
 }
 
 func (p *Parser) consume(s string) bool {
-	if p.current == s {
+	if p.token.Text == s {
 		p.next()
 		return true
 	}
@@ -60,7 +54,7 @@ func (p *Parser) consume(s string) bool {
 
 func (p *Parser) expect(s string) error {
 	if !p.consume(s) {
-		return p.error(fmt.Sprintf("expected '%s', got '%s'", s, p.current))
+		return p.error(fmt.Sprintf("expected '%s', got '%s'", s, p.token.Text))
 	}
 
 	return nil
@@ -69,10 +63,14 @@ func (p *Parser) expect(s string) error {
 func (p *Parser) error(msg string) error {
 	return &ParseError{
 		Message: msg,
-		Line:    p.line,
-		Column:  p.col,
+		Line:    p.token.Line,
+		Column:  p.token.Col,
 		Source:  p.source,
 	}
+}
+
+func (p *Parser) loc() (int, int, int) {
+	return p.pos, p.token.Line, p.token.Col
 }
 
 func (p *Parser) Parse() (*ProgramNode, error) {
@@ -80,7 +78,12 @@ func (p *Parser) Parse() (*ProgramNode, error) {
 }
 
 func (p *Parser) parseProgram() (*ProgramNode, error) {
-	prog := &ProgramNode{Position: p.pos}
+	pos, line, col := p.loc()
+	prog := &ProgramNode{
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}
 	var err error
 
 	prog.PackageDecl, err = p.parsePackageDecl()
@@ -111,7 +114,12 @@ func (p *Parser) parsePackageDecl() (*PackageDeclNode, error) {
 		return nil, err
 	}
 
-	return &PackageDeclNode{Name: name.Name, Position: name.Position}, nil
+	return &PackageDeclNode{
+		Name:     name.Name,
+		Position: name.Position,
+		Line:     name.Line,
+		Col:      name.Col,
+	}, nil
 }
 
 func (p *Parser) parseImports() ([]ImportDeclNode, error) {
@@ -130,7 +138,7 @@ func (p *Parser) parseImports() ([]ImportDeclNode, error) {
 }
 
 func (p *Parser) parseImportDecl() (ImportDeclNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("import"); err != nil {
 		return ImportDeclNode{}, err
@@ -141,7 +149,12 @@ func (p *Parser) parseImportDecl() (ImportDeclNode, error) {
 		return ImportDeclNode{}, err
 	}
 
-	return ImportDeclNode{Specs: specs, Position: pos}, nil
+	return ImportDeclNode{
+		Specs:    specs,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseImportSpec() ([]string, error) {
@@ -210,14 +223,19 @@ func (p *Parser) parseDecl() (DeclNode, error) {
 }
 
 func (p *Parser) parseType() (TypeNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	switch p.peek() {
 	case "int", "bool", "string", "float64":
-		name := p.current
+		name := p.token.Text
 		p.next()
 
-		return &BasicTypeNode{Name: name, Position: pos}, nil
+		return &BasicTypeNode{
+			Name:     name,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 
 	case "chan":
 		p.next()
@@ -226,7 +244,12 @@ func (p *Parser) parseType() (TypeNode, error) {
 			return nil, err
 		}
 
-		return &ChanTypeNode{Elem: elem, Position: pos}, nil
+		return &ChanTypeNode{
+			Elem:     elem,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 
 	case "[":
 		p.next()
@@ -239,25 +262,40 @@ func (p *Parser) parseType() (TypeNode, error) {
 			return nil, err
 		}
 
-		return &SliceTypeNode{Elem: elem, Position: pos}, nil
+		return &SliceTypeNode{
+			Elem:     elem,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 
 	default:
 		if p.isIdent() {
-			name := p.current
+			name := p.token.Text
 			p.next()
 
-			if p.peek() == "." && p.isIdentAt(p.tokenIdx) {
+			if p.peek() == "." && p.isIdentAt(p.pos) {
 				name += "."
 				p.next()
-				name += p.current
+				name += p.token.Text
 				p.next()
 
 				if name == "sync.Mutex" || name == "sync.WaitGroup" {
-					return &BasicTypeNode{Name: name, Position: pos}, nil
+					return &BasicTypeNode{
+						Name:     name,
+						Position: pos,
+						Line:     line,
+						Col:      col,
+					}, nil
 				}
 			}
 
-			return &UserTypeNode{Name: name, Position: pos}, nil
+			return &UserTypeNode{
+				Name:     name,
+				Position: pos,
+				Line:     line,
+				Col:      col,
+			}, nil
 		}
 
 		return nil, p.error(fmt.Sprintf("expected type, got '%s'", p.peek()))
@@ -265,7 +303,7 @@ func (p *Parser) parseType() (TypeNode, error) {
 }
 
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("func"); err != nil {
 		return nil, err
@@ -302,7 +340,15 @@ func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 		return nil, err
 	}
 
-	return &FuncDeclNode{Name: name.Name, Params: params, Result: result, Body: *body, Position: pos}, nil
+	return &FuncDeclNode{
+		Name:     name.Name,
+		Params:   params,
+		Result:   result,
+		Body:     *body,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseParams() ([]ParamNode, error) {
@@ -336,7 +382,7 @@ func (p *Parser) parseParamList() ([]ParamNode, error) {
 }
 
 func (p *Parser) parseParam() (ParamNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	name, err := p.parseIdent()
 	if err != nil {
@@ -348,11 +394,17 @@ func (p *Parser) parseParam() (ParamNode, error) {
 		return ParamNode{}, err
 	}
 
-	return ParamNode{Name: name.Name, Type: typ, Position: pos}, nil
+	return ParamNode{
+		Name:     name.Name,
+		Type:     typ,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseBlock() (*BlockNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("{"); err != nil {
 		return nil, err
@@ -367,7 +419,7 @@ func (p *Parser) parseBlock() (*BlockNode, error) {
 		return nil, err
 	}
 
-	return &BlockNode{Stmts: stmts, Position: pos}, nil
+	return &BlockNode{Stmts: stmts, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseStmts() ([]StmtNode, error) {
@@ -386,7 +438,7 @@ func (p *Parser) parseStmts() ([]StmtNode, error) {
 }
 
 func (p *Parser) parseStmt() (StmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 	switch p.peek() {
 	case "var":
 		return p.parseVarDecl()
@@ -404,8 +456,8 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		return p.parseReturnStmt()
 	default:
 		if p.isIdent() && p.peekAhead(1) == "=" {
-			name := p.current
-			namePos := p.pos
+			name := p.token.Text
+			namePos, nameLine, nameCol := p.loc()
 			p.next()
 			p.next()
 
@@ -414,12 +466,12 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				return nil, err
 			}
 
-			return &AssignStmtNode{Lhs: name, Rhs: rhs, Position: namePos}, nil
+			return &AssignStmtNode{Lhs: name, Rhs: rhs, Position: namePos, Line: nameLine, Col: nameCol}, nil
 		}
 
 		if p.isIdent() && p.peekAhead(1) == ":=" {
-			name := p.current
-			namePos := p.pos
+			name := p.token.Text
+			namePos, nameLine, nameCol := p.loc()
 			p.next()
 			p.next()
 
@@ -428,12 +480,12 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				return nil, err
 			}
 
-			return &ShortVarDeclNode{Name: name, Init: rhs, Position: namePos}, nil
+			return &ShortVarDeclNode{Name: name, Init: rhs, Position: namePos, Line: nameLine, Col: nameCol}, nil
 		}
 
 		if p.isIdent() && p.peekAhead(1) == "<-" {
-			name := p.current
-			namePos := p.pos
+			name := p.token.Text
+			namePos, nameLine, nameCol := p.loc()
 			p.next()
 			p.next()
 
@@ -442,7 +494,7 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				return nil, err
 			}
 
-			return &SendStmtNode{Chan: name, Value: value, Position: namePos}, nil
+			return &SendStmtNode{Chan: name, Value: value, Position: namePos, Line: nameLine, Col: nameCol}, nil
 		}
 
 		expr, err := p.parseExpr()
@@ -450,12 +502,12 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 			return nil, err
 		}
 
-		return &ExprStmtNode{X: expr, Position: pos}, nil
+		return &ExprStmtNode{X: expr, Position: pos, Line: line, Col: col}, nil
 	}
 }
 
 func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("var"); err != nil {
 		return nil, err
@@ -479,11 +531,18 @@ func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
 		}
 	}
 
-	return &VarDeclNode{Name: name.Name, Type: typ, Init: init, Position: pos}, nil
+	return &VarDeclNode{
+		Name:     name.Name,
+		Type:     typ,
+		Init:     init,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("go"); err != nil {
 		return nil, err
@@ -499,11 +558,11 @@ func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
 		return nil, p.error("go statement requires a function call")
 	}
 
-	return &GoStmtNode{Call: *call, Position: pos}, nil
+	return &GoStmtNode{Call: *call, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("if"); err != nil {
 		return nil, err
@@ -530,6 +589,8 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 			els = &BlockNode{
 				Stmts:    []StmtNode{elseIfStmt},
 				Position: elseIfStmt.Position,
+				Line:     elseIfStmt.Line,
+				Col:      elseIfStmt.Col,
 			}
 		} else {
 			els, err = p.parseBlock()
@@ -539,11 +600,18 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 		}
 	}
 
-	return &IfStmtNode{Cond: cond, Then: *then, Else: els, Position: pos}, nil
+	return &IfStmtNode{
+		Cond:     cond,
+		Then:     *then,
+		Else:     els,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("for"); err != nil {
 		return nil, err
@@ -555,7 +623,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 			return nil, err
 		}
 
-		return &ForStmtNode{Body: *body, Position: pos}, nil
+		return &ForStmtNode{Body: *body, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if p.isIdent() && (p.peekAhead(1) == ":=" || (p.peekAhead(1) == "," && p.peekAhead(3) == ":=")) {
@@ -569,7 +637,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 			return nil, err
 		}
 
-		return &ForStmtNode{Range: rangeClause, Body: *body, Position: pos}, nil
+		return &ForStmtNode{Range: rangeClause, Body: *body, Position: pos, Line: line, Col: col}, nil
 	}
 
 	cond, err := p.parseExpr()
@@ -582,11 +650,11 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 		return nil, err
 	}
 
-	return &ForStmtNode{Cond: cond, Body: *body, Position: pos}, nil
+	return &ForStmtNode{Cond: cond, Body: *body, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("switch"); err != nil {
 		return nil, err
@@ -610,11 +678,11 @@ func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
 		return nil, err
 	}
 
-	return &SwitchStmtNode{Tag: tag, Cases: cases, Position: pos}, nil
+	return &SwitchStmtNode{Tag: tag, Cases: cases, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("select"); err != nil {
 		return nil, err
@@ -633,18 +701,18 @@ func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
 		return nil, err
 	}
 
-	return &SelectStmtNode{Cases: cases, Position: pos}, nil
+	return &SelectStmtNode{Cases: cases, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseReturnStmt() (*ReturnStmtNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("return"); err != nil {
 		return nil, err
 	}
 
 	if p.peek() == "}" || p.peek() == "" {
-		return &ReturnStmtNode{Position: pos}, nil
+		return &ReturnStmtNode{Position: pos, Line: line, Col: col}, nil
 	}
 
 	result, err := p.parseExpr()
@@ -652,11 +720,11 @@ func (p *Parser) parseReturnStmt() (*ReturnStmtNode, error) {
 		return nil, err
 	}
 
-	return &ReturnStmtNode{Result: result, Position: pos}, nil
+	return &ReturnStmtNode{Result: result, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseRangeClause() (*RangeClauseNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	key, err := p.parseIdent()
 	if err != nil {
@@ -685,7 +753,14 @@ func (p *Parser) parseRangeClause() (*RangeClauseNode, error) {
 		return nil, err
 	}
 
-	return &RangeClauseNode{Key: key.Name, Value: value, X: x, Position: pos}, nil
+	return &RangeClauseNode{
+		Key:      key.Name,
+		Value:    value,
+		X:        x,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseCases() ([]CaseClauseNode, error) {
@@ -704,7 +779,7 @@ func (p *Parser) parseCases() ([]CaseClauseNode, error) {
 }
 
 func (p *Parser) parseCase() (CaseClauseNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if p.consume("default") {
 		if err := p.expect(":"); err != nil {
@@ -716,7 +791,7 @@ func (p *Parser) parseCase() (CaseClauseNode, error) {
 			return CaseClauseNode{}, err
 		}
 
-		return CaseClauseNode{Default: true, Body: stmts, Position: pos}, nil
+		return CaseClauseNode{Default: true, Body: stmts, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if err := p.expect("case"); err != nil {
@@ -737,7 +812,7 @@ func (p *Parser) parseCase() (CaseClauseNode, error) {
 		return CaseClauseNode{}, err
 	}
 
-	return CaseClauseNode{List: list, Body: stmts, Position: pos}, nil
+	return CaseClauseNode{List: list, Body: stmts, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseSelectCases() ([]SelectCaseNode, error) {
@@ -756,7 +831,7 @@ func (p *Parser) parseSelectCases() ([]SelectCaseNode, error) {
 }
 
 func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if p.consume("default") {
 		if err := p.expect(":"); err != nil {
@@ -768,7 +843,7 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 			return SelectCaseNode{}, err
 		}
 
-		return SelectCaseNode{Default: true, Body: stmts, Position: pos}, nil
+		return SelectCaseNode{Default: true, Body: stmts, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if err := p.expect("case"); err != nil {
@@ -779,8 +854,8 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 	var err error
 
 	if p.isIdent() && p.peekAhead(1) == ":=" && p.peekAhead(2) == "<-" {
-		name := p.current
-		namePos := p.pos
+		name := p.token.Text
+		namePos, nameLine, nameCol := p.loc()
 		p.next()
 		p.next()
 		p.next()
@@ -789,13 +864,13 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 			return SelectCaseNode{}, p.error("expected channel identifier after <-")
 		}
 
-		chanName := p.current
+		chanName := p.token.Text
 		p.next()
 
-		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: chanName, Position: namePos}
+		chanOp = &ChanRecvAssignOpNode{Name: name, Chan: chanName, Position: namePos, Line: nameLine, Col: nameCol}
 	} else if p.isIdent() && p.peekAhead(1) == "<-" {
-		name := p.current
-		namePos := p.pos
+		name := p.token.Text
+		namePos, nameLine, nameCol := p.loc()
 		p.next()
 		p.next()
 
@@ -804,7 +879,7 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 			return SelectCaseNode{}, err
 		}
 
-		chanOp = &ChanSendOpNode{Chan: name, Value: value, Position: namePos}
+		chanOp = &ChanSendOpNode{Chan: name, Value: value, Position: namePos, Line: nameLine, Col: nameCol}
 	} else {
 		expr, err := p.parseExpr()
 		if err != nil {
@@ -812,7 +887,7 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 		}
 
 		if chanRecv, ok := expr.(*ChanRecvNode); ok {
-			chanOp = &ChanRecvOpNode{Chan: chanRecv.Chan, Position: chanRecv.Position}
+			chanOp = &ChanRecvOpNode{Chan: chanRecv.Chan, Position: chanRecv.Position, Line: chanRecv.Line, Col: chanRecv.Col}
 		} else {
 			return SelectCaseNode{}, p.error("expected channel operation in select case")
 		}
@@ -827,7 +902,7 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 		return SelectCaseNode{}, err
 	}
 
-	return SelectCaseNode{Op: chanOp, Body: stmts, Position: pos}, nil
+	return SelectCaseNode{Op: chanOp, Body: stmts, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseExpr() (ExprNode, error) {
@@ -857,14 +932,15 @@ func (p *Parser) parseBinaryExpr(prec int) (ExprNode, error) {
 			return nil, err
 		}
 
-		left = &BinaryExprNode{X: left, Op: op, Y: right, Position: left.Pos()}
+		leftPos, leftLine, leftCol := left.Loc()
+		left = &BinaryExprNode{X: left, Op: op, Y: right, Position: leftPos, Line: leftLine, Col: leftCol}
 	}
 
 	return left, nil
 }
 
 func (p *Parser) parseUnaryExpr() (ExprNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	switch p.peek() {
 	case "!":
@@ -874,7 +950,7 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 			return nil, err
 		}
 
-		return &UnaryExprNode{Op: "!", X: x, Position: pos}, nil
+		return &UnaryExprNode{Op: "!", X: x, Position: pos, Line: line, Col: col}, nil
 
 	case "-":
 		p.next()
@@ -883,7 +959,7 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 			return nil, err
 		}
 
-		return &UnaryExprNode{Op: "-", X: x, Position: pos}, nil
+		return &UnaryExprNode{Op: "-", X: x, Position: pos, Line: line, Col: col}, nil
 
 	default:
 		return p.parsePrimaryExpr()
@@ -891,7 +967,7 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 }
 
 func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if p.peek() == "make" {
 		return p.parseMakeExpr()
@@ -921,10 +997,10 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 			return nil, p.error("expected channel identifier after <-")
 		}
 
-		chanName := p.current
+		chanName := p.token.Text
 		p.next()
 
-		return &ChanRecvNode{Chan: chanName, Position: pos}, nil
+		return &ChanRecvNode{Chan: chanName, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if p.isLiteral() {
@@ -948,7 +1024,13 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 				return nil, err
 			}
 
-			return &CallExprNode{Fun: ident.Name, Args: args, Position: ident.Position}, nil
+			return &CallExprNode{
+				Fun:      ident.Name,
+				Args:     args,
+				Position: ident.Position,
+				Line:     ident.Line,
+				Col:      ident.Col,
+			}, nil
 		}
 
 		return ident, nil
@@ -958,7 +1040,7 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 }
 
 func (p *Parser) parseMakeExpr() (ExprNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("make"); err != nil {
 		return nil, err
@@ -987,14 +1069,14 @@ func (p *Parser) parseMakeExpr() (ExprNode, error) {
 			return nil, err
 		}
 
-		return &ChanExprNode{Type: typ, Size: size, Position: pos}, nil
+		return &ChanExprNode{Type: typ, Size: size, Position: pos, Line: line, Col: col}, nil
 	}
 
 	return nil, p.error("expected 'chan' after 'make('")
 }
 
 func (p *Parser) parseSliceLiteral() (ExprNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 
 	if err := p.expect("["); err != nil {
 		return nil, err
@@ -1022,7 +1104,13 @@ func (p *Parser) parseSliceLiteral() (ExprNode, error) {
 		return nil, err
 	}
 
-	return &SliceLiteralNode{Type: typ, Elems: elems, Position: pos}, nil
+	return &SliceLiteralNode{
+		Type:     typ,
+		Elems:    elems,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseElemList() ([]ExprNode, error) {
@@ -1086,12 +1174,12 @@ func (p *Parser) parseArgList() ([]ExprNode, error) {
 }
 
 func (p *Parser) parseLiteral() (ExprNode, error) {
-	pos := p.pos
-	tok := p.current
+	pos, line, col := p.loc()
+	tok := p.token.Text
 
 	if tok == "true" || tok == "false" {
 		p.next()
-		return &BasicLitNode{Kind: BOOL, Value: tok, Position: pos}, nil
+		return &BasicLitNode{Kind: BOOL, Value: tok, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if len(tok) > 0 && tok[0] == '"' {
@@ -1100,35 +1188,35 @@ func (p *Parser) parseLiteral() (ExprNode, error) {
 			return nil, err
 		}
 
-		return &BasicLitNode{Kind: STRING, Value: s, Position: pos}, nil
+		return &BasicLitNode{Kind: STRING, Value: s, Position: pos, Line: line, Col: col}, nil
 	}
 
 	if len(tok) > 0 && unicode.IsDigit(rune(tok[0])) {
 		p.next()
 		if strings.Contains(tok, ".") {
-			return &BasicLitNode{Kind: FLOAT, Value: tok, Position: pos}, nil
+			return &BasicLitNode{Kind: FLOAT, Value: tok, Position: pos, Line: line, Col: col}, nil
 		}
 
-		return &BasicLitNode{Kind: INT, Value: tok, Position: pos}, nil
+		return &BasicLitNode{Kind: INT, Value: tok, Position: pos, Line: line, Col: col}, nil
 	}
 
 	return nil, p.error("not a literal")
 }
 
 func (p *Parser) parseIdent() (*IdentNode, error) {
-	pos := p.pos
+	pos, line, col := p.loc()
 	if !p.isIdent() {
 		return nil, p.error(fmt.Sprintf("expected identifier, got '%s'", p.peek()))
 	}
 
-	name := p.current
+	name := p.token.Text
 	p.next()
 
-	return &IdentNode{Name: name, Position: pos}, nil
+	return &IdentNode{Name: name, Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseString() (string, error) {
-	s := p.current
+	s := p.token.Text
 	if len(s) < 2 || s[0] != '"' || s[len(s)-1] != '"' {
 		return "", p.error("expected string literal")
 	}
@@ -1138,11 +1226,11 @@ func (p *Parser) parseString() (string, error) {
 }
 
 func (p *Parser) isIdent() bool {
-	if p.current == "" {
+	if p.token.Text == "" {
 		return false
 	}
 
-	c := rune(p.current[0])
+	c := rune(p.token.Text[0])
 	return unicode.IsLetter(c) || c == '_'
 }
 
@@ -1161,7 +1249,7 @@ func (p *Parser) isIdentAt(idx int) bool {
 }
 
 func (p *Parser) isLiteral() bool {
-	tok := p.current
+	tok := p.token.Text
 	return tok == "true" || tok == "false" ||
 		(len(tok) > 0 && tok[0] == '"') ||
 		(len(tok) > 0 && unicode.IsDigit(rune(tok[0])))
@@ -1191,7 +1279,7 @@ func (p *Parser) precedence(op string) int {
 }
 
 func (p *Parser) peekAhead(n int) string {
-	idx := p.tokenIdx + n - 1
+	idx := p.pos + n - 1
 	if idx >= len(p.tokens) {
 		return ""
 	}

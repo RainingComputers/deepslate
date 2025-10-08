@@ -1,7 +1,7 @@
 package dupher
 
 type Node interface {
-	Pos() int
+	Loc() (int, int, int) // returns (pos, line, col)
 }
 
 type ProgramNode struct {
@@ -9,23 +9,29 @@ type ProgramNode struct {
 	Imports     []ImportDeclNode
 	Decls       []DeclNode
 	Position    int
+	Line        int
+	Col         int
 }
 
-func (p ProgramNode) Pos() int { return p.Position }
+func (p ProgramNode) Loc() (int, int, int) { return p.Position, p.Line, p.Col }
 
 type PackageDeclNode struct {
 	Name     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (p PackageDeclNode) Pos() int { return p.Position }
+func (p PackageDeclNode) Loc() (int, int, int) { return p.Position, p.Line, p.Col }
 
 type ImportDeclNode struct {
 	Specs    []string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (i ImportDeclNode) Pos() int { return i.Position }
+func (i ImportDeclNode) Loc() (int, int, int) { return i.Position, i.Line, i.Col }
 
 type DeclNode interface {
 	Node
@@ -38,9 +44,11 @@ type FuncDeclNode struct {
 	Result   TypeNode
 	Body     BlockNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (f FuncDeclNode) Pos() int  { return f.Position }
+func (f FuncDeclNode) Loc() (int, int, int)  { return f.Position, f.Line, f.Col }
 func (f FuncDeclNode) declNode() {}
 
 type TypeNode interface {
@@ -51,49 +59,61 @@ type TypeNode interface {
 type BasicTypeNode struct {
 	Name     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (b BasicTypeNode) Pos() int  { return b.Position }
+func (b BasicTypeNode) Loc() (int, int, int)  { return b.Position, b.Line, b.Col }
 func (b BasicTypeNode) typeNode() {}
 
 type ChanTypeNode struct {
 	Elem     TypeNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanTypeNode) Pos() int  { return c.Position }
+func (c ChanTypeNode) Loc() (int, int, int)  { return c.Position, c.Line, c.Col }
 func (c ChanTypeNode) typeNode() {}
 
 type SliceTypeNode struct {
 	Elem     TypeNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SliceTypeNode) Pos() int  { return s.Position }
+func (s SliceTypeNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s SliceTypeNode) typeNode() {}
 
 type UserTypeNode struct {
 	Name     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (u UserTypeNode) Pos() int  { return u.Position }
+func (u UserTypeNode) Loc() (int, int, int)  { return u.Position, u.Line, u.Col }
 func (u UserTypeNode) typeNode() {}
 
 type ParamNode struct {
 	Name     string
 	Type     TypeNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (p ParamNode) Pos() int { return p.Position }
+func (p ParamNode) Loc() (int, int, int) { return p.Position, p.Line, p.Col }
 
 type BlockNode struct {
 	Stmts    []StmtNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (b BlockNode) Pos() int { return b.Position }
+func (b BlockNode) Loc() (int, int, int) { return b.Position, b.Line, b.Col }
 
 type StmtNode interface {
 	Node
@@ -105,52 +125,64 @@ type VarDeclNode struct {
 	Type     TypeNode
 	Init     ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (v VarDeclNode) Pos() int  { return v.Position }
+func (v VarDeclNode) Loc() (int, int, int)  { return v.Position, v.Line, v.Col }
 func (v VarDeclNode) stmtNode() {}
 
 type ShortVarDeclNode struct {
 	Name     string
 	Init     ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s ShortVarDeclNode) Pos() int  { return s.Position }
+func (s ShortVarDeclNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s ShortVarDeclNode) stmtNode() {}
 
 type ExprStmtNode struct {
 	X        ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (e ExprStmtNode) Pos() int  { return e.Position }
+func (e ExprStmtNode) Loc() (int, int, int)  { return e.Position, e.Line, e.Col }
 func (e ExprStmtNode) stmtNode() {}
 
 type GoStmtNode struct {
 	Call     CallExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (g GoStmtNode) Pos() int  { return g.Position }
+func (g GoStmtNode) Loc() (int, int, int)  { return g.Position, g.Line, g.Col }
 func (g GoStmtNode) stmtNode() {}
 
 type SendStmtNode struct {
 	Chan     string
 	Value    ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SendStmtNode) Pos() int  { return s.Position }
+func (s SendStmtNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s SendStmtNode) stmtNode() {}
 
 type AssignStmtNode struct {
 	Lhs      string
 	Rhs      ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (a AssignStmtNode) Pos() int  { return a.Position }
+func (a AssignStmtNode) Loc() (int, int, int)  { return a.Position, a.Line, a.Col }
 func (a AssignStmtNode) stmtNode() {}
 
 type IfStmtNode struct {
@@ -158,9 +190,11 @@ type IfStmtNode struct {
 	Then     BlockNode
 	Else     *BlockNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (i IfStmtNode) Pos() int  { return i.Position }
+func (i IfStmtNode) Loc() (int, int, int)  { return i.Position, i.Line, i.Col }
 func (i IfStmtNode) stmtNode() {}
 
 type ForStmtNode struct {
@@ -168,34 +202,42 @@ type ForStmtNode struct {
 	Range    *RangeClauseNode
 	Body     BlockNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (f ForStmtNode) Pos() int  { return f.Position }
+func (f ForStmtNode) Loc() (int, int, int)  { return f.Position, f.Line, f.Col }
 func (f ForStmtNode) stmtNode() {}
 
 type SwitchStmtNode struct {
 	Tag      ExprNode
 	Cases    []CaseClauseNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SwitchStmtNode) Pos() int  { return s.Position }
+func (s SwitchStmtNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s SwitchStmtNode) stmtNode() {}
 
 type SelectStmtNode struct {
 	Cases    []SelectCaseNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SelectStmtNode) Pos() int  { return s.Position }
+func (s SelectStmtNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s SelectStmtNode) stmtNode() {}
 
 type ReturnStmtNode struct {
 	Result   ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (r ReturnStmtNode) Pos() int  { return r.Position }
+func (r ReturnStmtNode) Loc() (int, int, int)  { return r.Position, r.Line, r.Col }
 func (r ReturnStmtNode) stmtNode() {}
 
 type RangeClauseNode struct {
@@ -203,27 +245,33 @@ type RangeClauseNode struct {
 	Value    *string
 	X        ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (r RangeClauseNode) Pos() int { return r.Position }
+func (r RangeClauseNode) Loc() (int, int, int) { return r.Position, r.Line, r.Col }
 
 type CaseClauseNode struct {
 	List     ExprNode
 	Body     []StmtNode
 	Default  bool
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c CaseClauseNode) Pos() int { return c.Position }
+func (c CaseClauseNode) Loc() (int, int, int) { return c.Position, c.Line, c.Col }
 
 type SelectCaseNode struct {
 	Op       ChanOpNode
 	Body     []StmtNode
 	Default  bool
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SelectCaseNode) Pos() int { return s.Position }
+func (s SelectCaseNode) Loc() (int, int, int) { return s.Position, s.Line, s.Col }
 
 type ChanOpNode interface {
 	Node
@@ -233,27 +281,33 @@ type ChanOpNode interface {
 type ChanRecvOpNode struct {
 	Chan     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanRecvOpNode) Pos() int    { return c.Position }
+func (c ChanRecvOpNode) Loc() (int, int, int)    { return c.Position, c.Line, c.Col }
 func (c ChanRecvOpNode) chanOpNode() {}
 
 type ChanSendOpNode struct {
 	Chan     string
 	Value    ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanSendOpNode) Pos() int    { return c.Position }
+func (c ChanSendOpNode) Loc() (int, int, int)    { return c.Position, c.Line, c.Col }
 func (c ChanSendOpNode) chanOpNode() {}
 
 type ChanRecvAssignOpNode struct {
 	Name     string
 	Chan     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanRecvAssignOpNode) Pos() int    { return c.Position }
+func (c ChanRecvAssignOpNode) Loc() (int, int, int)    { return c.Position, c.Line, c.Col }
 func (c ChanRecvAssignOpNode) chanOpNode() {}
 
 type ExprNode interface {
@@ -264,15 +318,19 @@ type ExprNode interface {
 type IdentNode struct {
 	Name     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (i IdentNode) Pos() int  { return i.Position }
+func (i IdentNode) Loc() (int, int, int)  { return i.Position, i.Line, i.Col }
 func (i IdentNode) exprNode() {}
 
 type BasicLitNode struct {
 	Kind     int
 	Value    string
 	Position int
+	Line     int
+	Col      int
 }
 
 const (
@@ -282,7 +340,7 @@ const (
 	BOOL
 )
 
-func (b BasicLitNode) Pos() int  { return b.Position }
+func (b BasicLitNode) Loc() (int, int, int)  { return b.Position, b.Line, b.Col }
 func (b BasicLitNode) exprNode() {}
 
 type BinaryExprNode struct {
@@ -290,51 +348,63 @@ type BinaryExprNode struct {
 	Op       string
 	Y        ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (b BinaryExprNode) Pos() int  { return b.Position }
+func (b BinaryExprNode) Loc() (int, int, int)  { return b.Position, b.Line, b.Col }
 func (b BinaryExprNode) exprNode() {}
 
 type UnaryExprNode struct {
 	Op       string
 	X        ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (u UnaryExprNode) Pos() int  { return u.Position }
+func (u UnaryExprNode) Loc() (int, int, int)  { return u.Position, u.Line, u.Col }
 func (u UnaryExprNode) exprNode() {}
 
 type ChanRecvNode struct {
 	Chan     string
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanRecvNode) Pos() int  { return c.Position }
+func (c ChanRecvNode) Loc() (int, int, int)  { return c.Position, c.Line, c.Col }
 func (c ChanRecvNode) exprNode() {}
 
 type CallExprNode struct {
 	Fun      string
 	Args     []ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c CallExprNode) Pos() int  { return c.Position }
+func (c CallExprNode) Loc() (int, int, int)  { return c.Position, c.Line, c.Col }
 func (c CallExprNode) exprNode() {}
 
 type ChanExprNode struct {
 	Type     TypeNode
 	Size     ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (c ChanExprNode) Pos() int  { return c.Position }
+func (c ChanExprNode) Loc() (int, int, int)  { return c.Position, c.Line, c.Col }
 func (c ChanExprNode) exprNode() {}
 
 type SliceLiteralNode struct {
 	Type     TypeNode
 	Elems    []ExprNode
 	Position int
+	Line     int
+	Col      int
 }
 
-func (s SliceLiteralNode) Pos() int  { return s.Position }
+func (s SliceLiteralNode) Loc() (int, int, int)  { return s.Position, s.Line, s.Col }
 func (s SliceLiteralNode) exprNode() {}

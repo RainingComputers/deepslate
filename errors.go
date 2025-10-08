@@ -59,9 +59,12 @@ type ParseError struct {
 }
 
 func (e *ParseError) GetMessage() string { return e.Message }
-func (e *ParseError) GetLine() int       { return e.Line }
-func (e *ParseError) GetColumn() int     { return e.Column }
-func (e *ParseError) GetSource() string  { return e.Source }
+
+func (e *ParseError) GetLine() int { return e.Line }
+
+func (e *ParseError) GetColumn() int { return e.Column }
+
+func (e *ParseError) GetSource() string { return e.Source }
 
 func (e *ParseError) Error() string {
 	return format(e)
@@ -80,8 +83,7 @@ func (e *TranspileError) GetLine() int {
 		return 0
 	}
 
-	pos := e.Node.Pos()
-	line, _ := getLineColumn(e.Source, pos)
+	_, line, _ := e.Node.Loc()
 	return line
 }
 
@@ -89,8 +91,7 @@ func (e *TranspileError) GetColumn() int {
 	if e.Node == nil {
 		return 0
 	}
-	pos := e.Node.Pos()
-	_, column := getLineColumn(e.Source, pos)
+	_, _, column := e.Node.Loc()
 	return column
 }
 
@@ -102,19 +103,4 @@ func (e *TranspileError) Error() string {
 	}
 
 	return format(e)
-}
-
-func getLineColumn(source string, pos int) (line, column int) {
-	line = 1
-	column = 1
-	for i := 0; i < pos && i < len(source); i++ {
-		if source[i] == '\n' {
-			line++
-			column = 1
-		} else {
-			column++
-		}
-	}
-
-	return line, column
 }
