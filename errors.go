@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-type SourceError interface {
+type sourceError interface {
 	error
 	GetMessage() string
 	GetLine() int
@@ -29,7 +29,7 @@ func caret(sourceLine string, column int) string {
 	return caret.String()
 }
 
-func format(err SourceError) string {
+func format(err sourceError) string {
 	message := err.GetMessage()
 	line := err.GetLine()
 	column := err.GetColumn()

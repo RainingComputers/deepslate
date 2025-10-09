@@ -165,7 +165,7 @@ func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 				t.Fatalf("Parse() error = %v", err)
 			}
 
-			got, err := transpile(*got_ast)
+			got, err := Transpile(*got_ast)
 			if err != nil {
 				t.Fatalf("transpile() error = %v", err)
 			}
