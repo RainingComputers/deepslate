@@ -56,8 +56,7 @@ func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) strin
 				input = wrap(tt.input)
 			}
 
-			p := NewParser(input)
-			got, err := p.Parse()
+			got, err := Parse(input)
 
 			if tt.wantErr || tt.wantErrMsg != "" {
 				if err == nil {
@@ -1367,8 +1366,7 @@ func test() {
 
 	runParserTests(t, tests, nil, nil)
 
-	p := NewParser(tests[0].input)
-	_, err := p.Parse()
+	_, err := Parse(tests[0].input)
 
 	parseErr := err.(*ParseError)
 	errStr := parseErr.Error()

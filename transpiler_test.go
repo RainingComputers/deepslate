@@ -160,9 +160,7 @@ func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 			validateGoSyntax(t, addStub(tt.input), tt.name+" input")
 			validateGoSyntax(t, addStub(tt.want), tt.name+" want")
 
-			p := NewParser(tt.input)
-
-			got_ast, err := p.Parse()
+			got_ast, err := Parse(tt.input)
 			if err != nil {
 				t.Fatalf("Parse() error = %v", err)
 			}

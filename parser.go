@@ -11,7 +11,11 @@ type Parser struct {
 	pos    int
 }
 
-func NewParser(source string) *Parser {
+func Parse(source string) (*ProgramNode, error) {
+	return newParser(source).parse()
+}
+
+func newParser(source string) *Parser {
 	p := &Parser{
 		source: source,
 		tokens: Tokenize(source),
@@ -73,7 +77,7 @@ func (p *Parser) loc() (int, int, int) {
 	return p.pos, p.token.Line, p.token.Col
 }
 
-func (p *Parser) Parse() (*ProgramNode, error) {
+func (p *Parser) parse() (*ProgramNode, error) {
 	return p.parseProgram()
 }
 
