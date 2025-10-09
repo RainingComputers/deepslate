@@ -136,7 +136,8 @@ func validateGoSyntax(t *testing.T, code string, testName string) {
 	defer os.Remove(tempFile.Name())
 	defer tempFile.Close()
 
-	if _, err := tempFile.WriteString(code); err != nil {
+	_, err = tempFile.WriteString(code)
+	if err != nil {
 		t.Fatalf("Failed to write to temp file for %s: %v", testName, err)
 	}
 

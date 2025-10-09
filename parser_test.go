@@ -224,7 +224,7 @@ func TestVarDecl(t *testing.T) {
 				&VarDeclNode{
 					Name: "x",
 					Type: &BasicTypeNode{Name: "int"},
-					Init: &BasicLitNode{Kind: INT, Value: "42"},
+					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
 				},
 			},
 		},
@@ -236,12 +236,12 @@ func TestVarDecl(t *testing.T) {
 				&VarDeclNode{
 					Name: "y",
 					Type: &BasicTypeNode{Name: "bool"},
-					Init: &BasicLitNode{Kind: BOOL, Value: "true"},
+					Init: &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
 				},
 				&VarDeclNode{
 					Name: "z",
 					Type: &BasicTypeNode{Name: "string"},
-					Init: &BasicLitNode{Kind: STRING, Value: "hello"},
+					Init: &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
 				},
 			},
 		},
@@ -413,7 +413,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&SendStmtNode{
 					Chan:  "ch",
-					Value: &BasicLitNode{Kind: INT, Value: "42"},
+					Value: &BasicLitNode{Kind: LIT_INT, Value: "42"},
 				},
 			},
 		},
@@ -423,7 +423,7 @@ func TestStatements(t *testing.T) {
 			want: []StmtNode{
 				&AssignStmtNode{
 					Lhs: "x",
-					Rhs: &BasicLitNode{Kind: INT, Value: "10"},
+					Rhs: &BasicLitNode{Kind: LIT_INT, Value: "10"},
 				},
 			},
 		},
@@ -476,7 +476,7 @@ func TestStatements(t *testing.T) {
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: INT, Value: "1"},
+							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
 						},
 					}},
 					Else: &BlockNode{Stmts: []StmtNode{
@@ -486,7 +486,7 @@ func TestStatements(t *testing.T) {
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "2"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
 								},
 							}},
 						},
@@ -510,7 +510,7 @@ func TestStatements(t *testing.T) {
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: INT, Value: "1"},
+							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
 						},
 					}},
 					Else: &BlockNode{Stmts: []StmtNode{
@@ -520,14 +520,14 @@ func TestStatements(t *testing.T) {
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "2"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
 								},
 							}},
 							Else: &BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "c",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "3"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
 								},
 							}},
 						},
@@ -556,14 +556,14 @@ func TestStatements(t *testing.T) {
 								&VarDeclNode{
 									Name: "x",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "1"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
 								},
 							}},
 							Else: &BlockNode{Stmts: []StmtNode{
 								&VarDeclNode{
 									Name: "y",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "2"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
 								},
 							}},
 						},
@@ -572,7 +572,7 @@ func TestStatements(t *testing.T) {
 						&VarDeclNode{
 							Name: "z",
 							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: INT, Value: "3"},
+							Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
 						},
 					}},
 				},
@@ -596,7 +596,7 @@ func TestStatements(t *testing.T) {
 						&VarDeclNode{
 							Name: "a",
 							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: INT, Value: "1"},
+							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
 						},
 					}},
 					Else: &BlockNode{Stmts: []StmtNode{
@@ -606,7 +606,7 @@ func TestStatements(t *testing.T) {
 								&VarDeclNode{
 									Name: "b",
 									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: INT, Value: "2"},
+									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
 								},
 							}},
 							Else: &BlockNode{Stmts: []StmtNode{
@@ -616,14 +616,14 @@ func TestStatements(t *testing.T) {
 										&VarDeclNode{
 											Name: "c",
 											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{Kind: INT, Value: "3"},
+											Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
 										},
 									}},
 									Else: &BlockNode{Stmts: []StmtNode{
 										&VarDeclNode{
 											Name: "d",
 											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{Kind: INT, Value: "4"},
+											Init: &BasicLitNode{Kind: LIT_INT, Value: "4"},
 										},
 									}},
 								},
@@ -694,8 +694,8 @@ default:
 				&SwitchStmtNode{
 					Tag: &IdentNode{Name: "x"},
 					Cases: []CaseClauseNode{
-						{List: &BasicLitNode{Kind: INT, Value: "1"}, Body: []StmtNode{}},
-						{List: &BasicLitNode{Kind: INT, Value: "2"}, Body: []StmtNode{}},
+						{X: &BasicLitNode{Kind: LIT_INT, Value: "1"}, Body: []StmtNode{}},
+						{X: &BasicLitNode{Kind: LIT_INT, Value: "2"}, Body: []StmtNode{}},
 						{Default: true, Body: []StmtNode{}},
 					},
 				},
@@ -713,7 +713,7 @@ default:
 				&SelectStmtNode{
 					Cases: []SelectCaseNode{
 						{Op: &ChanRecvOpNode{Chan: "ch"}, Body: []StmtNode{}},
-						{Op: &ChanSendOpNode{Chan: "ch", Value: &BasicLitNode{Kind: INT, Value: "42"}}, Body: []StmtNode{}},
+						{Op: &ChanSendOpNode{Chan: "ch", Value: &BasicLitNode{Kind: LIT_INT, Value: "42"}}, Body: []StmtNode{}},
 						{Op: &ChanRecvAssignOpNode{Name: "x", Chan: "ch2"}, Body: []StmtNode{}},
 						{Default: true, Body: []StmtNode{}},
 					},
@@ -731,7 +731,7 @@ default:
 			name:  "return with value",
 			input: "return 42",
 			want: []StmtNode{
-				&ReturnStmtNode{Result: &BasicLitNode{Kind: INT, Value: "42"}},
+				&ReturnStmtNode{Result: &BasicLitNode{Kind: LIT_INT, Value: "42"}},
 			},
 		},
 	}
@@ -789,27 +789,27 @@ func TestExpressions(t *testing.T) {
 		{
 			name:  "int literal",
 			input: "42",
-			want:  &BasicLitNode{Kind: INT, Value: "42"},
+			want:  &BasicLitNode{Kind: LIT_INT, Value: "42"},
 		},
 		{
 			name:  "float literal",
 			input: "3.14",
-			want:  &BasicLitNode{Kind: FLOAT, Value: "3.14"},
+			want:  &BasicLitNode{Kind: LIT_FLOAT, Value: "3.14"},
 		},
 		{
 			name:  "string literal",
 			input: `"hello"`,
-			want:  &BasicLitNode{Kind: STRING, Value: "hello"},
+			want:  &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
 		},
 		{
 			name:  "bool true",
 			input: "true",
-			want:  &BasicLitNode{Kind: BOOL, Value: "true"},
+			want:  &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
 		},
 		{
 			name:  "bool false",
 			input: "false",
-			want:  &BasicLitNode{Kind: BOOL, Value: "false"},
+			want:  &BasicLitNode{Kind: LIT_BOOL, Value: "false"},
 		},
 		{
 			name:  "binary expr add",
@@ -873,7 +873,7 @@ func TestExpressions(t *testing.T) {
 			input: "-42",
 			want: &UnaryExprNode{
 				Op: "-",
-				X:  &BasicLitNode{Kind: INT, Value: "42"},
+				X:  &BasicLitNode{Kind: LIT_INT, Value: "42"},
 			},
 		},
 		{
@@ -897,7 +897,7 @@ func TestExpressions(t *testing.T) {
 			input: "foo(42)",
 			want: &CallExprNode{
 				Fun:  "foo",
-				Args: []ExprNode{&BasicLitNode{Kind: INT, Value: "42"}},
+				Args: []ExprNode{&BasicLitNode{Kind: LIT_INT, Value: "42"}},
 			},
 		},
 		{
@@ -908,7 +908,7 @@ func TestExpressions(t *testing.T) {
 				Args: []ExprNode{
 					&IdentNode{Name: "x"},
 					&IdentNode{Name: "y"},
-					&BasicLitNode{Kind: INT, Value: "42"},
+					&BasicLitNode{Kind: LIT_INT, Value: "42"},
 				},
 			},
 		},
@@ -924,7 +924,7 @@ func TestExpressions(t *testing.T) {
 			input: "make(chan string, 10)",
 			want: &ChanExprNode{
 				Type: &BasicTypeNode{Name: "string"},
-				Size: &BasicLitNode{Kind: INT, Value: "10"},
+				Size: &BasicLitNode{Kind: LIT_INT, Value: "10"},
 			},
 		},
 		{
@@ -941,9 +941,9 @@ func TestExpressions(t *testing.T) {
 			want: &SliceLiteralNode{
 				Type: &BasicTypeNode{Name: "int"},
 				Elems: []ExprNode{
-					&BasicLitNode{Kind: INT, Value: "1"},
-					&BasicLitNode{Kind: INT, Value: "2"},
-					&BasicLitNode{Kind: INT, Value: "3"},
+					&BasicLitNode{Kind: LIT_INT, Value: "1"},
+					&BasicLitNode{Kind: LIT_INT, Value: "2"},
+					&BasicLitNode{Kind: LIT_INT, Value: "3"},
 				},
 			},
 		},

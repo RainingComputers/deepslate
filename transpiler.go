@@ -379,7 +379,7 @@ func switchStmt(ctx TranspileContext, node SwitchStmtNode, depth int) (string, e
 	for i := len(caseNodes) - 1; i >= 0; i-- {
 		caseNode := caseNodes[i]
 
-		caseExprNodeStr, caseExprType, err := expr(ctx, caseNode.List)
+		caseExprNodeStr, caseExprType, err := expr(ctx, caseNode.X)
 		if err != nil {
 			return "", err
 		}
@@ -559,14 +559,14 @@ func ident(ctx TranspileContext, node IdentNode) (string, string, error) {
 func basicLiteral(node BasicLitNode) (string, string, error) {
 	var litType string
 	switch node.Kind {
-	case STRING:
+	case LIT_STRING:
 		litType = "string"
 		return fmt.Sprintf("\"%s\"", node.Value), litType, nil
-	case INT:
+	case LIT_INT:
 		litType = "int"
-	case FLOAT:
+	case LIT_FLOAT:
 		litType = "float64"
-	case BOOL:
+	case LIT_BOOL:
 		litType = "bool"
 	default:
 		return "", "", &TranspileError{Message: "unknown basic literal", Node: &node}

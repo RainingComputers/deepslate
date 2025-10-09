@@ -291,7 +291,7 @@ func isCallExprNodeEqual(a, b CallExprNode) bool {
 }
 
 func isCaseClauseEqual(a, b CaseClauseNode) bool {
-	return a.Default == b.Default && IsEqual(a.List, b.List) && isStmtsEqual(a.Body, b.Body)
+	return a.Default == b.Default && IsEqual(a.X, b.X) && isStmtsEqual(a.Body, b.Body)
 }
 
 func isSelectCaseEqual(a, b SelectCaseNode) bool {
@@ -600,7 +600,7 @@ func printNode(node Node, indent int) {
 			fmt.Printf("%sDefault:\n", prefix)
 		} else {
 			fmt.Printf("%sCase:\n", prefix)
-			printNode(n.List, indent+1)
+			printNode(n.X, indent+1)
 		}
 		for _, stmt := range n.Body {
 			printNode(stmt, indent+1)
@@ -611,7 +611,7 @@ func printNode(node Node, indent int) {
 			fmt.Printf("%sDefault:\n", prefix)
 		} else {
 			fmt.Printf("%sCase:\n", prefix)
-			printNode(n.List, indent+1)
+			printNode(n.X, indent+1)
 		}
 		for _, stmt := range n.Body {
 			printNode(stmt, indent+1)
