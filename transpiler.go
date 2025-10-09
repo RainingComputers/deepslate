@@ -22,7 +22,7 @@ func transpile(node ProgramNode) (string, error) {
 	}
 
 	for _, declNode := range node.Decls {
-		declNodeStr, err := decl(ctx, declNode, 0)
+		declNodeStr, err := decl(ctx, declNode)
 		if err != nil {
 			return "", err
 		}
@@ -49,7 +49,7 @@ func imports(node ImportDeclNode) string {
 	return res
 }
 
-func decl(ctx TranspileContext, node DeclNode, depth int) (string, error) {
+func decl(ctx TranspileContext, node DeclNode) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
 		return funcDecl(ctx, *declNode)
