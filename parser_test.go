@@ -27,7 +27,7 @@ func isEqualWant(a, b any) bool {
 	switch av := a.(type) {
 	case Node:
 		if bv, ok := b.(Node); ok {
-			return IsEqual(av, bv)
+			return IsEqualNode(av, bv)
 		}
 
 	case []StmtNode:
@@ -37,7 +37,7 @@ func isEqualWant(a, b any) bool {
 			}
 
 			for i := range av {
-				if !IsEqual(av[i], bv[i]) {
+				if !IsEqualNode(av[i], bv[i]) {
 					return false
 				}
 			}
