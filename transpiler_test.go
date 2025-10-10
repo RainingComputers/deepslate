@@ -187,7 +187,7 @@ func test() ProgramBlock {
 `,
 		},
 		{
-			name: "if statement with elif",
+			name: "if statement with else if",
 			input: `package main
 
 func test() {
@@ -473,8 +473,8 @@ func validateGoSyntax(t *testing.T, code string, testName string) {
 func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			validateGoSyntax(t, addStub(tt.input), tt.name+" input")
-			validateGoSyntax(t, addStub(tt.want), tt.name+" want")
+			validateGoSyntax(t, addStub(tt.input, stubInput), tt.name+" input")
+			validateGoSyntax(t, addStub(tt.want, stubOutput), tt.name+" want")
 
 			got_ast, err := Parse(tt.input)
 			if err != nil {
@@ -493,7 +493,7 @@ func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 	}
 }
 
-func addStub(code string) string {
+func addStub(code string, stub string) string {
 	if strings.Contains(code, "import (") {
 		return strings.Replace(code, ")\n", ")"+stub, 1)
 	} else {
@@ -501,23 +501,22 @@ func addStub(code string) string {
 	}
 }
 
-const stub = `
+const stubInput = `
 func httpListen(method string, url string, headers map[string]string, data []byte) {}
 func httpRequest(method string, url string, headers map[string]string, data []byte) {}
 func sleep(duration string) {}
 
+func main() {}
+
+`
+
+const stubOutput = `
 type Context struct{}
 func (c Context) SetVar(name string, value interface{}) {}
 func (c Context) GetVar(name string) interface{} { return nil }
 func (c Context) CreateChannel(args ...interface{}) string { return "" }
-func (c Context) CreateHTTPEvent()              {}
-func (c Context) CreateTimerEvent()             {}
 
 type Event interface{ eventID() string }
-type HTTPEvent struct{}
-type TimerEvent struct{}
-func (h *HTTPEvent) eventID() string  { return "" }
-func (h *TimerEvent) eventID() string { return "" }
 
 type TaskStatus interface{ isTaskStatus() }
 type TaskPending struct{}

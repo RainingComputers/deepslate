@@ -162,10 +162,12 @@ func TestStatements(t *testing.T) {
 		if len(prog.Decls) == 0 {
 			return []StmtNode{}
 		}
+
 		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
 		if !ok {
 			return []StmtNode{}
 		}
+
 		return funcDecl.Body.Stmts
 	}
 
