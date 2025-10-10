@@ -366,7 +366,7 @@ func switchStmt(ctx transpileContext, node SwitchStmtNode, depth int) (string, e
 
 	var defaultNodeStr string
 	if defaultNode != nil {
-		defaultNodeStr, err = block(ctx, *defaultNode, depth+1)
+		defaultNodeStr, err = block(ctx, *defaultNode, depth+len(caseNodes))
 		if err != nil {
 			return "", err
 		}
@@ -393,7 +393,7 @@ func switchStmt(ctx transpileContext, node SwitchStmtNode, depth int) (string, e
 
 		condStr := fmt.Sprintf("((%s) == (%s))", tagNodeStr, caseExprNodeStr)
 
-		yesBodyStr, err := block(ctx, BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}, depth+1)
+		yesBodyStr, err := block(ctx, BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}, depth+i+1)
 		if err != nil {
 			return "", err
 		}

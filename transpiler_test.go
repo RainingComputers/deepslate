@@ -285,10 +285,10 @@ func test() ProgramBlock {
 			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
 		), Body(
 			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-		), Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
-		)),
+				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+			), Body(
+				Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
+			)),
 		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
@@ -326,13 +326,13 @@ func test() ProgramBlock {
 				Sync(func(ctx Context) { ctx.SetVar("x", (100)) }),
 			), Body(
 				If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (200)) }),
-			), Body(Pass())),
+					Sync(func(ctx Context) { ctx.SetVar("x", (200)) }),
+				), Body(Pass())),
 			)),
 		), Body(
 			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-		), Body(Pass())),
+				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+			), Body(Pass())),
 		)),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
