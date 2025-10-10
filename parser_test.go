@@ -5,104 +5,6 @@ import (
 	"testing"
 )
 
-type ParseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
-}
-
-func isEqualWant(a, b any) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch av := a.(type) {
-	case Node:
-		if bv, ok := b.(Node); ok {
-			return IsEqualNode(av, bv)
-		}
-
-	case []StmtNode:
-		if bv, ok := b.([]StmtNode); ok {
-			if len(av) != len(bv) {
-				return false
-			}
-
-			for i := range av {
-				if !IsEqualNode(av[i], bv[i]) {
-					return false
-				}
-			}
-
-			return true
-		}
-	}
-	return false
-}
-
-func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			input := tt.input
-			if wrap != nil {
-				input = wrap(tt.input)
-			}
-
-			got, err := Parse(input)
-
-			if tt.wantErr || tt.wantErrMsg != "" {
-				if err == nil {
-					t.Errorf("Expected error but got nil")
-					return
-				}
-
-				parseErr, ok := err.(*ParseError)
-				if !ok {
-					t.Errorf("Expected ParseError, got %T", err)
-					return
-				}
-
-				if tt.wantErrMsg != "" && !strings.Contains(parseErr.Message, tt.wantErrMsg) {
-					t.Errorf("Error message = %q, want containing %q", parseErr.Message, tt.wantErrMsg)
-				}
-
-				if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
-					t.Errorf("Error line = %d, want %d", parseErr.Line, tt.wantErrLine)
-				}
-
-				if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
-					t.Errorf("Error column = %d, want %d", parseErr.Column, tt.wantErrCol)
-				}
-
-				return
-			}
-
-			if err != nil {
-				t.Fatalf("Parse() error = %v", err)
-			}
-
-			var actual any
-			if unwrap != nil {
-				actual = unwrap(got)
-			} else {
-				actual = got
-			}
-
-			if tt.want != nil && !isEqualWant(actual, tt.want) {
-				t.Errorf("Got %v, want %v", actual, tt.want)
-			}
-		})
-	}
-}
-
 func TestPackageDecl(t *testing.T) {
 	tests := []ParseTestCase{
 		{
@@ -122,16 +24,6 @@ func TestPackageDecl(t *testing.T) {
 				Imports:     []ImportDeclNode{},
 				Decls:       []DeclNode{},
 			},
-		},
-		{
-			name:    "missing package keyword",
-			input:   "main",
-			wantErr: true,
-		},
-		{
-			name:    "missing package name",
-			input:   "package",
-			wantErr: true,
 		},
 	}
 
@@ -190,127 +82,6 @@ import (
 	}
 
 	runParserTests(t, tests, nil, nil)
-}
-
-func TestVarDecl(t *testing.T) {
-	wrapStmt := func(input string) string {
-		return "package main\nfunc test() {\n" + input + "\n}"
-	}
-
-	unwrapStmt := func(prog *ProgramNode) interface{} {
-		if len(prog.Decls) == 0 {
-			return []StmtNode{}
-		}
-		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
-		if !ok {
-			return []StmtNode{}
-		}
-		return funcDecl.Body.Stmts
-	}
-
-	tests := []ParseTestCase{
-		{
-			name:  "var declaration without init",
-			input: "var x int",
-			want: []StmtNode{
-				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
-			},
-		},
-		{
-			name:  "var declaration with init",
-			input: "var x int = 42",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "x",
-					Type: &BasicTypeNode{Name: "int"},
-					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
-				},
-			},
-		},
-		{
-			name:  "multiple var declarations",
-			input: "var x int\nvar y bool = true\nvar z string = \"hello\"",
-			want: []StmtNode{
-				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
-				&VarDeclNode{
-					Name: "y",
-					Type: &BasicTypeNode{Name: "bool"},
-					Init: &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
-				},
-				&VarDeclNode{
-					Name: "z",
-					Type: &BasicTypeNode{Name: "string"},
-					Init: &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
-				},
-			},
-		},
-		{
-			name:  "var with channel type",
-			input: "var ch chan int",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "ch",
-					Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
-				},
-			},
-		},
-		{
-			name:  "var with int type",
-			input: "var m int",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "m",
-					Type: &BasicTypeNode{Name: "int"},
-				},
-			},
-		},
-		{
-			name:  "var with slice type",
-			input: "var items []int",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "items",
-					Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
-				},
-			},
-		},
-		{
-			name:  "var with nested slice type",
-			input: "var matrix [][]string",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "matrix",
-					Type: &SliceTypeNode{
-						Elem: &SliceTypeNode{
-							Elem: &BasicTypeNode{Name: "string"},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:  "var with user-defined type",
-			input: "var person Person",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "person",
-					Type: &UserTypeNode{Name: "Person"},
-				},
-			},
-		},
-		{
-			name:  "var with imported type",
-			input: "var client http.Client",
-			want: []StmtNode{
-				&VarDeclNode{
-					Name: "client",
-					Type: &UserTypeNode{Name: "http.Client"},
-				},
-			},
-		},
-	}
-
-	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
 func TestFuncDecl(t *testing.T) {
@@ -738,22 +509,136 @@ default:
 	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
-func TestStatementsErrors(t *testing.T) {
+
+func TestVarDecl(t *testing.T) {
 	wrapStmt := func(input string) string {
 		return "package main\nfunc test() {\n" + input + "\n}"
 	}
 
+	unwrapStmt := func(prog *ProgramNode) interface{} {
+		if len(prog.Decls) == 0 {
+			return []StmtNode{}
+		}
+		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		if !ok {
+			return []StmtNode{}
+		}
+		return funcDecl.Body.Stmts
+	}
+
 	tests := []ParseTestCase{
 		{
-			name: "select with invalid identifier case",
-			input: `select {
-case x:
-}`,
-			wantErrMsg: "expected channel operation",
+			name:  "var declaration without init",
+			input: "var x int",
+			want: []StmtNode{
+				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+			},
+		},
+		{
+			name:  "var declaration with init",
+			input: "var x int = 42",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "x",
+					Type: &BasicTypeNode{Name: "int"},
+					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+				},
+			},
+		},
+		{
+			name:  "multiple var declarations",
+			input: "var x int\nvar y bool = true\nvar z string = \"hello\"",
+			want: []StmtNode{
+				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+				&VarDeclNode{
+					Name: "y",
+					Type: &BasicTypeNode{Name: "bool"},
+					Init: &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
+				},
+				&VarDeclNode{
+					Name: "z",
+					Type: &BasicTypeNode{Name: "string"},
+					Init: &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
+				},
+			},
+		},
+		{
+			name:  "var with channel type",
+			input: "var ch chan int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "ch",
+					Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+				},
+			},
+		},
+		{
+			name:  "var with int type",
+			input: "var m int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "m",
+					Type: &BasicTypeNode{Name: "int"},
+				},
+			},
+		},
+		{
+			name:  "var with slice type",
+			input: "var items []int",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "items",
+					Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+				},
+			},
+		},
+		{
+			name:  "var with nested slice type",
+			input: "var matrix [][]string",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "matrix",
+					Type: &SliceTypeNode{
+						Elem: &SliceTypeNode{
+							Elem: &BasicTypeNode{Name: "string"},
+						},
+					},
+				},
+			},
+		},
+		{
+			name:  "var with user-defined type",
+			input: "var person Person",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "person",
+					Type: &UserTypeNode{Name: "Person"},
+				},
+			},
+		},
+		{
+			name:  "var with imported type",
+			input: "var client http.Client",
+			want: []StmtNode{
+				&VarDeclNode{
+					Name: "client",
+					Type: &UserTypeNode{Name: "http.Client"},
+				},
+			},
+		},
+		{
+			name:  "short var decl",
+			input: "x := 42",
+			want: []StmtNode{
+				&ShortVarDeclNode{
+					Name: "x",
+					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+				},
+			},
 		},
 	}
 
-	runParserTests(t, tests, wrapStmt, nil)
+	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
 func TestExpressions(t *testing.T) {
@@ -1306,16 +1191,70 @@ func complex() {
 func TestParseErrors(t *testing.T) {
 	tests := []ParseTestCase{
 		{
+			name:        "missing package keyword",
+			input:       "main",
+			wantErrMsg:  "expected 'package'",
+			wantErrLine: 1,
+		},
+		{
 			name:        "missing package name",
 			input:       "package",
 			wantErrMsg:  "expected identifier",
 			wantErrLine: 1,
 		},
 		{
-			name:        "invalid token in expression",
-			input:       "package main\nfunc test() {\n@\n}",
-			wantErrMsg:  "unexpected token",
+			name:        "missing import keyword",
+			input:       "package main\n\"fmt\"",
+			wantErrMsg:  "expected",
+			wantErrLine: 2,
+		},
+		{
+			name:        "import group missing open paren",
+			input:       "package main\nimport \"fmt\")",
+			wantErrMsg:  "expected",
+			wantErrLine: 2,
+		},
+		{
+			name:        "import group missing close paren",
+			input:       "package main\nimport (\n\"fmt\"",
+			wantErrMsg:  "expected ')'",
 			wantErrLine: 3,
+		},
+		{
+			name:        "invalid import spec",
+			input:       "package main\nimport 123",
+			wantErrMsg:  "expected",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing func keyword",
+			input:       "package main\nmain() {}",
+			wantErrMsg:  "expected",
+			wantErrLine: 2,
+		},
+		{
+			name:        "invalid function declaration",
+			input:       "package main\nfunc () {}",
+			wantErrMsg:  "expected identifier",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing open paren in func params",
+			input:       "package main\nfunc test) {}",
+			wantErrMsg:  "expected '('",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing close paren in func params",
+			input:       "package main\nfunc test( {}",
+			wantErrMsg:  "expected identifier",
+			wantErrLine: 2,
+		},
+		{
+			name:        "missing opening brace",
+			input:       "package main\nfunc test() }",
+			wantErrMsg:  "expected type",
+			wantErrLine: 2,
 		},
 		{
 			name:        "missing closing brace",
@@ -1330,22 +1269,112 @@ func TestParseErrors(t *testing.T) {
 			wantErrLine: 4,
 		},
 		{
-			name:        "invalid function declaration",
-			input:       "package main\nfunc () {}",
-			wantErrMsg:  "expected identifier",
-			wantErrLine: 2,
-		},
-		{
-			name:        "missing expression in return",
-			input:       "package main\nfunc test() int {\nreturn\n}",
-			wantErrMsg:  "",
+			name:        "missing close bracket in slice type",
+			input:       "package main\nfunc test() {\nvar x [int\n}",
+			wantErrMsg:  "expected ']'",
 			wantErrLine: 3,
 		},
 		{
-			name:        "invalid import spec",
-			input:       "package main\nimport 123",
+			name:        "go statement without call",
+			input:       "package main\nfunc test() {\ngo x\n}",
+			wantErrMsg:  "go statement requires a function call",
+			wantErrLine: 4,
+		},
+		{
+			name:        "missing walrus in range",
+			input:       "package main\nfunc test() {\nfor i = range x {\n}\n}",
+			wantErrMsg:  "expected '{'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing range keyword",
+			input:       "package main\nfunc test() {\nfor i := x {\n}\n}",
+			wantErrMsg:  "expected 'range'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing colon in case",
+			input:       "package main\nfunc test() {\nswitch x {\ncase 1\n}\n}",
+			wantErrMsg:  "expected ':'",
+			wantErrLine: 5,
+		},
+		{
+			name:        "missing colon in default",
+			input:       "package main\nfunc test() {\nswitch x {\ndefault\n}\n}",
+			wantErrMsg:  "expected ':'",
+			wantErrLine: 5,
+		},
+		{
+			name:        "invalid select case operation",
+			input:       "package main\nfunc test() {\nselect {\ncase x:\n}\n}",
+			wantErrMsg:  "expected channel operation",
+			wantErrLine: 4,
+		},
+		{
+			name:        "missing channel after recv in select",
+			input:       "package main\nfunc test() {\nselect {\ncase x := <- :\n}\n}",
+			wantErrMsg:  "expected channel identifier after <-",
+			wantErrLine: 4,
+		},
+		{
+			name:        "missing channel after recv",
+			input:       "package main\nfunc test() {\n<- + x\n}",
+			wantErrMsg:  "expected channel identifier after <-",
+			wantErrLine: 3,
+		},
+		{
+			name:        "invalid token in expression",
+			input:       "package main\nfunc test() {\n@\n}",
+			wantErrMsg:  "unexpected token",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing close paren in expression",
+			input:       "package main\nfunc test() {\n(x\n}",
+			wantErrMsg:  "expected ')'",
+			wantErrLine: 4,
+		},
+		{
+			name:        "missing close paren in call",
+			input:       "package main\nfunc test() {\nfoo(\n}",
+			wantErrMsg:  "unexpected token",
+			wantErrLine: 4,
+		},
+		{
+			name:        "missing chan in make",
+			input:       "package main\nfunc test() {\nmake(int)\n}",
+			wantErrMsg:  "expected 'chan' after 'make('",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing open bracket in slice literal",
+			input:       "package main\nfunc test() {\n]int{}\n}",
 			wantErrMsg:  "expected",
-			wantErrLine: 2,
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing close bracket in slice literal",
+			input:       "package main\nfunc test() {\n[int{}\n}",
+			wantErrMsg:  "expected ']'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing open brace in slice literal",
+			input:       "package main\nfunc test() {\n[]int}\n}",
+			wantErrMsg:  "expected '{'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "missing close brace in slice literal",
+			input:       "package main\nfunc test() {\n[]int{\n}",
+			wantErrMsg:  "expected '}'",
+			wantErrLine: 4,
+		},
+		{
+			name:        "invalid literal",
+			input:       "package main\nfunc test() {\nvar x int = var\n}",
+			wantErrMsg:  "unexpected token",
+			wantErrLine: 3,
 		},
 	}
 
@@ -1379,4 +1408,102 @@ func test() {
 		t.Errorf("Error string doesn't contain the problematic line")
 	}
 
+}
+
+type ParseTestCase struct {
+	name        string
+	input       string
+	want        any
+	wantErr     bool
+	wantErrMsg  string
+	wantErrLine int
+	wantErrCol  int
+}
+
+func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input := tt.input
+			if wrap != nil {
+				input = wrap(tt.input)
+			}
+
+			got, err := Parse(input)
+
+			if tt.wantErr || tt.wantErrMsg != "" {
+				if err == nil {
+					t.Errorf("Expected error but got nil")
+					return
+				}
+
+				parseErr, ok := err.(*ParseError)
+				if !ok {
+					t.Errorf("Expected ParseError, got %T", err)
+					return
+				}
+
+				if tt.wantErrMsg != "" && !strings.Contains(parseErr.Message, tt.wantErrMsg) {
+					t.Errorf("Error message = %q, want containing %q", parseErr.Message, tt.wantErrMsg)
+				}
+
+				if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
+					t.Errorf("Error line = %d, want %d", parseErr.Line, tt.wantErrLine)
+				}
+
+				if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
+					t.Errorf("Error column = %d, want %d", parseErr.Column, tt.wantErrCol)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Parse() error = %v", err)
+			}
+
+			var actual any
+			if unwrap != nil {
+				actual = unwrap(got)
+			} else {
+				actual = got
+			}
+
+			if tt.want != nil && !isEqualWant(actual, tt.want) {
+				t.Errorf("Got %v, want %v", actual, tt.want)
+			}
+		})
+	}
+}
+
+func isEqualWant(a, b any) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	switch av := a.(type) {
+	case Node:
+		if bv, ok := b.(Node); ok {
+			return IsEqualNode(av, bv)
+		}
+
+	case []StmtNode:
+		if bv, ok := b.([]StmtNode); ok {
+			if len(av) != len(bv) {
+				return false
+			}
+
+			for i := range av {
+				if !IsEqualNode(av[i], bv[i]) {
+					return false
+				}
+			}
+
+			return true
+		}
+	}
+	return false
 }
