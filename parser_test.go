@@ -509,7 +509,6 @@ default:
 	runParserTests(t, tests, wrapStmt, unwrapStmt)
 }
 
-
 func TestVarDecl(t *testing.T) {
 	wrapStmt := func(input string) string {
 		return "package main\nfunc test() {\n" + input + "\n}"
