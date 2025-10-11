@@ -113,18 +113,21 @@ func test() ProgramBlock {
 
 func test() {
 	var data []byte
-	HttpListen("GET", "http://example.com", nil, data)
-	HttpRequest("POST", "http://api.com", nil, nil)
-	HttpRequest("PUT", "http://api.com", nil, data)
+	_ = HttpListen("GET", "http://example.com", nil, data)
+	_ = HttpRequest("POST", "http://api.com", nil, nil)
+	_ = HttpRequest("PUT", "http://api.com", nil, data)
 	Sleep("5s")
 }
 `,
 			want: `package main
 func test() ProgramBlock {
 	return Program(Body(
-		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
-		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }),
-		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }),
+		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value []byte) { ctx.SetVar("__return_15__", (value)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_15__").([]byte))) }),
+		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }, func(ctx Context, value []byte) { ctx.SetVar("__return_31__", (value)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_31__").([]byte))) }),
+		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value []byte) { ctx.SetVar("__return_47__", (value)) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_47__").([]byte))) }),
 		Sleep(func(ctx Context) string { return "5s" }),
 	))
 }

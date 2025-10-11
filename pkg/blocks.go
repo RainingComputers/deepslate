@@ -1,12 +1,8 @@
 package dupher
 
-type Serializable interface {
-	Serialize() string
-}
-
 type Context interface {
-	SetVar(name string, value Serializable)
-	GetVar(name string) Serializable
+	SetVar(name string, value any)
+	GetVar(name string) any
 	CreateChannel(args ...any) string
 }
 
@@ -84,11 +80,18 @@ func Program(body Block) ProgramBlock {
 	return ProgramBlock{body: body}
 }
 
-func HttpListen(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) AwaitBlock {
-	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) FutureStatus { return FutureDone{} })
+func HttpListen(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte, ret func(Context, []byte)) AwaitBlock {
+	return Await(func(ctx Context) ([]Event, error) {
+		return []Event{}, nil
+	}, func(ctx Context, event Event) FutureStatus {
+		ret(ctx, nil)
+		return FutureDone{}
+	})
 }
-func HttpRequest(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) SyncBlock {
-	return Sync(func(ctx Context) {})
+func HttpRequest(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte, ret func(Context, []byte)) SyncBlock {
+	return Sync(func(ctx Context) {
+		ret(ctx, nil)
+	})
 }
 func Sleep(duration func(Context) string) AwaitBlock {
 	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) FutureStatus { return FutureDone{} })

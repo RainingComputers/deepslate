@@ -29,6 +29,10 @@ func label(position int) string {
 	return fmt.Sprintf("__label_%d__", position)
 }
 
+func retVar(position int) string {
+	return fmt.Sprintf("__return_%d__", position)
+}
+
 func sliceType(elemType string) string {
 	return fmt.Sprintf("[]%s", elemType)
 }
@@ -63,6 +67,10 @@ func sliceLitPrefix(elemType string) string {
 
 func funcLit(returnType, body string) string {
 	return fmt.Sprintf("func(ctx Context) %s { return %s }", returnType, body)
+}
+
+func retFunc(varName, retType string) string {
+	return fmt.Sprintf("func(ctx Context, value %s) { %s }", retType, setVar(varName, "value"))
 }
 
 func package_(name string) string {
@@ -129,9 +137,9 @@ func gotoWrap(name string) string {
 	return fmt.Sprintf("Goto(\"%s\")", name)
 }
 
-func argsList(ctx transpileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode) ([]string, error) {
+func argsList(ctx *transpileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode, retType string) ([]string, string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, &TranspileError{
+		return nil, "", &TranspileError{
 			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
 			Node:    &node,
 		}
@@ -141,11 +149,11 @@ func argsList(ctx transpileContext, argNodes []ExprNode, argTypes []string, func
 	for i, argNode := range argNodes {
 		argNodeStr, argType, err := expr(ctx, argNode)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 
 		if argType != "nil" && argType != argTypes[i] {
-			return nil, &TranspileError{
+			return nil, "", &TranspileError{
 				Message: fmt.Sprintf("%s argument %d expects type %s but got %s", funcName, i+1, argTypes[i], argType),
 				Node:    &node,
 			}
@@ -154,5 +162,11 @@ func argsList(ctx transpileContext, argNodes []ExprNode, argTypes []string, func
 		args = append(args, funcLit(argTypes[i], argNodeStr))
 	}
 
-	return args, nil
+	retVarName := ""
+	if retType != "" {
+		retVarName = retVar(node.Position)
+		args = append(args, retFunc(retVarName, retType))
+	}
+
+	return args, retVarName, nil
 }
