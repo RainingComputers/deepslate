@@ -385,11 +385,10 @@ func test() ProgramBlock {
 		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
 		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
 		BodyLabeled("__label_29__",
-			Sync(func(ctx Context) { ctx.SetVar("__counter_29__", (0)) }),
-			If(func(ctx Context) bool { return (ctx.GetVar("__counter_29__").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("i", (ctx.GetVar("__counter_29__").(int))) }),
+			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
+			If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
 				Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("i").(int))))) }),
-				Sync(func(ctx Context) { ctx.SetVar("__counter_29__", ((ctx.GetVar("__counter_29__").(int) + 1))) }),
+				Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
 				Goto("__label_29__"),
 			), Body(Pass())),
 		),
@@ -418,14 +417,59 @@ func test() ProgramBlock {
 		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
 		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
 		BodyLabeled("__label_29__",
-			Sync(func(ctx Context) { ctx.SetVar("__counter_29__", (0)) }),
-			If(func(ctx Context) bool { return (ctx.GetVar("__counter_29__").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("i", (ctx.GetVar("__counter_29__").(int))) }),
-				Sync(func(ctx Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("__counter_29__").(int)])) }),
+			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
+			If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
+				Sync(func(ctx Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("i").(int)])) }),
 				Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
 				Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("v").(int))))) }),
-				Sync(func(ctx Context) { ctx.SetVar("__counter_29__", ((ctx.GetVar("__counter_29__").(int) + 1))) }),
+				Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
 				Goto("__label_29__"),
+			), Body(Pass())),
+		),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+	))
+}
+`,
+		},
+		{
+			name: "nested for range loops",
+			input: `package main
+
+func test() {
+	var grid [][]int = [][]int{[]int{1, 2}, []int{3, 4}}
+	var sum int = 0
+	for i, row := range grid {
+		for j, val := range row {
+			_ = i
+			_ = j
+			sum = sum + val
+		}
+	}
+	_ = sum
+}
+`,
+			want: `package main
+func test() ProgramBlock {
+	return Program(Body(
+		Sync(func(ctx Context) { ctx.SetVar("grid", ([][]int{[]int{1, 2}, []int{3, 4}})) }),
+		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
+		BodyLabeled("__label_45__",
+			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
+			If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("grid").([][]int))) }, Body(
+				Sync(func(ctx Context) { ctx.SetVar("row", (ctx.GetVar("grid").([][]int)[ctx.GetVar("i").(int)])) }),
+				BodyLabeled("__label_53__",
+					Sync(func(ctx Context) { ctx.SetVar("j", (0)) }),
+					If(func(ctx Context) bool { return (ctx.GetVar("j").(int) < len(ctx.GetVar("row").([]int))) }, Body(
+						Sync(func(ctx Context) { ctx.SetVar("val", (ctx.GetVar("row").([]int)[ctx.GetVar("j").(int)])) }),
+						Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
+						Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("j").(int))) }),
+						Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("val").(int))))) }),
+						Sync(func(ctx Context) { ctx.SetVar("j", ((ctx.GetVar("j").(int) + 1))) }),
+						Goto("__label_53__"),
+					), Body(Pass())),
+				),
+				Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+				Goto("__label_45__"),
 			), Body(Pass())),
 		),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),

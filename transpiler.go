@@ -34,14 +34,14 @@ func Transpile(node ProgramNode) (string, error) {
 }
 
 func packageDecl(node PackageDeclNode) string {
-	return fmt.Sprintf("package %s\n", node.Name)
+	return package_(node.Name)
 }
 
 func imports(node ImportDeclNode) string {
 	res := "import (\n"
 
 	for _, spec := range node.Specs {
-		res += fmt.Sprintf("\t\"%s\"\n", spec)
+		res += importSpec(spec)
 	}
 
 	res += ")\n"
@@ -81,12 +81,7 @@ func funcDecl(ctx transpileContext, node FuncDeclNode) (string, error) {
 		ctx.retType = retType
 	}
 
-	return fmt.Sprintf(
-		"func %s(%s) ProgramBlock {\n\treturn Program(%s)\n}\n",
-		node.Name,
-		paramsNodeStr,
-		bodyNodeStr,
-	), nil
+	return flowFunc(node.Name, paramsNodeStr, bodyNodeStr), nil
 }
 
 func params(ctx transpileContext, node []ParamNode) (string, error) {
@@ -100,11 +95,7 @@ func params(ctx transpileContext, node []ParamNode) (string, error) {
 
 		ctx.varTypes[paramNode.Name] = paramType
 
-		if idx < len(node)-1 {
-			res += fmt.Sprintf("%s %s, ", paramNode.Name, paramType)
-		} else {
-			res += fmt.Sprintf("%s %s", paramNode.Name, paramType)
-		}
+		res += param(paramNode.Name, paramType, idx < len(node)-1)
 	}
 
 	return res, nil
@@ -124,7 +115,7 @@ func type_(node TypeNode) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("[]%s", elemType), nil
+		return sliceType(elemType), nil
 	case *UserTypeNode:
 		return typeNode.Name, nil
 	case nil:
@@ -161,19 +152,7 @@ func blockWrap(ctx transpileContext, node BlockNode, depth int, before []string,
 		return emptyBody(), nil
 	}
 
-	var res string
-	if label != "" {
-		res = fmt.Sprintf("BodyLabeled(\"%s\",\n", label)
-	} else {
-		res = "Body(\n"
-	}
-
-	for _, stmt := range allStmts {
-		res += stmt + ",\n"
-	}
-	res += indent(depth-1) + ")"
-
-	return res, nil
+	return bodyWrap(allStmts, depth, label), nil
 }
 
 func stmts(ctx transpileContext, node BlockNode, depth int) ([]string, error) {
@@ -189,7 +168,7 @@ func stmts(ctx transpileContext, node BlockNode, depth int) ([]string, error) {
 			continue
 		}
 
-		result = append(result, fmt.Sprintf("%s%s", indent(depth), stmtNodeStr))
+		result = append(result, indentStmt(depth, stmtNodeStr))
 	}
 
 	return result, nil
@@ -256,7 +235,7 @@ func varDecl(ctx transpileContext, node VarDeclNode) (string, error) {
 
 	if varType != initType {
 		return "", &TranspileError{
-			Message: fmt.Sprintf("type %s on lhs does not match with type %s on rhs", varType, initType),
+			Message: fmt.Sprintf("type %s on lhs does not match type %s on rhs", varType, initType),
 			Node:    &node,
 		}
 	}
@@ -308,7 +287,7 @@ func return_(ctx transpileContext, node ReturnStmtNode) (string, error) {
 
 	if ctx.retType != "" && retType != ctx.retType {
 		return "", &TranspileError{
-			Message: fmt.Sprintf("type %s on return expression does not match with return type %s", retType, ctx.retType),
+			Message: fmt.Sprintf("type %s on return expression does not match type %s for return", retType, ctx.retType),
 			Node:    node.Result,
 		}
 	}
@@ -324,7 +303,7 @@ func ifStmt(ctx transpileContext, node IfStmtNode, depth int) (string, error) {
 
 	if condType != "bool" {
 		return "", &TranspileError{
-			Message: fmt.Sprintf("if condition must be bool, got %s", condType),
+			Message: fmt.Sprintf("type %s on expression does not match expected type bool for conditions", condType),
 			Node:    &node,
 		}
 	}
@@ -355,7 +334,6 @@ func switchStmt(ctx transpileContext, node SwitchStmtNode, depth int) (string, e
 
 	var defaultNode *BlockNode
 	var caseNodes []*CaseClauseNode
-
 	for _, caseNode := range node.Cases {
 		if caseNode.Default {
 			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
@@ -386,12 +364,12 @@ func switchStmt(ctx transpileContext, node SwitchStmtNode, depth int) (string, e
 
 		if caseExprType != tagType {
 			return "", &TranspileError{
-				Message: fmt.Sprintf("case value type %s does not match switch tag type %s", caseExprType, tagType),
+				Message: fmt.Sprintf("type %s for case does not match type %s on switch tag", caseExprType, tagType),
 				Node:    caseNode,
 			}
 		}
 
-		condStr := fmt.Sprintf("((%s) == (%s))", tagNodeStr, caseExprNodeStr)
+		condStr := binaryOp(tagNodeStr, "==", caseExprNodeStr)
 
 		yesBodyStr, err := block(ctx, BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}, depth+i+1)
 		if err != nil {
@@ -402,7 +380,7 @@ func switchStmt(ctx transpileContext, node SwitchStmtNode, depth int) (string, e
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
-			noBodyStr = "Body(\n" + indent(depth+1) + res + ",\n" + indent(depth) + ")"
+			noBodyStr = bodyWrap([]string{indent(depth+1) + res}, depth+1, "")
 		}
 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr)
@@ -422,14 +400,14 @@ func forStmt(ctx transpileContext, node ForStmtNode, depth int) (string, error) 
 }
 
 func forEverStmt(ctx transpileContext, node ForStmtNode, depth int) (string, error) {
-	labelName := fmt.Sprintf("__label_%d__", node.Position)
+	labelName := label(node.Position)
 	after := []string{gotoWrap(labelName)}
 
 	return blockWrap(ctx, node.Body, depth+2, nil, after, labelName)
 }
 
 func forExprStmt(ctx transpileContext, node ForStmtNode, depth int) (string, error) {
-	labelName := fmt.Sprintf("__label_%d__", node.Position)
+	labelName := label(node.Position)
 
 	condNodeStr, condType, err := expr(ctx, node.Cond)
 	if err != nil {
@@ -438,7 +416,7 @@ func forExprStmt(ctx transpileContext, node ForStmtNode, depth int) (string, err
 
 	if condType != "bool" {
 		return "", &TranspileError{
-			Message: fmt.Sprintf("for condition must be bool, got %s", condType),
+			Message: fmt.Sprintf("type %s on expression does not match expected type bool for conditions", condType),
 			Node:    &node,
 		}
 	}
@@ -455,8 +433,7 @@ func forExprStmt(ctx transpileContext, node ForStmtNode, depth int) (string, err
 }
 
 func forRangeStmt(ctx transpileContext, node ForStmtNode, depth int) (string, error) {
-	counterName := fmt.Sprintf("__counter_%d__", node.Position)
-	labelName := fmt.Sprintf("__label_%d__", node.Position)
+	labelName := label(node.Position)
 
 	rangeExprNodeStr, rangeExprType, err := expr(ctx, node.Range.X)
 	if err != nil {
@@ -468,20 +445,19 @@ func forRangeStmt(ctx transpileContext, node ForStmtNode, depth int) (string, er
 		return "", err
 	}
 
-	ctx.varTypes[counterName] = "int"
 	ctx.varTypes[node.Range.Key] = "int"
 	if node.Range.Value != nil {
 		ctx.varTypes[*node.Range.Value] = elemType
 	}
 
-	before := []string{syncWrap(setVar(node.Range.Key, getVar(counterName, "int")))}
+	before := []string{}
 	if node.Range.Value != nil {
-		indexExpr := fmt.Sprintf("%s[%s]", rangeExprNodeStr, getVar(counterName, "int"))
+		indexExpr := subscript(rangeExprNodeStr, getVar(node.Range.Key, "int"))
 		before = append(before, syncWrap(setVar(*node.Range.Value, indexExpr)))
 	}
 
 	after := []string{
-		syncWrap(setVar(counterName, fmt.Sprintf("(%s + 1)", getVar(counterName, "int")))),
+		syncWrap(setVar(node.Range.Key, addOp(getVar(node.Range.Key, "int")))),
 		gotoWrap(labelName),
 	}
 
@@ -490,11 +466,11 @@ func forRangeStmt(ctx transpileContext, node ForStmtNode, depth int) (string, er
 		return "", err
 	}
 
-	condStr := fmt.Sprintf("(%s < len(%s))", getVar(counterName, "int"), rangeExprNodeStr)
+	condStr := lenCompare(getVar(node.Range.Key, "int"), rangeExprNodeStr)
 	ifStmt := ifWrap(condStr, loopBodyStr, emptyBody())
 
 	outerBefore := []string{
-		syncWrap(setVar(counterName, "0")),
+		syncWrap(setVar(node.Range.Key, "0")),
 		ifStmt,
 	}
 	return blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, labelName)
@@ -505,7 +481,7 @@ func rangeElemType(node ForStmtNode, type_ string) (string, error) {
 		return type_[2:], nil
 	} else {
 		return "", &TranspileError{
-			Message: fmt.Sprintf("cannot range over type %s", type_),
+			Message: fmt.Sprintf("type %s cannot be used for range", type_),
 			Node:    &node,
 		}
 	}
@@ -561,7 +537,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 	switch node.Kind {
 	case LIT_STRING:
 		litType = "string"
-		return fmt.Sprintf("\"%s\"", node.Value), litType, nil
+		return stringLit(node.Value), litType, nil
 	case LIT_INT:
 		litType = "int"
 	case LIT_FLOAT:
@@ -569,7 +545,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 	case LIT_BOOL:
 		litType = "bool"
 	default:
-		return "", "", &TranspileError{Message: "unknown basic literal", Node: &node}
+		return "", "", &TranspileError{Message: "unexpected BasicLitNode type", Node: &node}
 	}
 
 	return node.Value, litType, nil
@@ -588,7 +564,7 @@ func binaryExpr(ctx transpileContext, node BinaryExprNode) (string, string, erro
 
 	if xType != yType {
 		return "", "", &TranspileError{
-			Message: fmt.Sprintf("type %s on lhs does not match with type %s on rhs", xType, yType),
+			Message: fmt.Sprintf("type %s on lhs does not match type %s on rhs", xType, yType),
 			Node:    &node,
 		}
 	}
@@ -601,7 +577,7 @@ func binaryExpr(ctx transpileContext, node BinaryExprNode) (string, string, erro
 		resultType = xType
 	}
 
-	return fmt.Sprintf("((%s) %s (%s))", xStr, node.Op, yStr), resultType, nil
+	return binaryOp(xStr, node.Op, yStr), resultType, nil
 }
 
 func unaryExpr(ctx transpileContext, node UnaryExprNode) (string, string, error) {
@@ -610,14 +586,24 @@ func unaryExpr(ctx transpileContext, node UnaryExprNode) (string, string, error)
 		return "", "", err
 	}
 
-	if node.Op == "!" && xType != "bool" {
-		return "", "", &TranspileError{
-			Message: "operator only allowed on bool type",
-			Node:    &node,
+	switch node.Op {
+	case "!":
+		if xType != "bool" {
+			return "", "", &TranspileError{
+				Message: fmt.Sprintf("type %s cannot be used with operator !", xType),
+				Node:    &node,
+			}
+		}
+	case "-":
+		if xType != "int" && xType != "float64" {
+			return "", "", &TranspileError{
+				Message: fmt.Sprintf("type %s cannot be used with operator -", xType),
+				Node:    &node,
+			}
 		}
 	}
 
-	return fmt.Sprintf("(%s(%s))", node.Op, xStr), xType, nil
+	return unaryOp(node.Op, xStr), xType, nil
 }
 
 func callExpr(ctx transpileContext, node CallExprNode) (string, string, error) {
@@ -627,16 +613,10 @@ func callExpr(ctx transpileContext, node CallExprNode) (string, string, error) {
 		"sleep":       {"string"},
 	}
 
-	funcTranspiledNames := map[string]string{
-		"httpListen":  "HttpListen",
-		"httpRequest": "HttpRequest",
-		"sleep":       "Sleep",
-	}
-
 	argTypes, ok := funcArgTypes[node.Fun]
 	if !ok {
 		return "", "", &TranspileError{
-			Message: fmt.Sprintf("unsupported function call: %s", node.Fun),
+			Message: "function calls not implemented",
 			Node:    &node,
 		}
 	}
@@ -646,8 +626,7 @@ func callExpr(ctx transpileContext, node CallExprNode) (string, string, error) {
 		return "", "", err
 	}
 
-	transpiledName := funcTranspiledNames[node.Fun]
-	return funcWrap(transpiledName, args), "", nil
+	return funcCall(camelToPascal(node.Fun), args), "", nil
 }
 
 func chanExpr(ctx transpileContext, node ChanExprNode) (string, string, error) {
@@ -660,9 +639,9 @@ func sliceLiteral(ctx transpileContext, node SliceLiteralNode) (string, string, 
 		return "", "", err
 	}
 
-	sliceType := fmt.Sprintf("[]%s", elemType)
+	sliceType := sliceType(elemType)
 
-	res := fmt.Sprintf("[]%s{", elemType)
+	res := sliceLitPrefix(elemType)
 
 	for idx, elemNode := range node.Elems {
 		elemNodeStr, elemExprType, err := expr(ctx, elemNode)
@@ -672,13 +651,13 @@ func sliceLiteral(ctx transpileContext, node SliceLiteralNode) (string, string, 
 
 		if elemExprType != elemType {
 			return "", "", &TranspileError{
-				Message: fmt.Sprintf("slice element type %s does not match slice type %s", elemExprType, elemType),
+				Message: fmt.Sprintf("type %s on element does not match slice type %s", elemExprType, elemType),
 				Node:    &node,
 			}
 		}
 
 		if idx < len(node.Elems)-1 {
-			res += fmt.Sprintf("%s, ", elemNodeStr)
+			res += elemWithComma(elemNodeStr)
 		} else {
 			res += elemNodeStr
 		}
@@ -687,69 +666,4 @@ func sliceLiteral(ctx transpileContext, node SliceLiteralNode) (string, string, 
 	res += "}"
 
 	return res, sliceType, nil
-}
-
-func indent(depth int) string {
-	return strings.Repeat("\t", depth)
-}
-
-func syncWrap(stmt string) string {
-	return fmt.Sprintf("Sync(func(ctx Context) { %s })", stmt)
-}
-
-func retWrap(stmt string) string {
-	return fmt.Sprintf("Ret(func(ctx Context) { %s })", stmt)
-}
-
-func ifWrap(cond string, yes string, no string) string {
-	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", cond, yes, no)
-}
-
-func funcWrap(funcName string, args []string) string {
-	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("%s(%s)", funcName, argsStr)
-}
-
-func getVar(name string, typ string) string {
-	return fmt.Sprintf("ctx.GetVar(\"%s\").(%s)", name, typ)
-}
-
-func setVar(name string, value string) string {
-	return fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", name, value)
-}
-
-func emptyBody() string {
-	return "Body(Pass())"
-}
-
-func gotoWrap(name string) string {
-	return fmt.Sprintf("Goto(\"%s\")", name)
-}
-
-func argsList(ctx transpileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode) ([]string, error) {
-	if len(argNodes) != len(argTypes) {
-		return nil, &TranspileError{
-			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
-			Node:    &node,
-		}
-	}
-
-	var args []string
-	for i, argNode := range argNodes {
-		argNodeStr, argType, err := expr(ctx, argNode)
-		if err != nil {
-			return nil, err
-		}
-
-		if argType != "nil" && argType != argTypes[i] {
-			return nil, &TranspileError{
-				Message: fmt.Sprintf("%s argument %d expects type %s but got %s", funcName, i+1, argTypes[i], argType),
-				Node:    &node,
-			}
-		}
-
-		args = append(args, fmt.Sprintf("func(ctx Context) %s { return %s }", argTypes[i], argNodeStr))
-	}
-
-	return args, nil
 }
