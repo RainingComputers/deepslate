@@ -608,9 +608,9 @@ func unaryExpr(ctx transpileContext, node UnaryExprNode) (string, string, error)
 
 func callExpr(ctx transpileContext, node CallExprNode) (string, string, error) {
 	funcArgTypes := map[string][]string{
-		"httpListen":  {"string", "string", "map[string]string", "[]byte"},
-		"httpRequest": {"string", "string", "map[string]string", "[]byte"},
-		"sleep":       {"string"},
+		"HttpListen":  {"string", "string", "map[string]string", "[]byte"},
+		"HttpRequest": {"string", "string", "map[string]string", "[]byte"},
+		"Sleep":       {"string"},
 	}
 
 	argTypes, ok := funcArgTypes[node.Fun]
@@ -626,7 +626,7 @@ func callExpr(ctx transpileContext, node CallExprNode) (string, string, error) {
 		return "", "", err
 	}
 
-	return funcCall(camelToPascal(node.Fun), args), "", nil
+	return funcCall(node.Fun, args), "", nil
 }
 
 func chanExpr(ctx transpileContext, node ChanExprNode) (string, string, error) {

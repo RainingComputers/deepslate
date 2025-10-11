@@ -156,11 +156,3 @@ func argsList(ctx transpileContext, argNodes []ExprNode, argTypes []string, func
 
 	return args, nil
 }
-
-func camelToPascal(s string) string {
-	if len(s) == 0 {
-		return s
-	}
-
-	return strings.ToUpper(s[:1]) + s[1:]
-}

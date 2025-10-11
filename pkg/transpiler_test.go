@@ -113,10 +113,10 @@ func test() ProgramBlock {
 
 func test() {
 	var data []byte
-	httpListen("GET", "http://example.com", nil, data)
-	httpRequest("POST", "http://api.com", nil, nil)
-	httpRequest("PUT", "http://api.com", nil, data)
-	sleep("5s")
+	HttpListen("GET", "http://example.com", nil, data)
+	HttpRequest("POST", "http://api.com", nil, nil)
+	HttpRequest("PUT", "http://api.com", nil, data)
+	Sleep("5s")
 }
 `,
 			want: `package main
@@ -517,8 +517,8 @@ func validateGoSyntax(t *testing.T, code string, testName string) {
 func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			validateGoSyntax(t, addStub(tt.input, stubInput), tt.name+" input")
-			validateGoSyntax(t, addStub(tt.want, stubOutput), tt.name+" want")
+			validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
+			validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
 
 			got_ast, err := Parse(tt.input)
 			if err != nil {
@@ -545,107 +545,26 @@ func addStub(code string, stub string) string {
 	}
 }
 
-const stubInput = `
-func httpListen(method string, url string, headers map[string]string, data []byte) {}
-func httpRequest(method string, url string, headers map[string]string, data []byte) {}
-func sleep(duration string) {}
+func stubInput() string {
+	data, err := os.ReadFile("stdlib/stubs.go")
+	if err != nil {
+		panic(err)
+	}
 
-func main() {}
+	content := string(data)
+	content = strings.Replace(content, "package stdlib", "", 1)
 
-`
-
-const stubOutput = `
-type Context struct{}
-func (c Context) SetVar(name string, value interface{}) {}
-func (c Context) GetVar(name string) interface{} { return nil }
-func (c Context) CreateChannel(args ...interface{}) string { return "" }
-
-type Event interface{ eventID() string }
-
-type TaskStatus interface{ isTaskStatus() }
-type TaskPending struct{}
-type TaskError struct{ err error }
-type TaskDone struct{}
-func (TaskPending) isTaskStatus() {}
-func (TaskDone) isTaskStatus()    {}
-func (TaskError) isTaskStatus()   {}
-
-type StartFunc = func(ctx Context) ([]Event, error)
-type TriggerFunc = func(ctx Context, event Event) TaskStatus
-
-type Task struct {
-	start   StartFunc
-	trigger TriggerFunc
+	return "\n" + content + "\nfunc main() {}\n\n"
 }
 
-type Block interface{ isBlock() }
+func stubOutput() string {
+	data, err := os.ReadFile("blocks.go")
+	if err != nil {
+		panic(err)
+	}
 
-type BodyBlock struct{ stmts []Block }
-type BodyLabeledBlock struct {
-	label string
-	stmts []Block
-}
+	content := string(data)
+	content = strings.Replace(content, "package dupher", "", 1)
 
-type AwaitBlock struct{ task Task }
-type SyncBlock struct{ stmt func(Context) }
-type RetBlock struct{ stmt func(Context) }
-type IfBlock struct {
-	expr func(Context) bool
-	yes  Block
-	no   Block
+	return "\n" + content + "\nfunc main() {}\n\n"
 }
-type PassBlock struct{}
-type GotoBlock struct{ name string }
-type ProgramBlock struct{ body Block }
-
-func (BodyBlock) isBlock()        {}
-func (BodyLabeledBlock) isBlock() {}
-func (AwaitBlock) isBlock()       {}
-func (SyncBlock) isBlock()        {}
-func (RetBlock) isBlock()         {}
-func (IfBlock) isBlock()          {}
-func (PassBlock) isBlock()        {}
-func (GotoBlock) isBlock()        {}
-func (ProgramBlock) isBlock()     {}
-
-func Body(stmts ...Block) BodyBlock {
-	return BodyBlock{stmts: stmts}
-}
-func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
-	return BodyLabeledBlock{label: label, stmts: stmts}
-}
-func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
-	return AwaitBlock{task: Task{start: start, trigger: trigger}}
-}
-func Sync(stmt func(Context)) SyncBlock {
-	return SyncBlock{stmt: stmt}
-}
-func Ret(stmt func(Context)) RetBlock {
-	return RetBlock{stmt: stmt}
-}
-func If(expr func(Context) bool, yes Block, no Block) IfBlock {
-	return IfBlock{expr: expr, yes: yes, no: no}
-}
-func Pass() PassBlock {
-	return PassBlock{}
-}
-func Goto(name string) GotoBlock {
-	return GotoBlock{name: name}
-}
-func Program(body Block) ProgramBlock {
-	return ProgramBlock{body: body}
-}
-
-func HttpListen(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) AwaitBlock {
-	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) TaskStatus { return TaskDone{} })
-}
-func HttpRequest(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte) SyncBlock {
-	return Sync(func(ctx Context) {})
-}
-func Sleep(duration func(Context) string) AwaitBlock {
-	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) TaskStatus { return TaskDone{} })
-}
-
-func main() {}
-
-`
