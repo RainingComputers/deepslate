@@ -485,10 +485,220 @@ func test() ProgramBlock {
 	runTranspilerTests(t, tests)
 }
 
+func TestTranspileErrors(t *testing.T) {
+	tests := []TranspileErrorTestCase{
+		{
+			name: "channels not implemented - ChanTypeNode",
+			input: `package main
+func test() {
+	var ch chan int
+}
+`,
+			expectedError: "channels not implemented",
+		},
+		{
+			name: "channels not implemented - SendStmtNode",
+			input: `package main
+func test() {
+	var ch chan int
+	ch <- 42
+}
+`,
+			expectedError: "channels not implemented",
+		},
+		{
+			name: "channels not implemented - SelectStmtNode",
+			input: `package main
+func test() {
+	var ch chan int
+	select {
+	case <-ch:
+	}
+}
+`,
+			expectedError: "channels not implemented",
+		},
+		{
+			name: "type mismatch on var decl",
+			input: `package main
+func test() {
+	var x int = "hello"
+}
+`,
+			expectedError: "type int on lhs does not match type string on rhs",
+		},
+		{
+			name: "rhs has no value - short var decl",
+			input: `package main
+func test() {
+	x := Sleep("5s")
+}
+`,
+			expectedError: "rhs has no value",
+		},
+		{
+			name: "rhs has no value - assign",
+			input: `package main
+func test() {
+	var x int
+	x = Sleep("5s")
+}
+`,
+			expectedError: "rhs has no value",
+		},
+		{
+			name: "if condition not bool",
+			input: `package main
+func test() {
+	if 42 {
+	}
+}
+`,
+			expectedError: "type int on expression does not match expected type bool for conditions",
+		},
+		{
+			name: "switch case type mismatch",
+			input: `package main
+func test() {
+	var x int = 10
+	switch x {
+	case "hello":
+		x = 20
+	}
+}
+`,
+			expectedError: "type string for case does not match type int on switch tag",
+		},
+		{
+			name: "for condition not bool",
+			input: `package main
+func test() {
+	for 42 {
+	}
+}
+`,
+			expectedError: "type int on expression does not match expected type bool for conditions",
+		},
+		{
+			name: "range over non-slice type",
+			input: `package main
+func test() {
+	var x int = 10
+	for i := range x {
+		_ = i
+	}
+}
+`,
+			expectedError: "type int cannot be used for range",
+		},
+		{
+			name: "channels not implemented - ChanRecvNode",
+			input: `package main
+func test() {
+	var ch chan int
+	x := <-ch
+	_ = x
+}
+`,
+			expectedError: "channels not implemented",
+		},
+		{
+			name: "symbol does not exist",
+			input: `package main
+func test() {
+	_ = unknownVar
+}
+`,
+			expectedError: "symbol does not exist",
+		},
+		{
+			name: "binary expr type mismatch",
+			input: `package main
+func test() {
+	_ = 42 + "hello"
+}
+`,
+			expectedError: "type int on lhs does not match type string on rhs",
+		},
+		{
+			name: "unary operator ! with non-bool",
+			input: `package main
+func test() {
+	_ = !42
+}
+`,
+			expectedError: "type int cannot be used with operator !",
+		},
+		{
+			name: "unary operator - with non-numeric",
+			input: `package main
+func test() {
+	_ = -"hello"
+}
+`,
+			expectedError: "type string cannot be used with operator -",
+		},
+		{
+			name: "function calls not implemented",
+			input: `package main
+func test() {
+	customFunc()
+}
+`,
+			expectedError: "function calls not implemented",
+		},
+		{
+			name: "channels not implemented - ChanExprNode",
+			input: `package main
+func test() {
+	ch := make(chan int)
+	_ = ch
+}
+`,
+			expectedError: "channels not implemented",
+		},
+		{
+			name: "slice literal element type mismatch",
+			input: `package main
+func test() {
+	_ = []int{1, 2, "hello"}
+}
+`,
+			expectedError: "type string on element does not match slice type int",
+		},
+		{
+			name: "function requires wrong number of arguments",
+			input: `package main
+func test() {
+	_ = HttpListen("GET")
+}
+`,
+			expectedError: "HttpListen requires 4 argument(s)",
+		},
+		{
+			name: "function argument type mismatch",
+			input: `package main
+func test() {
+	_ = HttpListen(42, "http://example.com", nil, nil)
+}
+`,
+			expectedError: "HttpListen argument 1 expects type string but got int",
+		},
+	}
+
+	runTranspilerErrorTests(t, tests)
+}
+
 type TranspileTestCase struct {
 	name  string
 	input string
 	want  string
+}
+
+type TranspileErrorTestCase struct {
+	name          string
+	input         string
+	expectedError string
 }
 
 func validateGoSyntax(t *testing.T, code string, testName string) {
@@ -535,6 +745,31 @@ func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
 
 			if got != tt.want {
 				t.Errorf("Got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func runTranspilerErrorTests(t *testing.T, tests []TranspileErrorTestCase) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ast, err := Parse(tt.input)
+			if err != nil {
+				t.Fatalf("Parse() error = %v", err)
+			}
+
+			_, err = Transpile(*ast)
+			if err == nil {
+				t.Fatalf("Expected transpile error but got none")
+			}
+
+			transpileErr, ok := err.(*TranspileError)
+			if !ok {
+				t.Fatalf("Expected TranspileError but got %T: %v", err, err)
+			}
+
+			if !strings.Contains(transpileErr.Message, tt.expectedError) {
+				t.Errorf("Expected error message to contain %q, got %q", tt.expectedError, transpileErr.Message)
 			}
 		})
 	}
