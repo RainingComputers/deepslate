@@ -468,7 +468,7 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, e
 		gotoWrap(labelName),
 	}
 
-	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, before, after, "")
+	loopBodyStr, err := blockWrap(ctx, node.Body, depth+3, before, after, "")
 	if err != nil {
 		return "", err
 	}
@@ -476,11 +476,17 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, e
 	condStr := lenCompare(getVar(node.Range.Key, "int"), rangeExprNodeStr)
 	ifStmt := ifWrap(condStr, loopBodyStr, emptyBody())
 
+	labeledBefore := []string{ifStmt}
+	labeledBody, err := blockWrap(ctx, BlockNode{}, depth+2, labeledBefore, nil, labelName)
+	if err != nil {
+		return "", err
+	}
+
 	outerBefore := []string{
 		syncWrap(setVar(node.Range.Key, "0")),
-		ifStmt,
+		labeledBody,
 	}
-	return blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, labelName)
+	return blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, "")
 }
 
 func rangeElemType(node ForStmtNode, type_ string) (string, error) {

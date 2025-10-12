@@ -80,7 +80,13 @@ func Program(body Block) ProgramBlock {
 	return ProgramBlock{body: body}
 }
 
-func HttpListen(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte, ret func(Context, []byte)) AwaitBlock {
+func HttpListen(
+	method func(Context) string,
+	url func(Context) string,
+	headers func(Context) map[string]string,
+	data func(Context) []byte,
+	ret func(Context, []byte),
+) AwaitBlock {
 	return Await(func(ctx Context) ([]Event, error) {
 		return []Event{}, nil
 	}, func(ctx Context, event Event) FutureStatus {
@@ -88,11 +94,19 @@ func HttpListen(method func(Context) string, url func(Context) string, headers f
 		return FutureDone{}
 	})
 }
-func HttpRequest(method func(Context) string, url func(Context) string, headers func(Context) map[string]string, data func(Context) []byte, ret func(Context, []byte)) SyncBlock {
+func HttpRequest(method func(Context) string,
+	url func(Context) string,
+	headers func(Context) map[string]string,
+	data func(Context) []byte,
+	ret func(Context, []byte),
+) SyncBlock {
 	return Sync(func(ctx Context) {
 		ret(ctx, nil)
 	})
 }
 func Sleep(duration func(Context) string) AwaitBlock {
-	return Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) FutureStatus { return FutureDone{} })
+	return Await(
+		func(ctx Context) ([]Event, error) { return []Event{}, nil },
+		func(ctx Context, event Event) FutureStatus { return FutureDone{} },
+	)
 }

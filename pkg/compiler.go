@@ -36,9 +36,7 @@ func Compile(prog ProgramBlock) []Instruction {
 	}
 
 	compileBlock(ctx, prog.body)
-	for idx, label := range ctx.jumps {
-		ctx.instructions[idx] = Jump{Loc: ctx.labels[label]}
-	}
+	patchJumps(ctx)
 
 	return ctx.instructions
 }
@@ -86,5 +84,11 @@ func compileBlock(ctx *compileContext, blk Block) {
 		jumpIdx := len(ctx.instructions)
 		ctx.jumps[jumpIdx] = b.name
 		ctx.instructions = append(ctx.instructions, Jump{Loc: -1})
+	}
+}
+
+func patchJumps(ctx *compileContext) {
+	for idx, label := range ctx.jumps {
+		ctx.instructions[idx] = Jump{Loc: ctx.labels[label]}
 	}
 }
