@@ -8,7 +8,6 @@ type Context interface {
 }
 
 type Event interface{ isEvent() }
-
 type HttpEvent struct {
 	method  string
 	url     string
@@ -23,7 +22,6 @@ func (e HttpEvent) isEvent()  {}
 func (e TimerEvent) isEvent() {}
 
 type EventNotify interface{ isEventNotify() }
-
 type HttpEventNotify struct {
 	id       uint
 	response []byte

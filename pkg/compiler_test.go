@@ -5,11 +5,7 @@ import (
 )
 
 func TestCompiler(t *testing.T) {
-	tests := []struct {
-		name       string
-		prog       ProgramBlock
-		wantInstrs []Instruction
-	}{
+	tests := []CompilerTestCase{
 		{
 			name:       "empty program",
 			prog:       Program(Body()),
@@ -256,6 +252,16 @@ func TestCompiler(t *testing.T) {
 		},
 	}
 
+	runCompilerTests(t, tests)
+}
+
+type CompilerTestCase struct {
+	name       string
+	prog       ProgramBlock
+	wantInstrs []Instruction
+}
+
+func runCompilerTests(t *testing.T, tests []CompilerTestCase) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gotInstrs := Compile(tt.prog)

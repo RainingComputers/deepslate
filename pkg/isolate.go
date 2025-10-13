@@ -2,26 +2,26 @@ package dupher
 
 import "fmt"
 
-type Isolate struct {
+type isolate struct {
 	context      Context
 	pc           int
 	instructions []Instruction
 }
 
-type Notify struct {
+type notify struct {
 	idx   int
 	event Event
 }
 
-func NewIsolate(ctx Context, prog ProgramBlock) *Isolate {
-	return &Isolate{
+func newIsolate(ctx Context, prog ProgramBlock) *isolate {
+	return &isolate{
 		context:      ctx,
 		pc:           0,
 		instructions: Compile(prog),
 	}
 }
 
-func (i *Isolate) Run(not *Notify) (bool, []Event, error) {
+func (i *isolate) run(not *notify) (bool, []Event, error) {
 	if not != nil {
 		err := i.notify(*not)
 		if err != nil {
@@ -32,11 +32,11 @@ func (i *Isolate) Run(not *Notify) (bool, []Event, error) {
 	return i.step()
 }
 
-func (i *Isolate) incpc() {
+func (i *isolate) incpc() {
 	i.pc++
 }
 
-func (i *Isolate) step() (bool, []Event, error) {
+func (i *isolate) step() (bool, []Event, error) {
 	// TODO: error handling Stmt and Pred
 	// TODO: line level tracking for errors here
 	// TODO: add retries
@@ -99,7 +99,7 @@ func (i *Isolate) step() (bool, []Event, error) {
 	}
 }
 
-func (i *Isolate) notify(not Notify) error {
+func (i *isolate) notify(not notify) error {
 	if i.pc >= len(i.instructions) {
 		return &IsolateError{
 			Message: "notified an Isolate that is done",
