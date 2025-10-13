@@ -48,7 +48,14 @@ func format(err sourceError) string {
 	sourceLine := lines[line-1]
 	caretLine := caret(sourceLine, column)
 
-	return fmt.Sprintf("line %d:%d: %s\n\t%s\n\t%s", line, column, message, sourceLine, caretLine)
+	return fmt.Sprintf(
+		"line %d:%d: %s\n\t%s\n\t%s",
+		line,
+		column,
+		message,
+		sourceLine,
+		caretLine,
+	)
 }
 
 type ParseError struct {
@@ -103,4 +110,12 @@ func (e *TranspileError) Error() string {
 	}
 
 	return format(e)
+}
+
+type IsolateError struct {
+	Message string
+}
+
+func (e *IsolateError) Error() string {
+	return fmt.Sprintf("isolate error: %s", e.Message)
 }

@@ -138,7 +138,8 @@ func skipDigitsWithOneDot(runes []rune, i, col int) (int, int, bool) {
 	}
 
 	hasDecimal := false
-	if i < len(runes) && runes[i] == '.' && i+1 < len(runes) && unicode.IsDigit(runes[i+1]) {
+	if i < len(runes) && runes[i] == '.' && i+1 < len(runes) &&
+		unicode.IsDigit(runes[i+1]) {
 		hasDecimal = true
 		i++
 		col++

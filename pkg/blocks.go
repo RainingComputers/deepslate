@@ -1,24 +1,42 @@
 package dupher
 
+// TODO: add errors to this functions
 type Context interface {
 	SetVar(name string, value any)
 	GetVar(name string) any
 	CreateChannel(args ...any) string
 }
 
-type Event interface{ eventID() string }
+type Event interface{ isEvent() }
 
-type FutureStatus interface{ isFutureStatus() }
-type FuturePending struct{}
-type FutureError struct{}
-type FutureDone struct{}
+type HttpEvent struct {
+	method  string
+	url     string
+	headers map[string]string
+	data    []byte
+}
+type TimerEvent struct {
+	expire string
+}
 
-func (FuturePending) isFutureStatus() {}
-func (FutureDone) isFutureStatus()    {}
-func (FutureError) isFutureStatus()   {}
+func (e HttpEvent) isEvent()  {}
+func (e TimerEvent) isEvent() {}
 
-type StartFunc = func(ctx Context) ([]Event, error)
-type TriggerFunc = func(ctx Context, event Event) FutureStatus
+type EventNotify interface{ isEventNotify() }
+
+type HttpEventNotify struct {
+	id       uint
+	response []byte
+}
+type TimerEventNotify struct {
+	id uint
+}
+
+func (e HttpEventNotify) isEventNotify()  {}
+func (e TimerEventNotify) isEventNotify() {}
+
+type StartFunc = func(ctx Context) (Event, error)
+type TriggerFunc = func(ctx Context, event Event) error
 type Future struct {
 	start   StartFunc
 	trigger TriggerFunc
@@ -87,11 +105,16 @@ func HttpListen(
 	data func(Context) []byte,
 	ret func(Context, []byte),
 ) AwaitBlock {
-	return Await(func(ctx Context) ([]Event, error) {
-		return []Event{}, nil
-	}, func(ctx Context, event Event) FutureStatus {
+	return Await(func(ctx Context) (Event, error) {
+		return HttpEvent{
+			method:  method(ctx),
+			url:     url(ctx),
+			headers: headers(ctx),
+			data:    data(ctx),
+		}, nil
+	}, func(ctx Context, event Event) error {
 		ret(ctx, nil)
-		return FutureDone{}
+		return nil
 	})
 }
 func HttpRequest(method func(Context) string,
@@ -106,7 +129,7 @@ func HttpRequest(method func(Context) string,
 }
 func Sleep(duration func(Context) string) AwaitBlock {
 	return Await(
-		func(ctx Context) ([]Event, error) { return []Event{}, nil },
-		func(ctx Context, event Event) FutureStatus { return FutureDone{} },
+		func(ctx Context) (Event, error) { return TimerEvent{expire: duration(ctx)}, nil },
+		func(ctx Context, event Event) error { return nil },
 	)
 }

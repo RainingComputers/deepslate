@@ -72,10 +72,16 @@ func compileBlock(ctx *compileContext, blk Block) {
 		ctx.instructions = append(ctx.instructions, Nop{})
 
 		compileBlock(ctx, b.yes)
-		noIdx := len(ctx.instructions)
 
+		jumpIdx := len(ctx.instructions)
+		ctx.instructions = append(ctx.instructions, Nop{})
+
+		noIdx := len(ctx.instructions)
 		compileBlock(ctx, b.no)
+		endIdx := len(ctx.instructions)
+
 		ctx.instructions[branchIdx] = Branch{Pred: b.expr, No: noIdx}
+		ctx.instructions[jumpIdx] = Jump{Loc: endIdx}
 
 	case PassBlock:
 		ctx.instructions = append(ctx.instructions, Nop{})

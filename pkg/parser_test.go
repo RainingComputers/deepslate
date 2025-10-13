@@ -388,14 +388,20 @@ func TestStatements(t *testing.T) {
 										&VarDeclNode{
 											Name: "c",
 											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
+											Init: &BasicLitNode{
+												Kind:  LIT_INT,
+												Value: "3",
+											},
 										},
 									}},
 									Else: &BlockNode{Stmts: []StmtNode{
 										&VarDeclNode{
 											Name: "d",
 											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{Kind: LIT_INT, Value: "4"},
+											Init: &BasicLitNode{
+												Kind:  LIT_INT,
+												Value: "4",
+											},
 										},
 									}},
 								},
@@ -485,8 +491,17 @@ default:
 				&SelectStmtNode{
 					Cases: []SelectCaseNode{
 						{Op: &ChanRecvOpNode{Chan: "ch"}, Body: []StmtNode{}},
-						{Op: &ChanSendOpNode{Chan: "ch", Value: &BasicLitNode{Kind: LIT_INT, Value: "42"}}, Body: []StmtNode{}},
-						{Op: &ChanRecvAssignOpNode{Name: "x", Chan: "ch2"}, Body: []StmtNode{}},
+						{
+							Op: &ChanSendOpNode{
+								Chan:  "ch",
+								Value: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+							},
+							Body: []StmtNode{},
+						},
+						{
+							Op:   &ChanRecvAssignOpNode{Name: "x", Chan: "ch2"},
+							Body: []StmtNode{},
+						},
 						{Default: true, Body: []StmtNode{}},
 					},
 				},
@@ -1052,12 +1067,16 @@ func TestAllTypes(t *testing.T) {
 		{
 			name:  "nested slice type",
 			input: "[][]bool",
-			want:  &SliceTypeNode{Elem: &SliceTypeNode{Elem: &BasicTypeNode{Name: "bool"}}},
+			want: &SliceTypeNode{
+				Elem: &SliceTypeNode{Elem: &BasicTypeNode{Name: "bool"}},
+			},
 		},
 		{
 			name:  "slice of channels",
 			input: "[]chan string",
-			want:  &SliceTypeNode{Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "string"}}},
+			want: &SliceTypeNode{
+				Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "string"}},
+			},
 		},
 		{
 			name:  "user-defined type",
@@ -1421,7 +1440,12 @@ type ParseTestCase struct {
 	wantErrCol  int
 }
 
-func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) string, unwrap func(*ProgramNode) any) {
+func runParserTests(
+	t *testing.T,
+	tests []ParseTestCase,
+	wrap func(string) string,
+	unwrap func(*ProgramNode) any,
+) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			input := tt.input
@@ -1443,8 +1467,13 @@ func runParserTests(t *testing.T, tests []ParseTestCase, wrap func(string) strin
 					return
 				}
 
-				if tt.wantErrMsg != "" && !strings.Contains(parseErr.Message, tt.wantErrMsg) {
-					t.Errorf("Error message = %q, want containing %q", parseErr.Message, tt.wantErrMsg)
+				if tt.wantErrMsg != "" &&
+					!strings.Contains(parseErr.Message, tt.wantErrMsg) {
+					t.Errorf(
+						"Error message = %q, want containing %q",
+						parseErr.Message,
+						tt.wantErrMsg,
+					)
 				}
 
 				if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {

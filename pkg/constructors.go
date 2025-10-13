@@ -70,7 +70,11 @@ func funcLit(returnType, body string) string {
 }
 
 func retFunc(varName, retType string) string {
-	return fmt.Sprintf("func(ctx Context, value %s) { %s }", retType, setVar(varName, "value"))
+	return fmt.Sprintf(
+		"func(ctx Context, value %s) { %s }",
+		retType,
+		setVar(varName, "value"),
+	)
 }
 
 func package_(name string) string {
@@ -82,7 +86,12 @@ func importSpec(spec string) string {
 }
 
 func flowFunc(name, params, body string) string {
-	return fmt.Sprintf("func %s(%s) ProgramBlock {\n\treturn Program(%s)\n}\n", name, params, body)
+	return fmt.Sprintf(
+		"func %s(%s) ProgramBlock {\n\treturn Program(%s)\n}\n",
+		name,
+		params,
+		body,
+	)
 }
 
 func param(name, typ string, hasComma bool) string {
@@ -137,7 +146,14 @@ func gotoWrap(name string) string {
 	return fmt.Sprintf("Goto(\"%s\")", name)
 }
 
-func argsList(ctx *transpileContext, argNodes []ExprNode, argTypes []string, funcName string, node CallExprNode, retType string) ([]string, string, error) {
+func argsList(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retType string,
+) ([]string, string, error) {
 	if len(argNodes) != len(argTypes) {
 		return nil, "", &TranspileError{
 			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
@@ -154,8 +170,14 @@ func argsList(ctx *transpileContext, argNodes []ExprNode, argTypes []string, fun
 
 		if argType != "nil" && argType != argTypes[i] {
 			return nil, "", &TranspileError{
-				Message: fmt.Sprintf("%s argument %d expects type %s but got %s", funcName, i+1, argTypes[i], argType),
-				Node:    &node,
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					funcName,
+					i+1,
+					argTypes[i],
+					argType,
+				),
+				Node: &node,
 			}
 		}
 

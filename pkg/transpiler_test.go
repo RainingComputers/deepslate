@@ -728,7 +728,13 @@ func validateGoSyntax(t *testing.T, code string, testName string) {
 		t.Errorf("Go fmt failed for %s:\n%s", testName, string(fmtOutput))
 	}
 
-	compCmd := exec.Command("go", "build", "-o", filepath.Join(os.TempDir(), "dummy"), tempFile.Name())
+	compCmd := exec.Command(
+		"go",
+		"build",
+		"-o",
+		filepath.Join(os.TempDir(), "dummy"),
+		tempFile.Name(),
+	)
 	compOutput, err := compCmd.CombinedOutput()
 	if err != nil {
 		t.Errorf("Go compilation failed for %s:\n%s", testName, string(compOutput))
@@ -777,7 +783,11 @@ func runTranspilerErrorTests(t *testing.T, tests []TranspileErrorTestCase) {
 			}
 
 			if !strings.Contains(transpileErr.Message, tt.expectedError) {
-				t.Errorf("Expected error message to contain %q, got %q", tt.expectedError, transpileErr.Message)
+				t.Errorf(
+					"Expected error message to contain %q, got %q",
+					tt.expectedError,
+					transpileErr.Message,
+				)
 			}
 		})
 	}

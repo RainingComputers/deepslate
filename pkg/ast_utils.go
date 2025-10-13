@@ -209,7 +209,8 @@ func isShortVarDeclNodeEqual(a, b *ShortVarDeclNode) bool {
 }
 
 func isFuncDeclNodeEqual(a, b *FuncDeclNode) bool {
-	if a.Name != b.Name || !IsEqualNode(a.Result, b.Result) || !IsEqualNode(a.Body, b.Body) {
+	if a.Name != b.Name || !IsEqualNode(a.Result, b.Result) ||
+		!IsEqualNode(a.Body, b.Body) {
 		return false
 	}
 
@@ -295,7 +296,8 @@ func isCaseClauseEqual(a, b CaseClauseNode) bool {
 }
 
 func isSelectCaseEqual(a, b SelectCaseNode) bool {
-	return a.Default == b.Default && IsEqualNode(a.Op, b.Op) && isStmtsEqual(a.Body, b.Body)
+	return a.Default == b.Default && IsEqualNode(a.Op, b.Op) &&
+		isStmtsEqual(a.Body, b.Body)
 }
 
 func isExprStmtNodeEqual(a, b *ExprStmtNode) bool {
@@ -315,11 +317,13 @@ func isAssignStmtNodeEqual(a, b *AssignStmtNode) bool {
 }
 
 func isIfStmtNodeEqual(a, b *IfStmtNode) bool {
-	return IsEqualNode(a.Cond, b.Cond) && IsEqualNode(a.Then, b.Then) && IsEqualNode(a.Else, b.Else)
+	return IsEqualNode(a.Cond, b.Cond) && IsEqualNode(a.Then, b.Then) &&
+		IsEqualNode(a.Else, b.Else)
 }
 
 func isForStmtNodeEqual(a, b *ForStmtNode) bool {
-	return IsEqualNode(a.Cond, b.Cond) && IsEqualNode(a.Range, b.Range) && IsEqualNode(a.Body, b.Body)
+	return IsEqualNode(a.Cond, b.Cond) && IsEqualNode(a.Range, b.Range) &&
+		IsEqualNode(a.Body, b.Body)
 }
 
 func isSwitchStmtNodeEqual(a, b *SwitchStmtNode) bool {

@@ -64,8 +64,9 @@ func TestCompiler(t *testing.T) {
 				), Body(Pass())),
 			)),
 			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 2},
+				Branch{Pred: func(ctx Context) bool { return true }, No: 3},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
+				Jump{Loc: 4},
 				Nop{},
 			},
 		},
@@ -79,8 +80,9 @@ func TestCompiler(t *testing.T) {
 				)),
 			)),
 			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 2},
+				Branch{Pred: func(ctx Context) bool { return true }, No: 3},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
+				Jump{Loc: 4},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
 			},
 		},
@@ -96,22 +98,31 @@ func TestCompiler(t *testing.T) {
 				), Body(Pass())),
 			)),
 			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 4},
-				Branch{Pred: func(ctx Context) bool { return false }, No: 3},
+				Branch{Pred: func(ctx Context) bool { return true }, No: 6},
+				Branch{Pred: func(ctx Context) bool { return false }, No: 4},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
+				Jump{Loc: 5},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
+				Jump{Loc: 7},
 				Nop{},
 			},
 		},
 		{
 			name: "await block",
 			prog: Program(Body(
-				Await(func(ctx Context) ([]Event, error) { return []Event{}, nil }, func(ctx Context, event Event) FutureStatus { return FutureDone{} }),
+				Await(
+					func(ctx Context) (Event, error) { return nil, nil },
+					func(ctx Context, event Event) error { return nil },
+				),
 			)),
 			wantInstrs: []Instruction{
 				Select{
-					Start:   []StartFunc{func(ctx Context) ([]Event, error) { return []Event{}, nil }},
-					Trigger: []TriggerFunc{func(ctx Context, event Event) FutureStatus { return FutureDone{} }},
+					Start: []StartFunc{
+						func(ctx Context) (Event, error) { return nil, nil },
+					},
+					Trigger: []TriggerFunc{
+						func(ctx Context, event Event) error { return nil },
+					},
 				},
 			},
 		},
@@ -170,24 +181,39 @@ func TestCompiler(t *testing.T) {
 				BodyLabeled("start",
 					Sync(func(ctx Context) { ctx.SetVar("counter", 0) }),
 				),
-				If(func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 }, Body(
-					If(func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 }, Body(
-						Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-						Goto("increment"),
-					), Body(
-						If(func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 }, Body(
-							Sync(func(ctx Context) { ctx.SetVar("x", 2) }),
-							Goto("increment"),
-						), Body(
-							Sync(func(ctx Context) { ctx.SetVar("x", 3) }),
-							Goto("increment"),
-						)),
-					)),
-				), Body(
-					Goto("end"),
-				)),
-				BodyLabeled("increment",
-					Sync(func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) }),
+				If(
+					func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 },
+					Body(
+						If(
+							func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 },
+							Body(
+								Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
+								Goto("increment"),
+							),
+							Body(
+								If(
+									func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 },
+									Body(
+										Sync(func(ctx Context) { ctx.SetVar("x", 2) }),
+										Goto("increment"),
+									),
+									Body(
+										Sync(func(ctx Context) { ctx.SetVar("x", 3) }),
+										Goto("increment"),
+									),
+								),
+							),
+						),
+					),
+					Body(
+						Goto("end"),
+					),
+				),
+				BodyLabeled(
+					"increment",
+					Sync(
+						func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
+					),
 					Goto("start"),
 				),
 				BodyLabeled("end",
@@ -196,19 +222,35 @@ func TestCompiler(t *testing.T) {
 			)),
 			wantInstrs: []Instruction{
 				Step{Stmt: func(ctx Context) { ctx.SetVar("counter", 0) }},
-				Branch{Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 }, No: 10},
-				Branch{Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 }, No: 5},
+				Branch{
+					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 },
+					No:   13,
+				},
+				Branch{
+					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 },
+					No:   6,
+				},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 11},
-				Branch{Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 }, No: 8},
+				Jump{Loc: 14},
+				Jump{Loc: 12},
+				Branch{
+					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 },
+					No:   10,
+				},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
-				Jump{Loc: 11},
+				Jump{Loc: 14},
+				Jump{Loc: 12},
 				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 3) }},
-				Jump{Loc: 11},
-				Jump{Loc: 13},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) }},
+				Jump{Loc: 14},
+				Jump{Loc: 14},
+				Jump{Loc: 16},
+				Step{
+					Stmt: func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
+				},
 				Jump{Loc: 0},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("__return__", ctx.GetVar("x")) }},
+				Step{
+					Stmt: func(ctx Context) { ctx.SetVar("__return__", ctx.GetVar("x")) },
+				},
 				Exit{},
 			},
 		},
@@ -219,7 +261,11 @@ func TestCompiler(t *testing.T) {
 			gotInstrs := Compile(tt.prog)
 
 			if len(gotInstrs) != len(tt.wantInstrs) {
-				t.Errorf("Got %d instructions, want %d", len(gotInstrs), len(tt.wantInstrs))
+				t.Errorf(
+					"Got %d instructions, want %d",
+					len(gotInstrs),
+					len(tt.wantInstrs),
+				)
 			}
 
 			for i := range gotInstrs {
@@ -229,20 +275,35 @@ func TestCompiler(t *testing.T) {
 				gotType := getInstrType(gotInstrs[i])
 				wantType := getInstrType(tt.wantInstrs[i])
 				if gotType != wantType {
-					t.Errorf("Instruction %d type mismatch: got %s, want %s", i, gotType, wantType)
+					t.Errorf(
+						"Instruction %d type mismatch: got %s, want %s",
+						i,
+						gotType,
+						wantType,
+					)
 				}
 
 				if jumpInstr, ok := gotInstrs[i].(Jump); ok {
 					wantJump := tt.wantInstrs[i].(Jump)
 					if jumpInstr.Loc != wantJump.Loc {
-						t.Errorf("Instruction %d jump location mismatch: got %d, want %d", i, jumpInstr.Loc, wantJump.Loc)
+						t.Errorf(
+							"Instruction %d jump location mismatch: got %d, want %d",
+							i,
+							jumpInstr.Loc,
+							wantJump.Loc,
+						)
 					}
 				}
 
 				if branchInstr, ok := gotInstrs[i].(Branch); ok {
 					wantBranch := tt.wantInstrs[i].(Branch)
 					if branchInstr.No != wantBranch.No {
-						t.Errorf("Instruction %d branch no mismatch: got %d, want %d", i, branchInstr.No, wantBranch.No)
+						t.Errorf(
+							"Instruction %d branch no mismatch: got %d, want %d",
+							i,
+							branchInstr.No,
+							wantBranch.No,
+						)
 					}
 				}
 			}
