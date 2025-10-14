@@ -73,7 +73,7 @@ func (i *Isolate) step() (bool, []Event, error) {
 			event, err := start(i.context)
 			if err != nil {
 				return done(), nil, &IsolateError{
-					Message: fmt.Sprintf("Isolate unable to await: %s", err),
+					Message: fmt.Sprintf("unable to await: %s", err),
 				}
 			}
 
@@ -104,21 +104,21 @@ func (i *Isolate) step() (bool, []Event, error) {
 func (i *Isolate) notify(notify NotifyIsolate) error {
 	if i.pc >= len(i.instructions) {
 		return &IsolateError{
-			Message: "notified an Isolate that is done",
+			Message: "isolate is done",
 		}
 	}
 
 	sel, ok := i.instructions[i.pc].(Select)
 	if !ok {
 		return &IsolateError{
-			Message: "notified an Isolate that is not awaiting any events",
+			Message: "not awaiting any events",
 		}
 	}
 
 	err := sel.Trigger[notify.idx](i.context, notify.event)
 	if err != nil {
 		return &IsolateError{
-			Message: fmt.Sprintf("Isolate unable to resolve notify: %s", err),
+			Message: fmt.Sprintf("unable to resolve notify: %s", err),
 		}
 	}
 

@@ -29,27 +29,28 @@ func caret(sourceLine string, column int) string {
 	return caret.String()
 }
 
-func format(err sourceError) string {
+func format(err sourceError, prefix string) string {
 	message := err.GetMessage()
 	line := err.GetLine()
 	column := err.GetColumn()
 	source := err.GetSource()
 
 	if source == "" {
-		return fmt.Sprintf("line %d:%d: %s", line, column, message)
+		return fmt.Sprintf("%s: line %d:%d: %s", prefix, line, column, message)
 	}
 
 	lines := strings.Split(source, "\n")
 
 	if line <= 0 || line > len(lines) {
-		return fmt.Sprintf("line %d:%d: %s", line, column, message)
+		return fmt.Sprintf("%s: line %d:%d: %s", prefix, line, column, message)
 	}
 
 	sourceLine := lines[line-1]
 	caretLine := caret(sourceLine, column)
 
 	return fmt.Sprintf(
-		"line %d:%d: %s\n\t%s\n\t%s",
+		"%s: line %d:%d: %s\n\t%s\n\t%s",
+		prefix,
 		line,
 		column,
 		message,
@@ -74,7 +75,7 @@ func (e *ParseError) GetColumn() int { return e.Column }
 func (e *ParseError) GetSource() string { return e.Source }
 
 func (e *ParseError) Error() string {
-	return format(e)
+	return format(e, "parse error")
 }
 
 type TranspileError struct {
@@ -109,7 +110,7 @@ func (e *TranspileError) Error() string {
 		return fmt.Sprintf("transpile error: %s", e.Message)
 	}
 
-	return format(e)
+	return format(e, "transpiler error")
 }
 
 type IsolateError struct {

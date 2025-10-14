@@ -172,7 +172,7 @@ func TestCompiler(t *testing.T) {
 			},
 		},
 		{
-			name: "stress test - nested if with goto and labels",
+			name: "nested if with goto and labels",
 			prog: Program(Body(
 				BodyLabeled("start",
 					Sync(func(ctx Context) { ctx.SetVar("counter", 0) }),
