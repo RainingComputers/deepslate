@@ -14,11 +14,11 @@ type NotifyIsolate struct {
 	event Event
 }
 
-func NewIsolate(ctx Context, prog ProgramBlock) *Isolate {
+func NewIsolate(ctx Context, instructions []Instruction) *Isolate {
 	return &Isolate{
 		context:      ctx,
 		pc:           0,
-		instructions: Compile(prog),
+		instructions: instructions,
 		awaiting:     false,
 	}
 }

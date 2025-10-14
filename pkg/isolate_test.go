@@ -332,7 +332,8 @@ func runInterpreterTests(
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := &testContext{}
-			iso := NewIsolate(ctx, tt.prog)
+			instr := Compile(tt.prog)
+			iso := NewIsolate(ctx, instr)
 
 			for i, step := range tt.steps {
 				done, events, err := iso.Run(step.notify)
