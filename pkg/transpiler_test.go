@@ -1,10 +1,6 @@
 package dupher
 
 import (
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -490,7 +486,7 @@ func test() ProgramBlock {
 		},
 	}
 
-	runTranspilerTests(t, tests)
+	runTestTable(t, tests, runTranspilerTest)
 }
 
 func TestTranspileErrors(t *testing.T) {
@@ -694,133 +690,6 @@ func test() {
 		},
 	}
 
-	runTranspilerErrorTests(t, tests)
+	runTestTable(t, tests, runTranspilerErrorTest)
 }
 
-type TranspileTestCase struct {
-	name  string
-	input string
-	want  string
-}
-
-type TranspileErrorTestCase struct {
-	name          string
-	input         string
-	expectedError string
-}
-
-func validateGoSyntax(t *testing.T, code string, testName string) {
-	tempFile, err := os.CreateTemp("", "test_*.go")
-	if err != nil {
-		t.Fatalf("Failed to create temp file for %s: %v", testName, err)
-	}
-	defer os.Remove(tempFile.Name())
-	defer tempFile.Close()
-
-	_, err = tempFile.WriteString(code)
-	if err != nil {
-		t.Fatalf("Failed to write to temp file for %s: %v", testName, err)
-	}
-
-	fmtCmd := exec.Command("go", "fmt", tempFile.Name())
-	fmtOutput, fmtErr := fmtCmd.CombinedOutput()
-	if fmtErr != nil {
-		t.Errorf("Go fmt failed for %s:\n%s", testName, string(fmtOutput))
-	}
-
-	compCmd := exec.Command(
-		"go",
-		"build",
-		"-o",
-		filepath.Join(os.TempDir(), "dummy"),
-		tempFile.Name(),
-	)
-	compOutput, err := compCmd.CombinedOutput()
-	if err != nil {
-		t.Errorf("Go compilation failed for %s:\n%s", testName, string(compOutput))
-	}
-}
-
-func runTranspilerTests(t *testing.T, tests []TranspileTestCase) {
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
-			validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
-
-			got_ast, err := Parse(tt.input)
-			if err != nil {
-				t.Fatalf("Parse() error = %v", err)
-			}
-
-			got, err := Transpile(*got_ast)
-			if err != nil {
-				t.Fatalf("transpile() error = %v", err)
-			}
-
-			if got != tt.want {
-				t.Errorf("Got %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func runTranspilerErrorTests(t *testing.T, tests []TranspileErrorTestCase) {
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ast, err := Parse(tt.input)
-			if err != nil {
-				t.Fatalf("Parse() error = %v", err)
-			}
-
-			_, err = Transpile(*ast)
-			if err == nil {
-				t.Fatalf("Expected transpile error but got none")
-			}
-
-			transpileErr, ok := err.(*TranspileError)
-			if !ok {
-				t.Fatalf("Expected TranspileError but got %T: %v", err, err)
-			}
-
-			if !strings.Contains(transpileErr.Message, tt.expectedError) {
-				t.Errorf(
-					"Expected error message to contain %q, got %q",
-					tt.expectedError,
-					transpileErr.Message,
-				)
-			}
-		})
-	}
-}
-
-func addStub(code string, stub string) string {
-	if strings.Contains(code, "import (") {
-		return strings.Replace(code, ")\n", ")"+stub, 1)
-	} else {
-		return strings.Replace(code, "package main", "package main"+stub, 1)
-	}
-}
-
-func stubInput() string {
-	data, err := os.ReadFile("stdlib/stubs.go")
-	if err != nil {
-		panic(err)
-	}
-
-	content := string(data)
-	content = strings.Replace(content, "package stdlib", "", 1)
-
-	return "\n" + content + "\nfunc main() {}\n\n"
-}
-
-func stubOutput() string {
-	data, err := os.ReadFile("blocks.go")
-	if err != nil {
-		panic(err)
-	}
-
-	content := string(data)
-	content = strings.Replace(content, "package dupher", "", 1)
-
-	return "\n" + content + "\nfunc main() {}\n\n"
-}

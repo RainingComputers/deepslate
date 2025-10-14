@@ -5,31 +5,8 @@ import (
 	"testing"
 )
 
-type testContext struct {
-	vars map[string]any
-}
-
-func (c *testContext) SetVar(name string, value any) {
-	if c.vars == nil {
-		c.vars = make(map[string]any)
-	}
-	c.vars[name] = value
-}
-
-func (c *testContext) GetVar(name string) any {
-	return c.vars[name]
-}
-
-func (c *testContext) CreateChannel(args ...any) string {
-	return ""
-}
-
 func TestIsolate(t *testing.T) {
-	tests := []struct {
-		name  string
-		prog  ProgramBlock
-		steps []testStep
-	}{
+	tests := []InterpreterTestCase{
 		{
 			name: "basic steps",
 			prog: Program(Body(
@@ -308,97 +285,5 @@ func TestIsolate(t *testing.T) {
 		},
 	}
 
-	runInterpreterTests(t, tests)
-}
-
-type testStep struct {
-	notify     *NotifyIsolate
-	wantDone   bool
-	wantPC     int
-	wantEvents int
-	wantErr    bool
-	wantErrMsg string
-	wantVars   map[string]any
-}
-
-func runInterpreterTests(
-	t *testing.T,
-	tests []struct {
-		name  string
-		prog  ProgramBlock
-		steps []testStep
-	},
-) {
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := &testContext{}
-			instr := Compile(tt.prog)
-			iso := NewIsolate(ctx, instr)
-
-			for i, step := range tt.steps {
-				done, events, err := iso.Run(step.notify)
-
-				if step.wantErr {
-					if err == nil {
-						t.Fatalf("step %d: expected error, got nil", i)
-					}
-					if step.wantErrMsg != "" && err.Error() != step.wantErrMsg {
-						t.Errorf(
-							"step %d: error mismatch: got %q, want %q",
-							i,
-							err.Error(),
-							step.wantErrMsg,
-						)
-					}
-					return
-				}
-
-				if err != nil {
-					t.Fatalf("step %d: unexpected error: %v", i, err)
-				}
-
-				if done != step.wantDone {
-					t.Errorf(
-						"step %d: done mismatch: got %v, want %v",
-						i,
-						done,
-						step.wantDone,
-					)
-				}
-
-				if iso.pc != step.wantPC {
-					t.Errorf(
-						"step %d: pc mismatch: got %d, want %d",
-						i,
-						iso.pc,
-						step.wantPC,
-					)
-				}
-
-				if len(events) != step.wantEvents {
-					t.Errorf(
-						"step %d: events count mismatch: got %d, want %d",
-						i,
-						len(events),
-						step.wantEvents,
-					)
-				}
-
-				if step.wantVars != nil {
-					for key, want := range step.wantVars {
-						got := ctx.GetVar(key)
-						if got != want {
-							t.Errorf(
-								"step %d: var %s mismatch: got %v, want %v",
-								i,
-								key,
-								got,
-								want,
-							)
-						}
-					}
-				}
-			}
-		})
-	}
+	runTestTable(t, tests, runInterpreterTest)
 }

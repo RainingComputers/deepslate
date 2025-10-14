@@ -27,7 +27,9 @@ func TestPackageDecl(t *testing.T) {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestImports(t *testing.T) {
@@ -81,7 +83,9 @@ import (
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestFuncDecl(t *testing.T) {
@@ -150,7 +154,9 @@ func print(msg string) {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestStatements(t *testing.T) {
@@ -523,7 +529,9 @@ default:
 		},
 	}
 
-	runParserTests(t, tests, wrapStmt, unwrapStmt)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, wrapStmt, unwrapStmt)
+	})
 }
 
 func TestVarDecl(t *testing.T) {
@@ -654,7 +662,9 @@ func TestVarDecl(t *testing.T) {
 		},
 	}
 
-	runParserTests(t, tests, wrapStmt, unwrapStmt)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, wrapStmt, unwrapStmt)
+	})
 }
 
 func TestExpressions(t *testing.T) {
@@ -995,7 +1005,9 @@ func TestExpressions(t *testing.T) {
 		},
 	}
 
-	runParserTests(t, tests, wrapExpr, unwrapExpr)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
 }
 
 func TestAllTypes(t *testing.T) {
@@ -1100,7 +1112,9 @@ func TestAllTypes(t *testing.T) {
 		},
 	}
 
-	runParserTests(t, tests, wrapType, unwrapType)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, wrapType, unwrapType)
+	})
 }
 
 func TestCompletePrograms(t *testing.T) {
@@ -1169,7 +1183,9 @@ func test(x int) {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestComplexNesting(t *testing.T) {
@@ -1205,7 +1221,9 @@ func complex() {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestParseErrors(t *testing.T) {
@@ -1398,7 +1416,9 @@ func TestParseErrors(t *testing.T) {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 }
 
 func TestErrorFormatting(t *testing.T) {
@@ -1413,7 +1433,9 @@ func test() {
 		},
 	}
 
-	runParserTests(t, tests, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
 
 	_, err := Parse(tests[0].input)
 
@@ -1430,110 +1452,3 @@ func test() {
 
 }
 
-type ParseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
-}
-
-func runParserTests(
-	t *testing.T,
-	tests []ParseTestCase,
-	wrap func(string) string,
-	unwrap func(*ProgramNode) any,
-) {
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			input := tt.input
-			if wrap != nil {
-				input = wrap(tt.input)
-			}
-
-			got, err := Parse(input)
-
-			if tt.wantErr || tt.wantErrMsg != "" {
-				if err == nil {
-					t.Errorf("Expected error but got nil")
-					return
-				}
-
-				parseErr, ok := err.(*ParseError)
-				if !ok {
-					t.Errorf("Expected ParseError, got %T", err)
-					return
-				}
-
-				if tt.wantErrMsg != "" &&
-					!strings.Contains(parseErr.Message, tt.wantErrMsg) {
-					t.Errorf(
-						"Error message = %q, want containing %q",
-						parseErr.Message,
-						tt.wantErrMsg,
-					)
-				}
-
-				if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
-					t.Errorf("Error line = %d, want %d", parseErr.Line, tt.wantErrLine)
-				}
-
-				if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
-					t.Errorf("Error column = %d, want %d", parseErr.Column, tt.wantErrCol)
-				}
-
-				return
-			}
-
-			if err != nil {
-				t.Fatalf("Parse() error = %v", err)
-			}
-
-			var actual any
-			if unwrap != nil {
-				actual = unwrap(got)
-			} else {
-				actual = got
-			}
-
-			if tt.want != nil && !isEqualWant(actual, tt.want) {
-				t.Errorf("Got %v, want %v", actual, tt.want)
-			}
-		})
-	}
-}
-
-func isEqualWant(a, b any) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch av := a.(type) {
-	case Node:
-		if bv, ok := b.(Node); ok {
-			return IsEqualNode(av, bv)
-		}
-
-	case []StmtNode:
-		if bv, ok := b.([]StmtNode); ok {
-			if len(av) != len(bv) {
-				return false
-			}
-
-			for i := range av {
-				if !IsEqualNode(av[i], bv[i]) {
-					return false
-				}
-			}
-
-			return true
-		}
-	}
-	return false
-}
