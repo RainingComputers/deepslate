@@ -155,7 +155,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "1s"},
 					},
@@ -182,7 +182,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "2s"},
 					},
@@ -200,7 +200,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "1s"},
 					},
@@ -215,7 +215,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "1s"},
 					},
@@ -258,7 +258,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "1s"},
 					},
@@ -283,7 +283,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "100ms"},
 					},
@@ -295,7 +295,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify: &notify{
+					notify: &NotifyIsolate{
 						idx:   0,
 						event: TimerEvent{expire: "100ms"},
 					},
@@ -312,7 +312,7 @@ func TestIsolate(t *testing.T) {
 }
 
 type testStep struct {
-	notify     *notify
+	notify     *NotifyIsolate
 	wantDone   bool
 	wantPC     int
 	wantEvents int
@@ -332,10 +332,10 @@ func runInterpreterTests(
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := &testContext{}
-			iso := newIsolate(ctx, tt.prog)
+			iso := NewIsolate(ctx, tt.prog)
 
 			for i, step := range tt.steps {
-				done, events, err := iso.run(step.notify)
+				done, events, err := iso.Run(step.notify)
 
 				if step.wantErr {
 					if err == nil {

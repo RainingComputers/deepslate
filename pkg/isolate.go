@@ -2,28 +2,30 @@ package dupher
 
 import "fmt"
 
-type isolate struct {
+type Isolate struct {
 	context      Context
 	pc           int
 	instructions []Instruction
+	awaiting     bool
 }
 
-type notify struct {
+type NotifyIsolate struct {
 	idx   int
 	event Event
 }
 
-func newIsolate(ctx Context, prog ProgramBlock) *isolate {
-	return &isolate{
+func NewIsolate(ctx Context, prog ProgramBlock) *Isolate {
+	return &Isolate{
 		context:      ctx,
 		pc:           0,
 		instructions: Compile(prog),
+		awaiting:     false,
 	}
 }
 
-func (i *isolate) run(not *notify) (bool, []Event, error) {
-	if not != nil {
-		err := i.notify(*not)
+func (i *Isolate) Run(notify *NotifyIsolate) (bool, []Event, error) {
+	if notify != nil {
+		err := i.notify(*notify)
 		if err != nil {
 			return false, nil, err
 		}
@@ -32,14 +34,13 @@ func (i *isolate) run(not *notify) (bool, []Event, error) {
 	return i.step()
 }
 
-func (i *isolate) incpc() {
-	i.pc++
-}
-
-func (i *isolate) step() (bool, []Event, error) {
+func (i *Isolate) step() (bool, []Event, error) {
 	// TODO: error handling Stmt and Pred
 	// TODO: line level tracking for errors here
-	// TODO: add retries
+
+	if i.awaiting {
+		return false, nil, nil
+	}
 
 	if i.pc >= len(i.instructions) {
 		return true, nil, nil
@@ -52,13 +53,13 @@ func (i *isolate) step() (bool, []Event, error) {
 	switch instr := i.instructions[i.pc].(type) {
 	case Step:
 		instr.Stmt(i.context)
-		i.incpc()
+		i.pc++
 		return done(), nil, nil
 
 	case Branch:
 		cond := instr.Pred(i.context)
 		if cond {
-			i.incpc()
+			i.pc++
 			return done(), nil, nil
 		}
 
@@ -79,10 +80,11 @@ func (i *isolate) step() (bool, []Event, error) {
 			events = append(events, event)
 		}
 
+		i.awaiting = true
 		return done(), events, nil
 
 	case Exit:
-		i.incpc()
+		i.pc++
 		return done(), nil, nil
 
 	case Jump:
@@ -90,7 +92,7 @@ func (i *isolate) step() (bool, []Event, error) {
 		return done(), nil, nil
 
 	case Nop:
-		i.incpc()
+		i.pc++
 		return done(), nil, nil
 	}
 
@@ -99,7 +101,7 @@ func (i *isolate) step() (bool, []Event, error) {
 	}
 }
 
-func (i *isolate) notify(not notify) error {
+func (i *Isolate) notify(notify NotifyIsolate) error {
 	if i.pc >= len(i.instructions) {
 		return &IsolateError{
 			Message: "notified an Isolate that is done",
@@ -113,13 +115,14 @@ func (i *isolate) notify(not notify) error {
 		}
 	}
 
-	err := sel.Trigger[not.idx](i.context, not.event)
+	err := sel.Trigger[notify.idx](i.context, notify.event)
 	if err != nil {
 		return &IsolateError{
 			Message: fmt.Sprintf("Isolate unable to resolve notify: %s", err),
 		}
 	}
 
-	i.incpc()
+	i.awaiting = false
+	i.pc++
 	return nil
 }
