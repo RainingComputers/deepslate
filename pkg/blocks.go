@@ -101,7 +101,7 @@ func HttpListen(
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
-	ret func(Context, []byte),
+	ret func(Context, []byte, error),
 ) AwaitBlock {
 	return Await(func(ctx Context) (Event, error) {
 		return HttpEvent{
@@ -111,7 +111,7 @@ func HttpListen(
 			data:    data(ctx),
 		}, nil
 	}, func(ctx Context, event Event) error {
-		ret(ctx, nil)
+		ret(ctx, nil, nil)
 		return nil
 	})
 }
@@ -119,10 +119,10 @@ func HttpRequest(method func(Context) string,
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
-	ret func(Context, []byte),
+	ret func(Context, []byte, error),
 ) SyncBlock {
 	return Sync(func(ctx Context) {
-		ret(ctx, nil)
+		ret(ctx, nil, nil)
 	})
 }
 func Sleep(duration func(Context) string) AwaitBlock {

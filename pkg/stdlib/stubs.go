@@ -5,7 +5,7 @@ func HttpListen(
 	url string,
 	headers map[string]string,
 	data []byte,
-) []byte {
+) ([]byte, error) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }
 
@@ -14,7 +14,7 @@ func HttpRequest(
 	url string,
 	headers map[string]string,
 	data []byte,
-) []byte {
+) ([]byte, error) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }
 

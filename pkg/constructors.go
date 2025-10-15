@@ -29,8 +29,8 @@ func label(position int) string {
 	return fmt.Sprintf("__label_%d__", position)
 }
 
-func retVar(position int) string {
-	return fmt.Sprintf("__return_%d__", position)
+func retVar(position int, idx int) string {
+	return fmt.Sprintf("__return_%d_%d__", position, idx)
 }
 
 func sliceType(elemType string) string {
@@ -69,11 +69,20 @@ func funcLit(returnType, body string) string {
 	return fmt.Sprintf("func(ctx Context) %s { return %s }", returnType, body)
 }
 
-func retFunc(varName, retType string) string {
+func retFunc(varNames []string, retTypes []string) string {
+	params := []string{}
+	setVars := []string{}
+
+	for i, varName := range varNames {
+		paramName := fmt.Sprintf("value%d", i)
+		params = append(params, fmt.Sprintf("%s %s", paramName, retTypes[i]))
+		setVars = append(setVars, setVar(varName, paramName))
+	}
+
 	return fmt.Sprintf(
-		"func(ctx Context, value %s) { %s }",
-		retType,
-		setVar(varName, "value"),
+		"func(ctx Context, %s) { %s }",
+		strings.Join(params, ", "),
+		strings.Join(setVars, "; "),
 	)
 }
 
@@ -98,6 +107,7 @@ func param(name, typ string, hasComma bool) string {
 	if hasComma {
 		return fmt.Sprintf("%s %s, ", name, typ)
 	}
+
 	return fmt.Sprintf("%s %s", name, typ)
 }
 
@@ -152,10 +162,10 @@ func argsList(
 	argTypes []string,
 	funcName string,
 	node CallExprNode,
-	retType string,
-) ([]string, string, error) {
+	retTypes []string,
+) ([]string, []string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, "", &TranspileError{
+		return nil, nil, &TranspileError{
 			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
 			Node:    &node,
 		}
@@ -165,11 +175,11 @@ func argsList(
 	for i, argNode := range argNodes {
 		argNodeStr, argType, err := expr(ctx, argNode)
 		if err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 
 		if argType != "nil" && argType != argTypes[i] {
-			return nil, "", &TranspileError{
+			return nil, nil, &TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
 					funcName,
@@ -184,11 +194,14 @@ func argsList(
 		args = append(args, funcLit(argTypes[i], argNodeStr))
 	}
 
-	retVarName := ""
-	if retType != "" {
-		retVarName = retVar(node.Position)
-		args = append(args, retFunc(retVarName, retType))
+	var retVarNames []string
+	if len(retTypes) > 0 {
+		for i := range retTypes {
+			retVarNames = append(retVarNames, retVar(node.Position, i))
+		}
+
+		args = append(args, retFunc(retVarNames, retTypes))
 	}
 
-	return args, retVarName, nil
+	return args, retVarNames, nil
 }

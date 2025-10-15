@@ -109,21 +109,25 @@ func test() ProgramBlock {
 
 func test() {
 	var data []byte
-	_ = HttpListen("GET", "http://example.com", nil, data)
-	_ = HttpRequest("POST", "http://api.com", nil, nil)
-	_ = HttpRequest("PUT", "http://api.com", nil, data)
+	var err error
+	data, err = HttpListen("GET", "http://example.com", nil, nil)
+	data, err = HttpRequest("POST", "http://api.com", nil, data)
+	_ = data
+	_ = err
 	Sleep("5s")
 }
 `,
 			want: `package main
 func test() ProgramBlock {
 	return Program(Body(
-		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value []byte) { ctx.SetVar("__return_15__", (value)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_15__").([]byte))) }),
-		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }, func(ctx Context, value []byte) { ctx.SetVar("__return_31__", (value)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_31__").([]byte))) }),
-		HttpRequest(func(ctx Context) string { return "PUT" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value []byte) { ctx.SetVar("__return_47__", (value)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("__return_47__").([]byte))) }),
+		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
+		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_20_1__").(error))) }),
+		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_38_0__", (value0)); ctx.SetVar("__return_38_1__", (value1)) }),
+		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_38_0__").([]byte))) }),
+		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_38_1__").(error))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
+		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("err").(error))) }),
 		Sleep(func(ctx Context) string { return "5s" }),
 	))
 }
@@ -692,4 +696,3 @@ func test() {
 
 	runTestTable(t, tests, runTranspilerErrorTest)
 }
-

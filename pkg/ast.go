@@ -112,6 +112,18 @@ func (u UserTypeNode) Loc() (int, int, int) {
 }
 func (u UserTypeNode) typeNode() {}
 
+type TupleTypeNode struct {
+	Types    []TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (t TupleTypeNode) Loc() (int, int, int) {
+	return t.Position, t.Line, t.Col
+}
+func (t TupleTypeNode) typeNode() {}
+
 type ParamNode struct {
 	Name     string
 	Type     TypeNode
@@ -167,6 +179,19 @@ func (s ShortVarDeclNode) Loc() (int, int, int) {
 }
 func (s ShortVarDeclNode) stmtNode() {}
 
+type ShortVarTupleDeclNode struct {
+	Names    []string
+	Init     ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (s ShortVarTupleDeclNode) Loc() (int, int, int) {
+	return s.Position, s.Line, s.Col
+}
+func (s ShortVarTupleDeclNode) stmtNode() {}
+
 type ExprStmtNode struct {
 	X        ExprNode
 	Position int
@@ -216,6 +241,19 @@ func (a AssignStmtNode) Loc() (int, int, int) {
 	return a.Position, a.Line, a.Col
 }
 func (a AssignStmtNode) stmtNode() {}
+
+type AssignTupleStmtNode struct {
+	Lhs      []string
+	Rhs      ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AssignTupleStmtNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AssignTupleStmtNode) stmtNode() {}
 
 type IfStmtNode struct {
 	Cond     ExprNode
@@ -281,6 +319,18 @@ func (r ReturnStmtNode) Loc() (int, int, int) {
 	return r.Position, r.Line, r.Col
 }
 func (r ReturnStmtNode) stmtNode() {}
+
+type ReturnTupleStmtNode struct {
+	Results  []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (r ReturnTupleStmtNode) Loc() (int, int, int) {
+	return r.Position, r.Line, r.Col
+}
+func (r ReturnTupleStmtNode) stmtNode() {}
 
 type RangeClauseNode struct {
 	Key      string

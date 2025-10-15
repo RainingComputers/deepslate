@@ -238,11 +238,61 @@ func (p *Parser) parseType() (TypeNode, error) {
 		return p.parseChanType()
 	case OPEN_SQUARE:
 		return p.parseSliceType()
+	case OPEN_PAREN:
+		return p.parseTupleType()
 	case IDENT:
 		return p.parseIdentType()
 	default:
 		return nil, p.error(fmt.Sprintf("expected type got '%s'", p.token.Text))
 	}
+}
+
+func (p *Parser) parseTupleType() (TypeNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	types, err := p.parseTypeList()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &TupleTypeNode{
+		Types:    types,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseTypeList() ([]TypeNode, error) {
+	var types []TypeNode
+
+	typ, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	types = append(types, typ)
+
+	for p.consume(COMMA) {
+		typ, err := p.parseType()
+		if err != nil {
+			return nil, err
+		}
+
+		types = append(types, typ)
+	}
+
+	return types, nil
 }
 
 func (p *Parser) parseChanType() (TypeNode, error) {
@@ -306,7 +356,7 @@ func (p *Parser) parseIdentType() (TypeNode, error) {
 	}
 
 	isBasicType := name == "int" || name == "bool" || name == "string" ||
-		name == "float" || name == "float64"
+		name == "float" || name == "float64" || name == "byte"
 
 	if isBasicType {
 		return &BasicTypeNode{
@@ -490,6 +540,19 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 			name := p.token.Text
 
 			switch p.peekAhead(1) {
+			case COMMA:
+				names, err := p.parseIdentList()
+				if err != nil {
+					return nil, err
+				}
+
+				if p.peek() == EQUAL {
+					return p.parseAssignTupleStmt(names, namePos, nameLine, nameCol)
+				} else if p.peek() == WALRUS {
+					return p.parseShortVarTupleDecl(names, namePos, nameLine, nameCol)
+				}
+
+				return nil, p.error("expected = or := after identifier list")
 			case EQUAL:
 				return p.parseAssignStmt(name, namePos, nameLine, nameCol)
 			case WALRUS:
@@ -556,6 +619,74 @@ func (p *Parser) parseSendStmt(name string, pos, line, col int) (StmtNode, error
 	return &SendStmtNode{
 		Chan:     name,
 		Value:    value,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseIdentList() ([]string, error) {
+	var names []string
+
+	name, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
+
+	names = append(names, name.Name)
+
+	for p.consume(COMMA) {
+		name, err := p.parseIdent()
+		if err != nil {
+			return nil, err
+		}
+
+		names = append(names, name.Name)
+	}
+
+	return names, nil
+}
+
+func (p *Parser) parseAssignTupleStmt(
+	names []string,
+	pos, line, col int,
+) (StmtNode, error) {
+	err := p.expect(EQUAL)
+	if err != nil {
+		return nil, err
+	}
+
+	rhs, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	return &AssignTupleStmtNode{
+		Lhs:      names,
+		Rhs:      rhs,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseShortVarTupleDecl(
+	names []string,
+	pos, line, col int,
+) (StmtNode, error) {
+	err := p.expect(WALRUS)
+	if err != nil {
+		return nil, err
+	}
+
+	rhs, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	return &ShortVarTupleDeclNode{
+		Names:    names,
+		Init:     rhs,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -787,7 +918,7 @@ func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
 	return &SelectStmtNode{Cases: cases, Position: pos, Line: line, Col: col}, nil
 }
 
-func (p *Parser) parseReturnStmt() (*ReturnStmtNode, error) {
+func (p *Parser) parseReturnStmt() (StmtNode, error) {
 	pos, line, col := p.loc()
 
 	err := p.expect(RETURN)
@@ -802,6 +933,31 @@ func (p *Parser) parseReturnStmt() (*ReturnStmtNode, error) {
 	result, err := p.parseExpr()
 	if err != nil {
 		return nil, err
+	}
+
+	if p.peek() == COMMA {
+		p.next()
+		results := []ExprNode{result}
+
+		for {
+			expr, err := p.parseExpr()
+			if err != nil {
+				return nil, err
+			}
+
+			results = append(results, expr)
+
+			if !p.consume(COMMA) {
+				break
+			}
+		}
+
+		return &ReturnTupleStmtNode{
+			Results:  results,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 	}
 
 	return &ReturnStmtNode{Result: result, Position: pos, Line: line, Col: col}, nil

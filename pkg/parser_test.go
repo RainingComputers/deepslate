@@ -527,6 +527,38 @@ default:
 				&ReturnStmtNode{Result: &BasicLitNode{Kind: LIT_INT, Value: "42"}},
 			},
 		},
+		{
+			name:  "tuple assignment",
+			input: "a, b = foo()",
+			want: []StmtNode{
+				&AssignTupleStmtNode{
+					Lhs: []string{"a", "b"},
+					Rhs: &CallExprNode{Fun: "foo", Args: nil},
+				},
+			},
+		},
+		{
+			name:  "tuple short var decl",
+			input: "x, y := bar()",
+			want: []StmtNode{
+				&ShortVarTupleDeclNode{
+					Names: []string{"x", "y"},
+					Init:  &CallExprNode{Fun: "bar", Args: nil},
+				},
+			},
+		},
+		{
+			name:  "tuple return",
+			input: "return x, y",
+			want: []StmtNode{
+				&ReturnTupleStmtNode{
+					Results: []ExprNode{
+						&IdentNode{Name: "x"},
+						&IdentNode{Name: "y"},
+					},
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
@@ -1110,6 +1142,27 @@ func TestAllTypes(t *testing.T) {
 			input: "chan Message",
 			want:  &ChanTypeNode{Elem: &UserTypeNode{Name: "Message"}},
 		},
+		{
+			name:  "tuple type with two types",
+			input: "(int, string)",
+			want: &TupleTypeNode{
+				Types: []TypeNode{
+					&BasicTypeNode{Name: "int"},
+					&BasicTypeNode{Name: "string"},
+				},
+			},
+		},
+		{
+			name:  "tuple type with three types",
+			input: "([]byte, error, bool)",
+			want: &TupleTypeNode{
+				Types: []TypeNode{
+					&SliceTypeNode{Elem: &BasicTypeNode{Name: "byte"}},
+					&UserTypeNode{Name: "error"},
+					&BasicTypeNode{Name: "bool"},
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
@@ -1451,4 +1504,3 @@ func test() {
 	}
 
 }
-

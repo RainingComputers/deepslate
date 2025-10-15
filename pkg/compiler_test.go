@@ -254,4 +254,3 @@ func TestCompiler(t *testing.T) {
 
 	runTestTable(t, tests, runCompilerTest)
 }
-
