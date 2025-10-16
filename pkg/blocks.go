@@ -21,17 +21,24 @@ type TimerEvent struct {
 func (e HttpEvent) isEvent()  {}
 func (e TimerEvent) isEvent() {}
 
-type EventNotify interface{ isEventNotify() }
+type EventNotify interface {
+	eventID() uint
+	eventIndex() uint
+}
 type HttpEventNotify struct {
 	id       uint
+	idx      uint
 	response []byte
 }
 type TimerEventNotify struct {
-	id uint
+	id  uint
+	idx uint
 }
 
-func (e HttpEventNotify) isEventNotify()  {}
-func (e TimerEventNotify) isEventNotify() {}
+func (e HttpEventNotify) eventID() uint     { return e.id }
+func (e TimerEventNotify) eventID() uint    { return e.id }
+func (e HttpEventNotify) eventIndex() uint  { return e.idx }
+func (e TimerEventNotify) eventIndex() uint { return e.idx }
 
 type StartFunc = func(ctx Context) (Event, error)
 type TriggerFunc = func(ctx Context, event Event) error

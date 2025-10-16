@@ -14,10 +14,10 @@ type NotifyIsolate struct {
 	event Event
 }
 
-func NewIsolate(ctx Context, instructions []Instruction) *Isolate {
+func NewIsolate(ctx Context, instructions []Instruction, pc int) *Isolate {
 	return &Isolate{
 		context:      ctx,
-		pc:           0,
+		pc:           pc,
 		instructions: instructions,
 		awaiting:     false,
 	}
