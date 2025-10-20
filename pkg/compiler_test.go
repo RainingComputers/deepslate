@@ -108,7 +108,7 @@ func TestCompiler(t *testing.T) {
 			prog: Program(Body(
 				Await(
 					func(ctx Context) (Event, error) { return nil, nil },
-					func(ctx Context, event Event) error { return nil },
+					func(ctx Context, notify EventNotify) error { return nil },
 				),
 			)),
 			wantInstrs: []Instruction{
@@ -117,7 +117,7 @@ func TestCompiler(t *testing.T) {
 						func(ctx Context) (Event, error) { return nil, nil },
 					},
 					Trigger: []TriggerFunc{
-						func(ctx Context, event Event) error { return nil },
+						func(ctx Context, notify EventNotify) error { return nil },
 					},
 				},
 			},

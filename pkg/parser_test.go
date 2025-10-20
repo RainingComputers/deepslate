@@ -1490,7 +1490,8 @@ func test() {
 		runParserTest(t, tt, nil, nil)
 	})
 
-	_, err := Parse(tests[0].input)
+	tokens := Tokenize(tests[0].input)
+	_, err := Parse(tokens, tests[0].input)
 
 	parseErr := err.(*ParseError)
 	errStr := parseErr.Error()

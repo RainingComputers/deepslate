@@ -132,10 +132,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "1s"},
-					},
+					notify:   TimerEventNotify{targ: 0, idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"done": true},
@@ -149,7 +146,7 @@ func TestIsolate(t *testing.T) {
 					func(ctx Context) (Event, error) {
 						return TimerEvent{expire: "2s"}, nil
 					},
-					func(ctx Context, event Event) error {
+					func(ctx Context, notify EventNotify) error {
 						ctx.SetVar("triggered", true)
 						return nil
 					},
@@ -159,10 +156,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "2s"},
-					},
+					notify:   TimerEventNotify{targ: 0, idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"triggered": true, "done": true},
@@ -177,10 +171,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "1s"},
-					},
+					notify:     TimerEventNotify{targ: 0, idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -192,10 +183,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "1s"},
-					},
+					notify:     TimerEventNotify{targ: 0, idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -208,7 +196,7 @@ func TestIsolate(t *testing.T) {
 					func(ctx Context) (Event, error) {
 						return nil, fmt.Errorf("start failed")
 					},
-					func(ctx Context, event Event) error {
+					func(ctx Context, notify EventNotify) error {
 						return nil
 					},
 				),
@@ -227,7 +215,7 @@ func TestIsolate(t *testing.T) {
 					func(ctx Context) (Event, error) {
 						return TimerEvent{expire: "1s"}, nil
 					},
-					func(ctx Context, event Event) error {
+					func(ctx Context, notify EventNotify) error {
 						return fmt.Errorf("trigger failed")
 					},
 				),
@@ -235,10 +223,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "1s"},
-					},
+					notify:     TimerEventNotify{targ: 0, idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: unable to resolve notify: trigger failed",
 				},
@@ -260,10 +245,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "100ms"},
-					},
+					notify:     TimerEventNotify{targ: 0, idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,
@@ -272,10 +254,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify: &NotifyIsolate{
-						idx:   0,
-						event: TimerEvent{expire: "100ms"},
-					},
+					notify:     TimerEventNotify{targ: 0, idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,

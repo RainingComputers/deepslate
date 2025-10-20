@@ -1,10 +1,14 @@
 package dupher
 
+import "log"
+
 type Platform interface {
 	context() Context
-	state(key uint) (string, int, []Event)
-	archive(key uint)
-	subscribe(key uint, pending []Event)
+	state(id uint) (string, int)
+	create() uint
+	archive(id uint)
+	subscribe(id uint, pending []Event)
+	listen() chan EventNotify
 }
 
 type WorkerRequest interface {
@@ -14,36 +18,48 @@ type WorkerRequest interface {
 type EventNotifyRequest struct{ notify EventNotify }
 type InstantiateRequest struct{ program string }
 
-func (EventNotifyRequest) isWorkerRequest() {}
-func (InstantiateRequest) isWorkerRequest() {}
+func (r EventNotifyRequest) isWorkerRequest() {}
+func (r InstantiateRequest) isWorkerRequest() {}
 
-func workerRequestFunc(request WorkerRequest, programs map[string]ProgramBlock, events chan WorkerRequest, platform Platform) {
-	switch request.(type) {
-	case InstantiateRequest:
-	case EventNotifyRequest:
-		notify := request.notify
-		key := notify.eventID()
-		index := notify.eventIndex()
-		program, pc, pending := platform.state(key)
-		instructions := Compile(programs[program])
-		isolate := NewIsolate(platform.context(), instructions, pc)
+func runIsolate(isolate Isolate, notify EventNotify, id uint, platform Platform) {
+	done, pending, err := isolate.Run(notify)
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-		done, pending, err := isolate.Run(&NotifyIsolate{event: pending[index]})
-		if err != nil {
-			// TODO: log an error
-			continue
-		}
+	if done {
+		platform.archive(id)
+	} else {
+		platform.subscribe(id, pending)
+	}
+}
 
-		if done {
-			platform.archive(key)
-		} else {
-			platform.subscribe(key, pending)
+func worker(requests chan WorkerRequest, programs map[string]ProgramBlock, platform Platform) {
+	for request := range requests {
+		switch r := request.(type) {
+		case InstantiateRequest:
+			program := r.program
+			instructions := Compile(programs[program])
+			isolate := NewIsolate(platform.context(), instructions, 0)
+			key := platform.create()
+
+			runIsolate(*isolate, nil, key, platform)
+
+		case EventNotifyRequest:
+			notify := r.notify
+			key := notify.target()
+			program, pc := platform.state(key)
+			instructions := Compile(programs[program])
+			isolate := NewIsolate(platform.context(), instructions, pc)
+
+			runIsolate(*isolate, notify, key, platform)
 		}
 	}
 }
 
-func worker(programs map[string]ProgramBlock, events chan EventNotify, platform Platform) {
-	for event := range events {
-
+func StartWorkers(parallelism uint, requests chan WorkerRequest, programs map[string]ProgramBlock, platform Platform) {
+	for range parallelism {
+		go worker(requests, programs, platform)
 	}
 }

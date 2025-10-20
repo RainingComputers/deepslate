@@ -6,12 +6,6 @@ type Isolate struct {
 	context      Context
 	pc           int
 	instructions []Instruction
-	awaiting     bool
-}
-
-type NotifyIsolate struct {
-	idx   int
-	event Event
 }
 
 func NewIsolate(ctx Context, instructions []Instruction, pc int) *Isolate {
@@ -19,13 +13,12 @@ func NewIsolate(ctx Context, instructions []Instruction, pc int) *Isolate {
 		context:      ctx,
 		pc:           pc,
 		instructions: instructions,
-		awaiting:     false,
 	}
 }
 
-func (i *Isolate) Run(notify *NotifyIsolate) (bool, []Event, error) {
+func (i *Isolate) Run(notify EventNotify) (bool, []Event, error) {
 	if notify != nil {
-		err := i.notify(*notify)
+		err := i.notify(notify)
 		if err != nil {
 			return false, nil, err
 		}
@@ -34,14 +27,35 @@ func (i *Isolate) Run(notify *NotifyIsolate) (bool, []Event, error) {
 	return i.step()
 }
 
-func (i *Isolate) step() (bool, []Event, error) {
-	// TODO: error handling Stmt and Pred
-	// TODO: line level tracking for errors here
+func (i *Isolate) step() (done bool, pending []Event, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = &IsolateError{
+				Message: fmt.Sprintf("isolate panicked on step: %s", err),
+			}
+		}
+	}()
 
-	if i.awaiting {
-		return false, nil, nil
-	}
+	done, pending, err = i.stepMaybePanic()
 
+	return
+}
+
+func (i *Isolate) notify(notify EventNotify) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = &IsolateError{
+				Message: fmt.Sprintf("isolate panicked on notify: %s", err),
+			}
+		}
+	}()
+
+	err = i.notifyMaybePanic(notify)
+
+	return
+}
+
+func (i *Isolate) stepMaybePanic() (bool, []Event, error) {
 	if i.pc >= len(i.instructions) {
 		return true, nil, nil
 	}
@@ -80,7 +94,6 @@ func (i *Isolate) step() (bool, []Event, error) {
 			events = append(events, event)
 		}
 
-		i.awaiting = true
 		return done(), events, nil
 
 	case Exit:
@@ -101,7 +114,7 @@ func (i *Isolate) step() (bool, []Event, error) {
 	}
 }
 
-func (i *Isolate) notify(notify NotifyIsolate) error {
+func (i *Isolate) notifyMaybePanic(notify EventNotify) error {
 	if i.pc >= len(i.instructions) {
 		return &IsolateError{
 			Message: "isolate is done",
@@ -115,14 +128,13 @@ func (i *Isolate) notify(notify NotifyIsolate) error {
 		}
 	}
 
-	err := sel.Trigger[notify.idx](i.context, notify.event)
+	err := sel.Trigger[notify.index()](i.context, notify)
 	if err != nil {
 		return &IsolateError{
 			Message: fmt.Sprintf("unable to resolve notify: %s", err),
 		}
 	}
 
-	i.awaiting = false
 	i.pc++
 	return nil
 }

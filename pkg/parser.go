@@ -11,14 +11,14 @@ type Parser struct {
 	pos    int
 }
 
-func Parse(source string) (*ProgramNode, error) {
-	return newParser(source).parse()
+func Parse(tokens []Token, source string) (*ProgramNode, error) {
+	return newParser(tokens, source).parse()
 }
 
-func newParser(source string) *Parser {
+func newParser(tokens []Token, source string) *Parser {
 	p := &Parser{
 		source: source,
-		tokens: Tokenize(source),
+		tokens: tokens,
 	}
 	p.next()
 

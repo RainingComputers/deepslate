@@ -1,6 +1,5 @@
 package dupher
 
-// TODO: add errors to this functions
 type Context interface {
 	SetVar(name string, value any)
 	GetVar(name string) any
@@ -22,26 +21,26 @@ func (e HttpEvent) isEvent()  {}
 func (e TimerEvent) isEvent() {}
 
 type EventNotify interface {
-	eventID() uint
-	eventIndex() uint
+	target() uint
+	index() uint
 }
 type HttpEventNotify struct {
-	id       uint
+	targ     uint
 	idx      uint
 	response []byte
 }
 type TimerEventNotify struct {
-	id  uint
-	idx uint
+	targ uint
+	idx  uint
 }
 
-func (e HttpEventNotify) eventID() uint     { return e.id }
-func (e TimerEventNotify) eventID() uint    { return e.id }
-func (e HttpEventNotify) eventIndex() uint  { return e.idx }
-func (e TimerEventNotify) eventIndex() uint { return e.idx }
+func (e HttpEventNotify) target() uint  { return e.targ }
+func (e TimerEventNotify) target() uint { return e.targ }
+func (e HttpEventNotify) index() uint   { return e.idx }
+func (e TimerEventNotify) index() uint  { return e.idx }
 
 type StartFunc = func(ctx Context) (Event, error)
-type TriggerFunc = func(ctx Context, event Event) error
+type TriggerFunc = func(ctx Context, notify EventNotify) error
 type Future struct {
 	start   StartFunc
 	trigger TriggerFunc
@@ -117,12 +116,13 @@ func HttpListen(
 			headers: headers(ctx),
 			data:    data(ctx),
 		}, nil
-	}, func(ctx Context, event Event) error {
+	}, func(ctx Context, notify EventNotify) error {
 		ret(ctx, nil, nil)
 		return nil
 	})
 }
-func HttpRequest(method func(Context) string,
+func HttpRequest(
+	method func(Context) string,
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
@@ -135,6 +135,6 @@ func HttpRequest(method func(Context) string,
 func Sleep(duration func(Context) string) AwaitBlock {
 	return Await(
 		func(ctx Context) (Event, error) { return TimerEvent{expire: duration(ctx)}, nil },
-		func(ctx Context, event Event) error { return nil },
+		func(ctx Context, notify EventNotify) error { return nil },
 	)
 }

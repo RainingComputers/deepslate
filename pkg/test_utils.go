@@ -43,7 +43,7 @@ type InterpreterTestCase struct {
 }
 
 type testStep struct {
-	notify     *NotifyIsolate
+	notify     EventNotify
 	wantDone   bool
 	wantPC     int
 	wantEvents int
@@ -81,7 +81,8 @@ func runParserTest(
 		input = wrap(tt.input)
 	}
 
-	got, err := Parse(input)
+	tokens := Tokenize(input)
+	got, err := Parse(tokens, input)
 
 	if tt.wantErr || tt.wantErrMsg != "" {
 		if err == nil {
@@ -135,7 +136,8 @@ func runTranspilerTest(t *testing.T, tt TranspileTestCase) {
 	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
 	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
 
-	got_ast, err := Parse(tt.input)
+	tokens := Tokenize(tt.input)
+	got_ast, err := Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
@@ -151,7 +153,8 @@ func runTranspilerTest(t *testing.T, tt TranspileTestCase) {
 }
 
 func runTranspilerErrorTest(t *testing.T, tt TranspileErrorTestCase) {
-	ast, err := Parse(tt.input)
+	tokens := Tokenize(tt.input)
+	ast, err := Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
