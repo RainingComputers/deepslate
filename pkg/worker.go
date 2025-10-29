@@ -1,65 +1,79 @@
 package dupher
 
-import "log"
+import "context"
+
+type PlatformNotification struct {
+	ack    func(err error)
+	notify EventNotify
+}
 
 type Platform interface {
-	context() Context
-	state(id uint) (string, int)
-	create() uint
-	archive(id uint)
-	subscribe(id uint, pending []Event)
-	listen() chan EventNotify
+	create(pc int, tick int, await []Event, done bool, err error, name string, id uint) error
+	read(id uint) (int, int, string)
+	update(pc int, curr_tick int, next_tick int, await []Event, done bool, err error, id uint) error
+	context(id *uint) (Context, uint, error)
+	listen(uint) chan PlatformNotification
 }
 
-type WorkerRequest interface {
-	isWorkerRequest()
-}
+func worker(shutdownCtx context.Context, platformCh chan PlatformNotification, platform Platform, programs map[string][]Instruction) {
+	for {
+		select {
+		case notification := <-platformCh:
+			id := notification.notify.target()
+			pc, curr_tick, program := platform.read(notification.notify.target())
 
-type EventNotifyRequest struct{ notify EventNotify }
-type InstantiateRequest struct{ program string }
+			ctx, _, err := platform.context(&id)
+			if err != nil {
+				notification.ack(err)
+				continue
+			}
 
-func (r EventNotifyRequest) isWorkerRequest() {}
-func (r InstantiateRequest) isWorkerRequest() {}
+			isolate := NewIsolate(ctx, programs[program], pc, curr_tick)
+			done, await := false, []Event(nil)
 
-func runIsolate(isolate Isolate, notify EventNotify, id uint, platform Platform) {
-	done, pending, err := isolate.Run(notify)
-	if err != nil {
-		log.Println(err)
-		return
-	}
+			err = isolate.notify(notification.notify)
+			if err != nil {
+				done, await, err = isolate.step()
+			}
 
-	if done {
-		platform.archive(id)
-	} else {
-		platform.subscribe(id, pending)
-	}
-}
+			err = platform.update(isolate.pc, curr_tick, isolate.tick, await, done, err, id)
+			notification.ack(err)
 
-func worker(requests chan WorkerRequest, programs map[string]ProgramBlock, platform Platform) {
-	for request := range requests {
-		switch r := request.(type) {
-		case InstantiateRequest:
-			program := r.program
-			instructions := Compile(programs[program])
-			isolate := NewIsolate(platform.context(), instructions, 0)
-			key := platform.create()
-
-			runIsolate(*isolate, nil, key, platform)
-
-		case EventNotifyRequest:
-			notify := r.notify
-			key := notify.target()
-			program, pc := platform.state(key)
-			instructions := Compile(programs[program])
-			isolate := NewIsolate(platform.context(), instructions, pc)
-
-			runIsolate(*isolate, notify, key, platform)
+		case <-shutdownCtx.Done():
+			return
 		}
 	}
+
 }
 
-func StartWorkers(parallelism uint, requests chan WorkerRequest, programs map[string]ProgramBlock, platform Platform) {
-	for range parallelism {
-		go worker(requests, programs, platform)
+func create(name string, program string, platform Platform, programs map[string][]Instruction) (uint, error) {
+	ctx, id, err := platform.context(nil)
+	if err != nil {
+		return 0, err
 	}
+
+	isolate := NewIsolate(ctx, programs[program], 0, 0)
+	done, await, err := isolate.step()
+
+	err = platform.create(isolate.pc, isolate.tick, await, done, err, name, id)
+	if err != nil {
+		return 0, err
+	}
+
+	return id, nil
+}
+
+func SpawnWorkers(parallelism uint, platform Platform, programs map[string][]Instruction) (func(string, string) (uint, error), context.CancelFunc) {
+	platformCh := platform.listen(parallelism)
+	shutdownCtx, shutdown := context.WithCancel(context.Background())
+
+	for range parallelism {
+		go worker(shutdownCtx, platformCh, platform, programs)
+	}
+
+	create := func(name string, program string) (uint, error) {
+		return create(name, program, platform, programs)
+	}
+
+	return create, shutdown
 }

@@ -5,13 +5,15 @@ import "fmt"
 type Isolate struct {
 	context      Context
 	pc           int
+	tick         int
 	instructions []Instruction
 }
 
-func NewIsolate(ctx Context, instructions []Instruction, pc int) *Isolate {
+func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
 	return &Isolate{
 		context:      ctx,
 		pc:           pc,
+		tick:         tick,
 		instructions: instructions,
 	}
 }
@@ -37,6 +39,7 @@ func (i *Isolate) step() (done bool, pending []Event, err error) {
 	}()
 
 	done, pending, err = i.stepMaybePanic()
+	i.tick++
 
 	return
 }

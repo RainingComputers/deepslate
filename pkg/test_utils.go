@@ -233,7 +233,7 @@ func runCompilerTest(t *testing.T, tt CompilerTestCase) {
 func runInterpreterTest(t *testing.T, tt InterpreterTestCase) {
 	ctx := &testContext{}
 	instr := Compile(tt.prog)
-	iso := NewIsolate(ctx, instr, 0)
+	iso := NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
 		done, events, err := iso.Run(step.notify)
