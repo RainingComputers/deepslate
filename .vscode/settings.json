@@ -1,11 +1,17 @@
 {
     "cSpell.words": [
         "condn",
+        "dbconn",
+        "dbmate",
+        "dburl",
         "Dupher",
         "Elif",
+        "healthcheck",
         "incpc",
         "Instrs",
+        "isready",
         "mypackage",
+        "Rabbitmq",
         "stmts",
         "Strs",
         "targ"

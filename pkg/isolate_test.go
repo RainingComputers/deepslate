@@ -132,7 +132,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:   TimerEventNotify{targ: 0, idx: 0},
+					notify:   TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"done": true},
@@ -156,7 +156,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:   TimerEventNotify{targ: 0, idx: 0},
+					notify:   TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"triggered": true, "done": true},
@@ -171,7 +171,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
 				{
-					notify:     TimerEventNotify{targ: 0, idx: 0},
+					notify:     TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -183,7 +183,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
-					notify:     TimerEventNotify{targ: 0, idx: 0},
+					notify:     TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -223,7 +223,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{targ: 0, idx: 0},
+					notify:     TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: unable to resolve notify: trigger failed",
 				},
@@ -245,7 +245,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{targ: 0, idx: 0},
+					notify:     TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,
@@ -254,7 +254,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{targ: 0, idx: 0},
+					notify:     TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,

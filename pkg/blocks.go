@@ -6,7 +6,7 @@ type Context interface {
 	CreateChannel(args ...any) string
 }
 
-type Event interface{ isEvent() }
+type Event interface{ key() string }
 type HttpEvent struct {
 	method  string
 	url     string
@@ -17,27 +17,27 @@ type TimerEvent struct {
 	expire string
 }
 
-func (e HttpEvent) isEvent()  {}
-func (e TimerEvent) isEvent() {}
+func (e HttpEvent) key() string  { return e.method }
+func (e TimerEvent) key() string { return e.expire }
 
 type EventNotify interface {
 	target() uint
 	index() uint
 }
 type HttpEventNotify struct {
-	targ     uint
-	idx      uint
-	response []byte
+	Targ     uint
+	Idx      uint
+	Response []byte
 }
 type TimerEventNotify struct {
-	targ uint
-	idx  uint
+	Targ uint
+	Idx  uint
 }
 
-func (e HttpEventNotify) target() uint  { return e.targ }
-func (e TimerEventNotify) target() uint { return e.targ }
-func (e HttpEventNotify) index() uint   { return e.idx }
-func (e TimerEventNotify) index() uint  { return e.idx }
+func (e HttpEventNotify) target() uint  { return e.Targ }
+func (e TimerEventNotify) target() uint { return e.Targ }
+func (e HttpEventNotify) index() uint   { return e.Idx }
+func (e TimerEventNotify) index() uint  { return e.Idx }
 
 type StartFunc = func(ctx Context) (Event, error)
 type TriggerFunc = func(ctx Context, notify EventNotify) error
