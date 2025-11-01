@@ -16,8 +16,8 @@ type Platform interface {
 		err error,
 		name string,
 		id uint,
-	) error
-	read(id uint) (int, int, string)
+	) (bool, error)
+	read(id uint) (int, int, string, error)
 	update(
 		pc int,
 		curr_tick int,
@@ -28,7 +28,7 @@ type Platform interface {
 		id uint,
 	) error
 	context(id *uint) (Context, uint, error)
-	listen(uint) (chan PlatformNotification, error)
+	listen(uint, context.Context) (chan PlatformNotification, error)
 }
 
 func worker(
@@ -41,7 +41,11 @@ func worker(
 		select {
 		case notification := <-platformCh:
 			id := notification.Notify.target()
-			pc, curr_tick, program := platform.read(notification.Notify.target())
+			pc, curr_tick, program, err := platform.read(notification.Notify.target())
+			if err != nil {
+				notification.Ack(err)
+				continue
+			}
 
 			ctx, _, err := platform.context(&id)
 			if err != nil {
@@ -80,40 +84,44 @@ func create(
 	program string,
 	platform Platform,
 	programs map[string][]Instruction,
-) (uint, error) {
+) (uint, bool, error) {
 	ctx, id, err := platform.context(nil)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	done, await, err := isolate.step()
 
-	err = platform.create(isolate.pc, isolate.tick, await, done, err, name, id)
+	exists, err := platform.create(isolate.pc, isolate.tick, await, done, err, name, id)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 
-	return id, nil
+	if exists {
+		return 0, true, nil
+	}
+
+	return id, false, nil
 }
 
 func SpawnWorkers(
 	parallelism uint,
 	platform Platform,
 	programs map[string][]Instruction,
-) (func(string, string) (uint, error), context.CancelFunc, error) {
-	platformCh, err := platform.listen(parallelism)
-	if err != nil {
-		return nil, nil, err
-	}
-
+) (func(string, string) (uint, bool, error), context.CancelFunc, error) {
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
+
+	platformCh, err := platform.listen(parallelism, shutdownCtx)
+	if err != nil {
+		return nil, shutdown, err
+	}
 
 	for range parallelism {
 		go worker(shutdownCtx, platformCh, platform, programs)
 	}
 
-	create := func(name string, program string) (uint, error) {
+	create := func(name string, program string) (uint, bool, error) {
 		return create(name, program, platform, programs)
 	}
 
