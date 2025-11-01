@@ -29,105 +29,6 @@ type Postgres struct {
 	limit    uint
 }
 
-type PostgresContext struct {
-	isolateID uint
-	pool      *pgxpool.Pool
-	cache     map[string]any
-}
-
-func (pc *PostgresContext) SetVar(name string, value any) {
-	pc.cache[name] = value
-
-	jsonValue, err := json.Marshal(value)
-	if err != nil {
-		panic(fmt.Sprintf("error marshaling value for key %s: %v", name, err))
-	}
-
-	conn, err := pc.pool.Acquire(context.Background())
-	if err != nil {
-		panic(fmt.Sprintf("error acquiring connection from pool: %v", err))
-	}
-	defer conn.Release()
-
-	_, err = conn.Exec(context.Background(), `
-		INSERT INTO isolate_context (isolate_id, key, value)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (isolate_id, key)
-		DO UPDATE SET value = EXCLUDED.value
-	`, pc.isolateID, name, jsonValue)
-	if err != nil {
-		panic(
-			fmt.Sprintf(
-				"error storing context var %s for isolate %d: %v",
-				name,
-				pc.isolateID,
-				err,
-			),
-		)
-	}
-}
-
-func (pc *PostgresContext) GetVar(name string) any {
-	if value, exists := pc.cache[name]; exists {
-		return value
-	}
-
-	conn, err := pc.pool.Acquire(context.Background())
-	if err != nil {
-		panic(fmt.Sprintf("error acquiring connection from pool: %v", err))
-	}
-	defer conn.Release()
-
-	var jsonValue []byte
-	err = conn.QueryRow(context.Background(), `
-		SELECT value
-		FROM isolate_context
-		WHERE isolate_id = $1 AND key = $2
-	`, pc.isolateID, name).Scan(&jsonValue)
-	if err != nil {
-		panic(
-			fmt.Sprintf(
-				"error getting context var %s for isolate %d: %v",
-				name,
-				pc.isolateID,
-				err,
-			),
-		)
-	}
-
-	var value any
-	err = json.Unmarshal(jsonValue, &value)
-	if err != nil {
-		panic(fmt.Sprintf("error unmarshaling value for key %s: %v", name, err))
-	}
-
-	pc.cache[name] = value
-
-	return value
-}
-
-func (pc *PostgresContext) CreateChannel(args ...any) string {
-	// TODO: implement channels
-	panic("channels are not implemented")
-}
-
-func migrations(dburl string) error {
-	u, err := url.Parse(dburl)
-	if err != nil {
-		return &dupher.PlatformError{Message: "error parsing database URL", Err: err}
-	}
-
-	db := dbmate.New(u)
-	db.FS = fs
-
-	err = db.CreateAndMigrate()
-	if err != nil {
-		return &dupher.PlatformError{Message: "error running migrations", Err: err}
-	}
-
-	return nil
-}
-
 func NewPostgres(
 	dburl string,
 	addr string,
@@ -149,6 +50,63 @@ func NewPostgres(
 	}
 
 	return Postgres{pool: pool, addr: addr, interval: interval, limit: limit}, nil
+}
+
+type PostgresContext struct {
+	Vars map[string]any `json:"vars"`
+}
+
+func (pc *PostgresContext) SetVar(name string, value any) {
+	pc.Vars[name] = value
+}
+
+func (pc *PostgresContext) GetVar(name string) any {
+	return pc.Vars[name]
+}
+
+func (pc *PostgresContext) CreateChannel(args ...any) string {
+	// TODO: implement channels
+	panic("channels are not implemented")
+}
+
+func (p Postgres) allocate() (uint, dupher.Context, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return 0, nil, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	var id uint
+	err = conn.QueryRow(context.Background(), `SELECT nextval('isolate_id_seq')`).Scan(&id)
+	if err != nil {
+		return 0, nil, &dupher.PlatformError{
+			Message: "error generating new isolate ID",
+			Err:     err,
+		}
+	}
+
+	ctx := &PostgresContext{Vars: make(map[string]any)}
+	return id, ctx, nil
+}
+
+func migrations(dburl string) error {
+	u, err := url.Parse(dburl)
+	if err != nil {
+		return &dupher.PlatformError{Message: "error parsing database URL", Err: err}
+	}
+
+	db := dbmate.New(u)
+	db.FS = fs
+
+	err = db.CreateAndMigrate()
+	if err != nil {
+		return &dupher.PlatformError{Message: "error running migrations", Err: err}
+	}
+
+	return nil
 }
 
 func status(await []dupher.Event, isolate_err error) string {
@@ -183,12 +141,13 @@ func (p Postgres) create(
 
 	err = conn.QueryRow(context.Background(), `
 		INSERT INTO isolates
-			(id, name, pc, tick, await, status, error, subscribed, subscribing, attempt)
+			(id, name, pc, tick, await, status, error, subscribed, subscribing, attempt, context)
 		SELECT
 			$1, $2, $3, $4, $5, $6, $7,
 			ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
 			ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
-			ARRAY_FILL(0, ARRAY[COALESCE(array_length($5, 1), 0)])::INT[]
+			ARRAY_FILL(0, ARRAY[COALESCE(array_length($5, 1), 0)])::INT[],
+			NULL
 		WHERE
 			$4 >= 0
 			AND (
@@ -225,6 +184,7 @@ func (p Postgres) update(
 	done bool,
 	isolate_err error,
 	id uint,
+	ctx PostgresContext,
 ) error {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
@@ -234,6 +194,14 @@ func (p Postgres) update(
 		}
 	}
 	defer conn.Release()
+
+	contextJSON, err := json.Marshal(ctx)
+	if err != nil {
+		return &dupher.PlatformError{
+			Message: "error marshaling context",
+			Err:     err,
+		}
+	}
 
 	err = conn.QueryRow(context.Background(), `
 		UPDATE isolates
@@ -246,6 +214,7 @@ func (p Postgres) update(
 			subscribed = ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
 			subscribing = ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
 			attempt = ARRAY_FILL(0, ARRAY[COALESCE(array_length($5, 1), 0)])::INT[],
+			context = $8,
 			updated_at = NOW()
 		WHERE id = $1
 			AND tick = $2
@@ -261,7 +230,7 @@ func (p Postgres) update(
 				($6 = 'error')
 			)
 		RETURNING id, name, pc, tick, status;
-	`, id, curr_tick, next_tick, pc, await, status(await, isolate_err), isolate_err).Scan()
+	`, id, curr_tick, next_tick, pc, await, status(await, isolate_err), isolate_err, contextJSON).Scan()
 
 	if err != nil {
 		return &dupher.PlatformError{
@@ -273,10 +242,10 @@ func (p Postgres) update(
 	return nil
 }
 
-func (p Postgres) read(id uint) (int, int, string, error) {
+func (p Postgres) read(id uint) (int, int, string, PostgresContext, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return 0, 0, "", &dupher.PlatformError{
+		return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -285,99 +254,34 @@ func (p Postgres) read(id uint) (int, int, string, error) {
 
 	var pc, tick int
 	var name string
+	var ctxSer []byte
 
 	err = conn.QueryRow(context.Background(), `
-		SELECT pc, tick, name
+		SELECT pc, tick, name, context
 		FROM isolates
 		WHERE id = $1
-	`, id).Scan(&pc, &tick, &name)
-
+	`, id).Scan(&pc, &tick, &name, &ctxSer)
 	if err != nil {
-		return 0, 0, "", &dupher.PlatformError{
+		return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
 			Message: fmt.Sprintf("error reading isolate %d", id),
 			Err:     err,
 		}
 	}
 
-	return pc, tick, name, nil
-}
-
-func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
-	conn, err := p.pool.Acquire(context.Background())
-	if err != nil {
-		return nil, 0, &dupher.PlatformError{
-			Message: "error acquiring connection from pool",
-			Err:     err,
-		}
-	}
-	defer conn.Release()
-
-	if id == nil {
-		var newID uint
-		err := conn.QueryRow(context.Background(), `
-			SELECT nextval('isolate_id_seq')
-		`).Scan(&newID)
+	var ctx PostgresContext
+	if ctxSer != nil {
+		err = json.Unmarshal(ctxSer, &ctx)
 		if err != nil {
-			return nil, 0, &dupher.PlatformError{
-				Message: "error generating new isolate ID",
+			return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
+				Message: fmt.Sprintf("error unmarshaling context for isolate %d", id),
 				Err:     err,
 			}
 		}
-
-		ctx := &PostgresContext{
-			isolateID: newID,
-			pool:      p.pool,
-			cache:     make(map[string]any),
-		}
-
-		return ctx, newID, nil
+	} else {
+		ctx = PostgresContext{Vars: make(map[string]any)}
 	}
 
-	ctx := &PostgresContext{
-		isolateID: *id,
-		pool:      p.pool,
-		cache:     make(map[string]any),
-	}
-
-	rows, err := conn.Query(context.Background(), `
-		SELECT key, value
-		FROM isolate_context
-		WHERE isolate_id = $1
-	`, *id)
-	if err != nil {
-		return nil, *id, &dupher.PlatformError{
-			Message: fmt.Sprintf("error loading context for isolate %d", *id),
-			Err:     err,
-		}
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var key string
-		var jsonValue []byte
-
-		if err := rows.Scan(&key, &jsonValue); err != nil {
-			log.Printf("error scanning context row for isolate %d: %v", *id, err)
-			continue
-		}
-
-		var value any
-		if err := json.Unmarshal(jsonValue, &value); err != nil {
-			log.Printf("error unmarshaling context value for key %s: %v", key, err)
-			continue
-		}
-
-		ctx.cache[key] = value
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, *id, &dupher.PlatformError{
-			Message: fmt.Sprintf("error iterating context rows for isolate %d", *id),
-			Err:     err,
-		}
-	}
-
-	return ctx, *id, nil
+	return pc, tick, name, ctx, nil
 }
 
 func unmarshalEvents(data []byte) ([]dupher.Event, error) {
@@ -641,10 +545,6 @@ func (p Postgres) listen(
 ) (chan dupher.PlatformNotification, error) {
 	platformCh := make(chan dupher.PlatformNotification, parallelism)
 
-	for range parallelism {
-		go poller(p, shutdownCtx)
-	}
-
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		p.request(platformCh, w, r)
@@ -653,6 +553,10 @@ func (p Postgres) listen(
 	httpServer := &http.Server{
 		Addr:    p.addr,
 		Handler: mux,
+	}
+
+	for range parallelism {
+		go poller(p, shutdownCtx)
 	}
 
 	go server(httpServer, platformCh, shutdownCtx)

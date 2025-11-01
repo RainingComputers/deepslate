@@ -17,7 +17,7 @@ type Platform interface {
 		name string,
 		id uint,
 	) (bool, error)
-	read(id uint) (int, int, string, error)
+	read(id uint) (int, int, string, Context, error)
 	update(
 		pc int,
 		curr_tick int,
@@ -26,8 +26,9 @@ type Platform interface {
 		done bool,
 		err error,
 		id uint,
+		ctx Context,
 	) error
-	context(id *uint) (Context, uint, error)
+	allocate() (uint, Context, error)
 	listen(uint, context.Context) (chan PlatformNotification, error)
 }
 
@@ -41,13 +42,7 @@ func worker(
 		select {
 		case notification := <-platformCh:
 			id := notification.Notify.target()
-			pc, curr_tick, program, err := platform.read(notification.Notify.target())
-			if err != nil {
-				notification.Ack(err)
-				continue
-			}
-
-			ctx, _, err := platform.context(&id)
+			pc, curr_tick, program, ctx, err := platform.read(notification.Notify.target())
 			if err != nil {
 				notification.Ack(err)
 				continue
@@ -69,6 +64,7 @@ func worker(
 				done,
 				err,
 				id,
+				ctx,
 			)
 			notification.Ack(err)
 
@@ -85,7 +81,7 @@ func create(
 	platform Platform,
 	programs map[string][]Instruction,
 ) (uint, bool, error) {
-	ctx, id, err := platform.context(nil)
+	id, ctx, err := platform.allocate()
 	if err != nil {
 		return 0, false, err
 	}

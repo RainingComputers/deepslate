@@ -12,6 +12,7 @@ CREATE TABLE isolates (
     subscribed BOOLEAN[] NOT NULL DEFAULT '{}',
     subscribing BOOLEAN[] NOT NULL DEFAULT '{}',
     attempt INT[] NOT NULL DEFAULT '{}',
+    context JSONB,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
     
