@@ -6,19 +6,19 @@ type Context interface {
 	CreateChannel(args ...any) string
 }
 
-type Event interface{ key() string }
+type Event interface{ Key() string }
 type HttpEvent struct {
-	method  string
-	url     string
-	headers map[string]string
-	data    []byte
+	Method  string            `json:"method"`
+	Url     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+	Data    []byte            `json:"data"`
 }
 type TimerEvent struct {
-	expire string
+	Expire string `json:"expire"`
 }
 
-func (e HttpEvent) key() string  { return e.method }
-func (e TimerEvent) key() string { return e.expire }
+func (e HttpEvent) Key() string  { return e.Url }
+func (e TimerEvent) Key() string { return e.Expire }
 
 type EventNotify interface {
 	target() uint
@@ -111,10 +111,10 @@ func HttpListen(
 ) AwaitBlock {
 	return Await(func(ctx Context) (Event, error) {
 		return HttpEvent{
-			method:  method(ctx),
-			url:     url(ctx),
-			headers: headers(ctx),
-			data:    data(ctx),
+			Method:  method(ctx),
+			Url:     url(ctx),
+			Headers: headers(ctx),
+			Data:    data(ctx),
 		}, nil
 	}, func(ctx Context, notify EventNotify) error {
 		ret(ctx, nil, nil)
@@ -134,7 +134,7 @@ func HttpRequest(
 }
 func Sleep(duration func(Context) string) AwaitBlock {
 	return Await(
-		func(ctx Context) (Event, error) { return TimerEvent{expire: duration(ctx)}, nil },
+		func(ctx Context) (Event, error) { return TimerEvent{Expire: duration(ctx)}, nil },
 		func(ctx Context, notify EventNotify) error { return nil },
 	)
 }

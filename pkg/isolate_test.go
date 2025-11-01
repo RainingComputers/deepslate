@@ -144,7 +144,7 @@ func TestIsolate(t *testing.T) {
 			prog: Program(Body(
 				Await(
 					func(ctx Context) (Event, error) {
-						return TimerEvent{expire: "2s"}, nil
+						return TimerEvent{Expire: "2s"}, nil
 					},
 					func(ctx Context, notify EventNotify) error {
 						ctx.SetVar("triggered", true)
@@ -213,7 +213,7 @@ func TestIsolate(t *testing.T) {
 			prog: Program(Body(
 				Await(
 					func(ctx Context) (Event, error) {
-						return TimerEvent{expire: "1s"}, nil
+						return TimerEvent{Expire: "1s"}, nil
 					},
 					func(ctx Context, notify EventNotify) error {
 						return fmt.Errorf("trigger failed")

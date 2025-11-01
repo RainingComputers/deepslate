@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	dupher "github.com/RainingComputers/dupher/pkg"
 )
@@ -23,13 +23,15 @@ import (
 var fs embed.FS
 
 type Postgres struct {
-	dbconn *pgx.Conn
-	addr   string
+	pool     *pgxpool.Pool
+	addr     string
+	interval uint
+	limit    uint
 }
 
 type PostgresContext struct {
 	isolateID uint
-	dbconn    *pgx.Conn
+	pool      *pgxpool.Pool
 	cache     map[string]any
 }
 
@@ -41,7 +43,13 @@ func (pc *PostgresContext) SetVar(name string, value any) {
 		panic(fmt.Sprintf("error marshaling value for key %s: %v", name, err))
 	}
 
-	_, err = pc.dbconn.Exec(context.Background(), `
+	conn, err := pc.pool.Acquire(context.Background())
+	if err != nil {
+		panic(fmt.Sprintf("error acquiring connection from pool: %v", err))
+	}
+	defer conn.Release()
+
+	_, err = conn.Exec(context.Background(), `
 		INSERT INTO isolate_context (isolate_id, key, value)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (isolate_id, key)
@@ -64,8 +72,14 @@ func (pc *PostgresContext) GetVar(name string) any {
 		return value
 	}
 
+	conn, err := pc.pool.Acquire(context.Background())
+	if err != nil {
+		panic(fmt.Sprintf("error acquiring connection from pool: %v", err))
+	}
+	defer conn.Release()
+
 	var jsonValue []byte
-	err := pc.dbconn.QueryRow(context.Background(), `
+	err = conn.QueryRow(context.Background(), `
 		SELECT value
 		FROM isolate_context
 		WHERE isolate_id = $1 AND key = $2
@@ -114,8 +128,14 @@ func migrations(dburl string) error {
 	return nil
 }
 
-func NewPostgres(dburl string, addr string, testing bool) (Postgres, error) {
-	dbconn, err := pgx.Connect(context.Background(), dburl)
+func NewPostgres(
+	dburl string,
+	addr string,
+	testing bool,
+	interval uint,
+	limit uint,
+) (Postgres, error) {
+	pool, err := pgxpool.New(context.Background(), dburl)
 	if err != nil {
 		return Postgres{}, &dupher.PlatformError{
 			Message: "error connecting to database",
@@ -128,7 +148,7 @@ func NewPostgres(dburl string, addr string, testing bool) (Postgres, error) {
 		return Postgres{}, err
 	}
 
-	return Postgres{dbconn: dbconn, addr: addr}, nil
+	return Postgres{pool: pool, addr: addr, interval: interval, limit: limit}, nil
 }
 
 func status(await []dupher.Event, isolate_err error) string {
@@ -152,11 +172,23 @@ func (p Postgres) create(
 	name string,
 	id uint,
 ) (bool, error) {
-	err := p.dbconn.QueryRow(context.Background(), `
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return false, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	err = conn.QueryRow(context.Background(), `
 		INSERT INTO isolates
-			(id, name, pc, tick, await, status, error, published)
+			(id, name, pc, tick, await, status, error, subscribed, subscribing, attempt)
 		SELECT
-			$1, $2, $3, $4, $5, $6, $7, FALSE
+			$1, $2, $3, $4, $5, $6, $7,
+			ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
+			ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
+			ARRAY_FILL(0, ARRAY[COALESCE(array_length($5, 1), 0)])::INT[]
 		WHERE
 			$4 >= 0
 			AND (
@@ -194,7 +226,16 @@ func (p Postgres) update(
 	isolate_err error,
 	id uint,
 ) error {
-	err := p.dbconn.QueryRow(context.Background(), `
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	err = conn.QueryRow(context.Background(), `
 		UPDATE isolates
 		SET
 			pc = $4,
@@ -202,11 +243,12 @@ func (p Postgres) update(
 			await = $5,
 			status = $6,
 			error = $7,
-			published = FALSE,
+			subscribed = ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
+			subscribing = ARRAY_FILL(false, ARRAY[COALESCE(array_length($5, 1), 0)])::BOOLEAN[],
+			attempt = ARRAY_FILL(0, ARRAY[COALESCE(array_length($5, 1), 0)])::INT[],
 			updated_at = NOW()
 		WHERE id = $1
 			AND tick = $2
-			AND published = TRUE
 			AND $3 > $2
 			AND status = 'awaiting'
 			AND $6 IN ('awaiting', 'done', 'error')
@@ -232,10 +274,19 @@ func (p Postgres) update(
 }
 
 func (p Postgres) read(id uint) (int, int, string, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return 0, 0, "", &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
 	var pc, tick int
 	var name string
 
-	err := p.dbconn.QueryRow(context.Background(), `
+	err = conn.QueryRow(context.Background(), `
 		SELECT pc, tick, name
 		FROM isolates
 		WHERE id = $1
@@ -252,9 +303,18 @@ func (p Postgres) read(id uint) (int, int, string, error) {
 }
 
 func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, 0, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
 	if id == nil {
 		var newID uint
-		err := p.dbconn.QueryRow(context.Background(), `
+		err := conn.QueryRow(context.Background(), `
 			SELECT nextval('isolate_id_seq')
 		`).Scan(&newID)
 		if err != nil {
@@ -266,7 +326,7 @@ func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
 
 		ctx := &PostgresContext{
 			isolateID: newID,
-			dbconn:    p.dbconn,
+			pool:      p.pool,
 			cache:     make(map[string]any),
 		}
 
@@ -275,11 +335,11 @@ func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
 
 	ctx := &PostgresContext{
 		isolateID: *id,
-		dbconn:    p.dbconn,
+		pool:      p.pool,
 		cache:     make(map[string]any),
 	}
 
-	rows, err := p.dbconn.Query(context.Background(), `
+	rows, err := conn.Query(context.Background(), `
 		SELECT key, value
 		FROM isolate_context
 		WHERE isolate_id = $1
@@ -320,11 +380,52 @@ func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
 	return ctx, *id, nil
 }
 
+func unmarshalEvents(data []byte) ([]dupher.Event, error) {
+	var rawEvents []json.RawMessage
+	if err := json.Unmarshal(data, &rawEvents); err != nil {
+		return nil, err
+	}
+
+	events := make([]dupher.Event, 0, len(rawEvents))
+
+	for _, raw := range rawEvents {
+		var typeCheck map[string]any
+		if err := json.Unmarshal(raw, &typeCheck); err != nil {
+			return nil, err
+		}
+
+		if _, hasExpire := typeCheck["expire"]; hasExpire {
+			var timerEvent dupher.TimerEvent
+			if err := json.Unmarshal(raw, &timerEvent); err != nil {
+				return nil, err
+			}
+			events = append(events, timerEvent)
+		} else {
+			var httpEvent dupher.HttpEvent
+			if err := json.Unmarshal(raw, &httpEvent); err != nil {
+				return nil, err
+			}
+			events = append(events, httpEvent)
+		}
+	}
+
+	return events, nil
+}
+
 func (p Postgres) target(key string) (uint, uint, error) {
-	rows, err := p.dbconn.Query(context.Background(), `
-		SELECT id, await
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return 0, 0, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	rows, err := conn.Query(context.Background(), `
+		SELECT id, await, subscribed
 		FROM isolates
-		WHERE status = 'awaiting' AND published = FALSE
+		WHERE status = 'awaiting'
 	`)
 
 	if err != nil {
@@ -338,14 +439,15 @@ func (p Postgres) target(key string) (uint, uint, error) {
 	for rows.Next() {
 		var isolateID uint
 		var awaitJSON []byte
+		var subscribed []bool
 
-		if err := rows.Scan(&isolateID, &awaitJSON); err != nil {
+		if err := rows.Scan(&isolateID, &awaitJSON, &subscribed); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
 
-		var events []map[string]any
-		if err := json.Unmarshal(awaitJSON, &events); err != nil {
+		events, err := unmarshalEvents(awaitJSON)
+		if err != nil {
 			log.Printf(
 				"error unmarshaling await array for isolate %d: %v",
 				isolateID,
@@ -355,10 +457,8 @@ func (p Postgres) target(key string) (uint, uint, error) {
 		}
 
 		for idx, event := range events {
-			if eventURL, ok := event["url"].(string); ok {
-				if eventURL == key {
-					return isolateID, uint(idx), nil
-				}
+			if event.Key() == key && idx < len(subscribed) && subscribed[idx] {
+				return isolateID, uint(idx), nil
 			}
 		}
 	}
@@ -412,44 +512,150 @@ func (p Postgres) request(
 	w.WriteHeader(http.StatusOK)
 }
 
+func poller(p Postgres, shutdownCtx context.Context) {
+	main := func() {
+		conn, err := p.pool.Acquire(context.Background())
+		if err != nil {
+			log.Printf("error acquiring connection for poller, retrying: %v", err)
+			return
+		}
+		defer conn.Release()
+
+		rows, err := conn.Query(context.Background(), `
+			UPDATE isolates
+			SET
+				subscribing = (
+					SELECT array_agg(
+						CASE
+							WHEN subscribing[i] = FALSE THEN TRUE
+							ELSE subscribing[i]
+						END
+					)
+					FROM generate_subscripts(subscribing, 1) AS i
+				),
+				attempt = (
+					SELECT array_agg(
+						CASE
+							WHEN subscribing[i] = FALSE THEN attempt[i] + 1
+							ELSE attempt[i]
+						END
+					)
+					FROM generate_subscripts(subscribing, 1) AS i
+				)
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND false = ANY(subscribing)
+				FOR UPDATE SKIP LOCKED
+				LIMIT $1
+			)
+			RETURNING id, await, subscribing
+		`, p.limit)
+		if err != nil {
+			log.Printf("error claiming isolates: %v", err)
+			return
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var id uint
+			var awaitJSON []byte
+			var subscribing []bool
+
+			if err := rows.Scan(&id, &awaitJSON, &subscribing); err != nil {
+				log.Printf("error scanning isolate row: %v", err)
+				continue
+			}
+
+			events, err := unmarshalEvents(awaitJSON)
+			if err != nil {
+				log.Printf("error unmarshaling await array for isolate %d: %v", id, err)
+				continue
+			}
+
+			for idx, sub := range subscribing {
+				if sub && idx < len(events) {
+					log.Printf("event %d: %s", idx, events[idx].Key())
+
+					_, err := conn.Exec(context.Background(), `
+						UPDATE isolates
+						SET subscribing[$2] = FALSE
+						WHERE id = $1
+					`, id, idx+1)
+					if err != nil {
+						log.Printf("error resetting subscribing for isolate %d index %d: %v", id, idx, err)
+					}
+				}
+			}
+		}
+
+		if err := rows.Err(); err != nil {
+			log.Printf("error iterating isolate rows: %v", err)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("poller goroutine shutting down")
+			return
+		default:
+		}
+
+		main()
+
+		time.Sleep(time.Duration(p.interval) * time.Millisecond)
+	}
+}
+
+func server(
+	httpServer *http.Server,
+	platformCh chan dupher.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	go func() {
+		log.Printf("starting server on %s", httpServer.Addr)
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Printf("server error: %v", err)
+		}
+	}()
+
+	<-shutdownCtx.Done()
+
+	log.Println("shutting down server")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := httpServer.Shutdown(ctx); err != nil {
+		log.Printf("server shutdown failed: %v", err)
+	} else {
+		log.Println("server stopped")
+	}
+
+	close(platformCh)
+}
+
 func (p Postgres) listen(
 	parallelism uint,
 	shutdownCtx context.Context,
 ) (chan dupher.PlatformNotification, error) {
 	platformCh := make(chan dupher.PlatformNotification, parallelism)
 
+	for range parallelism {
+		go poller(p, shutdownCtx)
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		p.request(platformCh, w, r)
 	})
 
-	server := &http.Server{
+	httpServer := &http.Server{
 		Addr:    p.addr,
 		Handler: mux,
 	}
 
-	go func() {
-		log.Printf("starting server on %s", p.addr)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Printf("server error: %v", err)
-		}
-	}()
-
-	go func() {
-		<-shutdownCtx.Done()
-
-		log.Println("shutting down server")
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		if err := server.Shutdown(ctx); err != nil {
-			log.Printf("server shutdown failed: %v", err)
-		} else {
-			log.Println("server stopped")
-		}
-
-		close(platformCh)
-	}()
+	go server(httpServer, platformCh, shutdownCtx)
 
 	return platformCh, nil
 }

@@ -9,7 +9,9 @@ CREATE TABLE isolates (
     await JSONB[],
     status isolate_status NOT NULL,
     error TEXT,
-    published BOOLEAN NOT NULL DEFAULT FALSE,
+    subscribed BOOLEAN[] NOT NULL DEFAULT '{}',
+    subscribing BOOLEAN[] NOT NULL DEFAULT '{}',
+    attempt INT[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
     
@@ -24,7 +26,8 @@ CREATE TABLE isolates (
     )
 );
 
-CREATE INDEX idx_isolates_status_published ON isolates(status, published);
+CREATE INDEX idx_isolates_status ON isolates(status);
+CREATE INDEX idx_isolates_subscribed ON isolates USING GIN(subscribed);
 CREATE INDEX idx_isolates_tick ON isolates(tick);
 
 -- migrate:down
