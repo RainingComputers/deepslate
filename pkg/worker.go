@@ -42,7 +42,9 @@ func worker(
 		select {
 		case notification := <-platformCh:
 			id := notification.Notify.target()
-			pc, curr_tick, program, ctx, err := platform.read(notification.Notify.target())
+			pc, curr_tick, program, ctx, err := platform.read(
+				notification.Notify.target(),
+			)
 			if err != nil {
 				notification.Ack(err)
 				continue

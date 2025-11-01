@@ -80,7 +80,8 @@ func (p Postgres) allocate() (uint, dupher.Context, error) {
 	defer conn.Release()
 
 	var id uint
-	err = conn.QueryRow(context.Background(), `SELECT nextval('isolate_id_seq')`).Scan(&id)
+	err = conn.QueryRow(context.Background(), `SELECT nextval('isolate_id_seq')`).
+		Scan(&id)
 	if err != nil {
 		return 0, nil, &dupher.PlatformError{
 			Message: "error generating new isolate ID",
@@ -487,7 +488,12 @@ func poller(p Postgres, shutdownCtx context.Context) {
 						WHERE id = $1
 					`, id, idx+1)
 					if err != nil {
-						log.Printf("error resetting subscribing for isolate %d index %d: %v", id, idx, err)
+						log.Printf(
+							"error resetting subscribing for isolate %d index %d: %v",
+							id,
+							idx,
+							err,
+						)
 					}
 				}
 			}
