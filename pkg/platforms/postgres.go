@@ -47,7 +47,6 @@ func (pc *PostgresContext) SetVar(name string, value any) {
 		ON CONFLICT (isolate_id, key)
 		DO UPDATE SET value = EXCLUDED.value
 	`, pc.isolateID, name, jsonValue)
-
 	if err != nil {
 		panic(
 			fmt.Sprintf(
@@ -71,7 +70,6 @@ func (pc *PostgresContext) GetVar(name string) any {
 		FROM isolate_context
 		WHERE isolate_id = $1 AND key = $2
 	`, pc.isolateID, name).Scan(&jsonValue)
-
 	if err != nil {
 		panic(
 			fmt.Sprintf(
@@ -116,7 +114,7 @@ func migrations(dburl string) error {
 	return nil
 }
 
-func NewPostgres(dburl string, addr string) (Postgres, error) {
+func NewPostgres(dburl string, addr string, testing bool) (Postgres, error) {
 	dbconn, err := pgx.Connect(context.Background(), dburl)
 	if err != nil {
 		return Postgres{}, &dupher.PlatformError{
@@ -259,7 +257,6 @@ func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
 		err := p.dbconn.QueryRow(context.Background(), `
 			SELECT nextval('isolate_id_seq')
 		`).Scan(&newID)
-
 		if err != nil {
 			return nil, 0, &dupher.PlatformError{
 				Message: "error generating new isolate ID",
@@ -287,7 +284,6 @@ func (p Postgres) context(id *uint) (dupher.Context, uint, error) {
 		FROM isolate_context
 		WHERE isolate_id = $1
 	`, *id)
-
 	if err != nil {
 		return nil, *id, &dupher.PlatformError{
 			Message: fmt.Sprintf("error loading context for isolate %d", *id),
@@ -451,6 +447,7 @@ func (p Postgres) listen(
 		} else {
 			log.Println("server stopped")
 		}
+
 		close(platformCh)
 	}()
 
