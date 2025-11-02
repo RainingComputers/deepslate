@@ -1,8 +1,10 @@
 package platforms
 
 import (
+	"bytes"
 	"context"
 	"embed"
+	"encoding/gob"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -128,15 +130,38 @@ func serEvents(events []dupher.Event) ([]byte, error) {
 }
 
 func serCtx(ctx dupher.Context) ([]byte, error) {
-	ctxSer, err := json.Marshal(ctx)
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	err := enc.Encode(ctx)
 	if err != nil {
 		return nil, &dupher.PlatformError{
-			Message: "error marshaling context",
+			Message: "error encoding context",
 			Err:     err,
 		}
 	}
 
-	return ctxSer, nil
+	return buf.Bytes(), nil
+}
+
+func deserCtx(ctxSer []byte) (dupher.Context, error) {
+	var ctx dupher.Context
+	if len(ctxSer) > 0 {
+		buf := bytes.NewReader(ctxSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&ctx)
+		if err != nil {
+			return dupher.Context{}, &dupher.PlatformError{
+				Message: "error decoding context",
+				Err:     err,
+			}
+		}
+	}
+
+	if ctx.Vars == nil {
+		ctx.Vars = make(map[string]any)
+	}
+
+	return ctx, nil
 }
 
 func serErr(err error) string {
@@ -192,7 +217,7 @@ func (p Postgres) Create(
 				array_make_bool($6::TEXT[]),
 				array_make_bool($6::TEXT[]),
 				array_make_int($6::TEXT[]),
-				$10::JSONB
+				$10::BYTEA
 			ON CONFLICT (name) DO NOTHING
 			RETURNING id, false AS exists
 		)
@@ -255,7 +280,7 @@ func (p Postgres) Update(
 			subscribed = array_make_bool($5::TEXT[]),
 			lock = array_make_bool($5::TEXT[]),
 			attempt = array_make_int($5::TEXT[]),
-			context = $9::JSONB,
+			context = $9::BYTEA,
 			updated_at = NOW()
 		WHERE id = $1
 			AND tick = $2
@@ -299,16 +324,9 @@ func (p Postgres) Read(id uint) (int, int, string, dupher.Context, error) {
 		}
 	}
 
-	var ctx dupher.Context
-	err = json.Unmarshal(ctxSer, &ctx)
+	ctx, err := deserCtx(ctxSer)
 	if err != nil {
-		return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
-			Message: fmt.Sprintf("error unmarshaling context for isolate %d", id),
-			Err:     err,
-		}
-	}
-	if ctx.Vars == nil {
-		ctx.Vars = make(map[string]any)
+		return 0, 0, "", dupher.Context{}, err
 	}
 
 	return pc, tick, program, ctx, nil
@@ -337,16 +355,9 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 		}
 	}
 
-	var ctx dupher.Context
-	err = json.Unmarshal(ctxSer, &ctx)
+	ctx, err := deserCtx(ctxSer)
 	if err != nil {
-		return nil, &dupher.PlatformError{
-			Message: fmt.Sprintf("error unmarshaling context for isolate %s", name),
-			Err:     err,
-		}
-	}
-	if ctx.Vars == nil {
-		ctx.Vars = make(map[string]any)
+		return nil, err
 	}
 
 	value, exists := ctx.Vars[var_]

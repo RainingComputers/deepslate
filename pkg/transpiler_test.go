@@ -17,7 +17,7 @@ func TestTranspiler(t *testing.T) {
 			name: "basic statements",
 			input: `package main
 
-func test() int {
+func BasicStatements() int {
 	var x int = 42
 	y := 10
 	x = 5
@@ -26,13 +26,16 @@ func test() int {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (42)) }),
-		Sync(func(ctx Context) { ctx.SetVar("y", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("x", (5)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-		Ret(func(ctx Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func BasicStatements() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (42)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (5)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
 	))
 }
 `,
@@ -41,7 +44,7 @@ func test() ProgramBlock {
 			name: "expr statements",
 			input: `package main
 
-func test() {
+func ArithmeticExpressions() {
 	var x int = 1
 	var y int = 2
 	var a int = 3
@@ -50,6 +53,7 @@ func test() {
 	var flag bool = false
 	_ = x + y
 	_ = a * b
+	_ = n % 2
 	_ = !flag
 	_ = n
 	_ = 42
@@ -58,21 +62,25 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (1)) }),
-		Sync(func(ctx Context) { ctx.SetVar("y", (2)) }),
-		Sync(func(ctx Context) { ctx.SetVar("a", (3)) }),
-		Sync(func(ctx Context) { ctx.SetVar("b", (4)) }),
-		Sync(func(ctx Context) { ctx.SetVar("n", (5)) }),
-		Sync(func(ctx Context) { ctx.SetVar("flag", (false)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (((ctx.GetVar("x").(int)) + (ctx.GetVar("y").(int))))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (((ctx.GetVar("a").(int)) * (ctx.GetVar("b").(int))))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ((!(ctx.GetVar("flag").(bool))))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("n").(int))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (42)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ("hello")) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (true)) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func ArithmeticExpressions() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (2)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("a", (3)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (4)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("n", (5)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (false)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("x").(int)) + (ctx.GetVar("y").(int))))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("a").(int)) * (ctx.GetVar("b").(int))))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("n").(int)) % (2)))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ((!(ctx.GetVar("flag").(bool))))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("n").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (42)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ("hello")) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (true)) }),
 	))
 }
 `,
@@ -81,7 +89,7 @@ func test() ProgramBlock {
 			name: "slice literal",
 			input: `package main
 
-func test() {
+func SliceLiterals() {
 	var x int = 10
 	var y int = 20
 	_ = []int{1, 2, 3}
@@ -91,14 +99,17 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ([]bool{true, false})) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42})) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func SliceLiterals() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (20)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42})) }),
 	))
 }
 `,
@@ -107,7 +118,7 @@ func test() ProgramBlock {
 			name: "function calls",
 			input: `package main
 
-func test() {
+func EffectFunctions() {
 	var data []byte
 	var err error
 	data, err = HttpListen("GET", "http://example.com")
@@ -118,17 +129,20 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
-		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
-		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_20_1__").(error))) }),
-		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
-		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_34_0__").([]byte))) }),
-		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_34_1__").(error))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("err").(error))) }),
-		Sleep(func(ctx Context) string { return "5s" }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func EffectFunctions() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.HttpListen(func(ctx du.Context) string { return "GET" }, func(ctx du.Context) string { return "http://example.com" }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (ctx.GetVar("__return_20_1__").(error))) }),
+		du.HttpRequest(func(ctx du.Context) string { return "POST" }, func(ctx du.Context) string { return "http://api.com" }, func(ctx du.Context) map[string]string { return nil }, func(ctx du.Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_34_0__").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (ctx.GetVar("__return_34_1__").(error))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("err").(error))) }),
+		du.Sleep(func(ctx du.Context) string { return "5s" }),
 	))
 }
 `,
@@ -137,7 +151,7 @@ func test() ProgramBlock {
 			name: "if statement without else",
 			input: `package main
 
-func test() {
+func IfWithoutElse() {
 	var x int = 10
 	var flag bool = true
 	if flag {
@@ -147,14 +161,17 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		), Body(Pass())),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func IfWithoutElse() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (true)) }),
+		du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
+		), du.Body(du.Pass())),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -163,7 +180,7 @@ func test() ProgramBlock {
 			name: "if statement with else",
 			input: `package main
 
-func test() {
+func IfWithElse() {
 	var x int = 10
 	var flag bool = true
 	if flag {
@@ -175,16 +192,19 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("flag", (true)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		), Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func IfWithElse() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (true)) }),
+		du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
+		), du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 		)),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -193,7 +213,7 @@ func test() ProgramBlock {
 			name: "if statement with else if",
 			input: `package main
 
-func test() {
+func IfElseIf() {
 	var x int = 10
 	var a bool = true
 	var b bool = false
@@ -208,21 +228,24 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
-		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		), Body(
-			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-			), Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func IfElseIf() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("a", (true)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (false)) }),
+		du.If(func(ctx du.Context) bool { return ctx.GetVar("a").(bool) }, du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
+		), du.Body(
+			du.If(func(ctx du.Context) bool { return ctx.GetVar("b").(bool) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
+			), du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -231,7 +254,7 @@ func test() ProgramBlock {
 			name: "nested if statement",
 			input: `package main
 
-func test() {
+func NestedIf() {
 	var x int = 10
 	var a bool = true
 	var b bool = false
@@ -246,19 +269,22 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("a", (true)) }),
-		Sync(func(ctx Context) { ctx.SetVar("b", (false)) }),
-		If(func(ctx Context) bool { return ctx.GetVar("a").(bool) }, Body(
-			If(func(ctx Context) bool { return ctx.GetVar("b").(bool) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-			), Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func NestedIf() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("a", (true)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (false)) }),
+		du.If(func(ctx du.Context) bool { return ctx.GetVar("a").(bool) }, du.Body(
+			du.If(func(ctx du.Context) bool { return ctx.GetVar("b").(bool) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
+			), du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 			)),
-		), Body(Pass())),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		), du.Body(du.Pass())),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -267,7 +293,7 @@ func test() ProgramBlock {
 			name: "switch statement",
 			input: `package main
 
-func test() {
+func SwitchStatement() {
 	var x int = 10
 	switch x {
 	case 1:
@@ -281,19 +307,22 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body(
-			Sync(func(ctx Context) { ctx.SetVar("x", (20)) }),
-		), Body(
-			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-			), Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (40)) }),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func SwitchStatement() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
+		), du.Body(
+			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
+			), du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -302,7 +331,7 @@ func test() ProgramBlock {
 			name: "nested switch statement",
 			input: `package main
 
-func test() {
+func NestedSwitch() {
 	var x int = 10
 	var y int = 20
 	switch x {
@@ -320,24 +349,27 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (10)) }),
-		Sync(func(ctx Context) { ctx.SetVar("y", (20)) }),
-		If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, Body(
-			If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (100)) }),
-			), Body(
-				If(func(ctx Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("x", (200)) }),
-				), Body(Pass())),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func NestedSwitch() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (20)) }),
+		du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, du.Body(
+			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (100)) }),
+			), du.Body(
+				du.If(func(ctx du.Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", (200)) }),
+				), du.Body(du.Pass())),
 			)),
-		), Body(
-			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (30)) }),
-			), Body(Pass())),
+		), du.Body(
+			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
+			), du.Body(du.Pass())),
 		)),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -346,7 +378,7 @@ func test() ProgramBlock {
 			name: "for loop with condition",
 			input: `package main
 
-func test() {
+func ForWithCondition() {
 	var x int = 0
 	for x < 3 {
 		x = x + 1
@@ -355,16 +387,19 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("x", (0)) }),
-		BodyLabeled("__label_13__",
-			If(func(ctx Context) bool { return ((ctx.GetVar("x").(int)) < (3)) }, Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", (((ctx.GetVar("x").(int)) + (1)))) }),
-				Goto("__label_13__"),
-			), Body(Pass())),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func ForWithCondition() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (0)) }),
+		du.BodyLabeled("__label_13__",
+			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) < (3)) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (((ctx.GetVar("x").(int)) + (1)))) }),
+				du.Goto("__label_13__"),
+			), du.Body(du.Pass())),
 		),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
 	))
 }
 `,
@@ -373,7 +408,7 @@ func test() ProgramBlock {
 			name: "for range with single variable",
 			input: `package main
 
-func test() {
+func RangeSingleVar() {
 	var nums []int = []int{1, 2, 3}
 	var sum int = 0
 	for i := range nums {
@@ -383,21 +418,24 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
-		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
-		Body(
-			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
-			BodyLabeled("__label_29__",
-				If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("i").(int))))) }),
-					Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
-					Goto("__label_29__"),
-				), Body(Pass())),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func RangeSingleVar() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (0)) }),
+		du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
+			du.BodyLabeled("__label_29__",
+				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("i").(int))))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+					du.Goto("__label_29__"),
+				), du.Body(du.Pass())),
 			),
 		),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
 	))
 }
 `,
@@ -406,7 +444,7 @@ func test() ProgramBlock {
 			name: "for range with two variables",
 			input: `package main
 
-func test() {
+func RangeTwoVars() {
 	var nums []int = []int{10, 20, 30}
 	var sum int = 0
 	for i, v := range nums {
@@ -417,23 +455,26 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
-		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
-		Body(
-			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
-			BodyLabeled("__label_29__",
-				If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("i").(int)])) }),
-					Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
-					Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("v").(int))))) }),
-					Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
-					Goto("__label_29__"),
-				), Body(Pass())),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func RangeTwoVars() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (0)) }),
+		du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
+			du.BodyLabeled("__label_29__",
+				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("i").(int)])) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("v").(int))))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+					du.Goto("__label_29__"),
+				), du.Body(du.Pass())),
 			),
 		),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
 	))
 }
 `,
@@ -442,7 +483,7 @@ func test() ProgramBlock {
 			name: "nested for range loops",
 			input: `package main
 
-func test() {
+func NestedRangeLoops() {
 	var grid [][]int = [][]int{[]int{1, 2}, []int{3, 4}}
 	var sum int = 0
 	for i, row := range grid {
@@ -456,34 +497,37 @@ func test() {
 }
 `,
 			want: `package main
-func test() ProgramBlock {
-	return Program(Body(
-		Sync(func(ctx Context) { ctx.SetVar("grid", ([][]int{[]int{1, 2}, []int{3, 4}})) }),
-		Sync(func(ctx Context) { ctx.SetVar("sum", (0)) }),
-		Body(
-			Sync(func(ctx Context) { ctx.SetVar("i", (0)) }),
-			BodyLabeled("__label_45__",
-				If(func(ctx Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("grid").([][]int))) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("row", (ctx.GetVar("grid").([][]int)[ctx.GetVar("i").(int)])) }),
-					Body(
-						Sync(func(ctx Context) { ctx.SetVar("j", (0)) }),
-						BodyLabeled("__label_53__",
-							If(func(ctx Context) bool { return (ctx.GetVar("j").(int) < len(ctx.GetVar("row").([]int))) }, Body(
-								Sync(func(ctx Context) { ctx.SetVar("val", (ctx.GetVar("row").([]int)[ctx.GetVar("j").(int)])) }),
-								Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
-								Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("j").(int))) }),
-								Sync(func(ctx Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("val").(int))))) }),
-								Sync(func(ctx Context) { ctx.SetVar("j", ((ctx.GetVar("j").(int) + 1))) }),
-								Goto("__label_53__"),
-							), Body(Pass())),
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func NestedRangeLoops() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("grid", ([][]int{[]int{1, 2}, []int{3, 4}})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (0)) }),
+		du.Body(
+			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
+			du.BodyLabeled("__label_45__",
+				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("grid").([][]int))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("row", (ctx.GetVar("grid").([][]int)[ctx.GetVar("i").(int)])) }),
+					du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("j", (0)) }),
+						du.BodyLabeled("__label_53__",
+							du.If(func(ctx du.Context) bool { return (ctx.GetVar("j").(int) < len(ctx.GetVar("row").([]int))) }, du.Body(
+								du.Sync(func(ctx du.Context) { ctx.SetVar("val", (ctx.GetVar("row").([]int)[ctx.GetVar("j").(int)])) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("j").(int))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("val").(int))))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("j", ((ctx.GetVar("j").(int) + 1))) }),
+								du.Goto("__label_53__"),
+							), du.Body(du.Pass())),
 						),
 					),
-					Sync(func(ctx Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
-					Goto("__label_45__"),
-				), Body(Pass())),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+					du.Goto("__label_45__"),
+				), du.Body(du.Pass())),
 			),
 		),
-		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
 	))
 }
 `,
@@ -498,7 +542,7 @@ func TestTranspileErrors(t *testing.T) {
 		{
 			name: "channels not implemented - ChanTypeNode",
 			input: `package main
-func test() {
+func ChanType() {
 	var ch chan int
 }
 `,
@@ -507,7 +551,7 @@ func test() {
 		{
 			name: "channels not implemented - SendStmtNode",
 			input: `package main
-func test() {
+func ChanSend() {
 	var ch chan int
 	ch <- 42
 }
@@ -517,7 +561,7 @@ func test() {
 		{
 			name: "channels not implemented - SelectStmtNode",
 			input: `package main
-func test() {
+func ChanSelect() {
 	var ch chan int
 	select {
 	case <-ch:
@@ -529,7 +573,7 @@ func test() {
 		{
 			name: "type mismatch on var decl",
 			input: `package main
-func test() {
+func TypeMismatchVar() {
 	var x int = "hello"
 }
 `,
@@ -538,7 +582,7 @@ func test() {
 		{
 			name: "rhs has no value - short var decl",
 			input: `package main
-func test() {
+func RhsNoValue() {
 	x := Sleep("5s")
 }
 `,
@@ -547,7 +591,7 @@ func test() {
 		{
 			name: "rhs has no value - assign",
 			input: `package main
-func test() {
+func AssignNoValue() {
 	var x int
 	x = Sleep("5s")
 }
@@ -557,7 +601,7 @@ func test() {
 		{
 			name: "if condition not bool",
 			input: `package main
-func test() {
+func IfConditionNotBool() {
 	if 42 {
 	}
 }
@@ -567,7 +611,7 @@ func test() {
 		{
 			name: "switch case type mismatch",
 			input: `package main
-func test() {
+func SwitchCaseMismatch() {
 	var x int = 10
 	switch x {
 	case "hello":
@@ -580,7 +624,7 @@ func test() {
 		{
 			name: "for condition not bool",
 			input: `package main
-func test() {
+func ForConditionNotBool() {
 	for 42 {
 	}
 }
@@ -590,7 +634,7 @@ func test() {
 		{
 			name: "range over non-slice type",
 			input: `package main
-func test() {
+func RangeNonSlice() {
 	var x int = 10
 	for i := range x {
 		_ = i
@@ -602,7 +646,7 @@ func test() {
 		{
 			name: "channels not implemented - ChanRecvNode",
 			input: `package main
-func test() {
+func ChanRecv() {
 	var ch chan int
 	x := <-ch
 	_ = x
@@ -613,7 +657,7 @@ func test() {
 		{
 			name: "symbol does not exist",
 			input: `package main
-func test() {
+func SymbolNotExist() {
 	_ = unknownVar
 }
 `,
@@ -622,7 +666,7 @@ func test() {
 		{
 			name: "binary expr type mismatch",
 			input: `package main
-func test() {
+func BinaryTypeMismatch() {
 	_ = 42 + "hello"
 }
 `,
@@ -631,7 +675,7 @@ func test() {
 		{
 			name: "unary operator ! with non-bool",
 			input: `package main
-func test() {
+func UnaryBangNonBool() {
 	_ = !42
 }
 `,
@@ -640,7 +684,7 @@ func test() {
 		{
 			name: "unary operator - with non-numeric",
 			input: `package main
-func test() {
+func UnaryMinusNonNumeric() {
 	_ = -"hello"
 }
 `,
@@ -649,7 +693,7 @@ func test() {
 		{
 			name: "function calls not implemented",
 			input: `package main
-func test() {
+func CustomFuncCall() {
 	customFunc()
 }
 `,
@@ -658,7 +702,7 @@ func test() {
 		{
 			name: "channels not implemented - ChanExprNode",
 			input: `package main
-func test() {
+func MakeChan() {
 	ch := make(chan int)
 	_ = ch
 }
@@ -668,7 +712,7 @@ func test() {
 		{
 			name: "slice literal element type mismatch",
 			input: `package main
-func test() {
+func SliceElemMismatch() {
 	_ = []int{1, 2, "hello"}
 }
 `,
@@ -677,7 +721,7 @@ func test() {
 		{
 			name: "function requires wrong number of arguments",
 			input: `package main
-func test() {
+func FuncArgCount() {
 	_ = HttpListen("GET")
 }
 `,
@@ -686,7 +730,7 @@ func test() {
 		{
 			name: "function argument type mismatch",
 			input: `package main
-func test() {
+func FuncArgType() {
 	_ = HttpListen(42, "http://example.com")
 }
 `,

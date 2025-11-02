@@ -59,7 +59,7 @@
 <eq_expr> ::= <rel_expr> | <eq_expr> "==" <rel_expr> | <eq_expr> "!=" <rel_expr>
 <rel_expr> ::= <add_expr> | <rel_expr> "<" <add_expr> | <rel_expr> ">" <add_expr>
 <add_expr> ::= <mul_expr> | <add_expr> "+" <mul_expr> | <add_expr> "-" <mul_expr>
-<mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr>
+<mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr> | <mul_expr> "%" <unary_expr>
 
 <unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <primary_expr>
 <primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <chan_recv> | "(" <expr> ")"

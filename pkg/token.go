@@ -33,6 +33,7 @@ const (
 	MINUS
 	ASTERISK
 	FORWARD_SLASH
+	PERCENT
 	DOUBLE_EQUAL
 	NOT_EQUAL
 	LESS_THAN
@@ -118,6 +119,8 @@ func tokenKindString(kind TokenKind) string {
 		return "*"
 	case FORWARD_SLASH:
 		return "/"
+	case PERCENT:
+		return "%"
 	case DOUBLE_EQUAL:
 		return "=="
 	case NOT_EQUAL:

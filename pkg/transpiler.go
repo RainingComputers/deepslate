@@ -18,8 +18,8 @@ func Transpile(node ProgramNode) (string, error) {
 
 	program := packageDecl(*node.PackageDecl)
 
-	for _, importNode := range node.Imports {
-		program += imports(importNode)
+	if len(node.Decls) > 0 {
+		program += dupherImport()
 	}
 
 	for _, declNode := range node.Decls {

@@ -24,7 +24,7 @@ CREATE TABLE isolates (
     subscribed BOOLEAN[] NOT NULL DEFAULT '{}',
     lock BOOLEAN[] NOT NULL DEFAULT '{}',
     attempt INT[] NOT NULL DEFAULT '{}',
-    context JSONB NOT NULL DEFAULT '{}'::JSONB,
+    context BYTEA NOT NULL DEFAULT ''::BYTEA,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
 

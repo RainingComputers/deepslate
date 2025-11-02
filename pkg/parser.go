@@ -1572,7 +1572,7 @@ func (p *Parser) parseString() (string, error) {
 }
 
 func (p *Parser) isBinaryOp(op TokenKind) bool {
-	return op == PLUS || op == MINUS || op == ASTERISK || op == FORWARD_SLASH ||
+	return op == PLUS || op == MINUS || op == ASTERISK || op == FORWARD_SLASH || op == PERCENT ||
 		op == DOUBLE_EQUAL || op == NOT_EQUAL ||
 		op == LESS_THAN || op == GREATER_THAN ||
 		op == DOUBLE_AMPERSAND || op == DOUBLE_PIPE
@@ -1588,7 +1588,7 @@ func (p *Parser) precedence(op TokenKind) int {
 		return 3
 	case PLUS, MINUS:
 		return 4
-	case ASTERISK, FORWARD_SLASH:
+	case ASTERISK, FORWARD_SLASH, PERCENT:
 		return 5
 	default:
 		return 0

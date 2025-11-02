@@ -14,7 +14,7 @@ func bodyWrap(stmts []string, depth int, label string) string {
 	if label != "" {
 		res = bodyLabelStartWrap(label)
 	} else {
-		res = "Body(\n"
+		res = "du.Body(\n"
 	}
 
 	for _, stmt := range stmts {
@@ -66,7 +66,7 @@ func sliceLitPrefix(elemType string) string {
 }
 
 func funcLit(returnType, body string) string {
-	return fmt.Sprintf("func(ctx Context) %s { return %s }", returnType, body)
+	return fmt.Sprintf("func(ctx du.Context) %s { return %s }", returnType, body)
 }
 
 func retFunc(varNames []string, retTypes []string) string {
@@ -80,7 +80,7 @@ func retFunc(varNames []string, retTypes []string) string {
 	}
 
 	return fmt.Sprintf(
-		"func(ctx Context, %s) { %s }",
+		"func(ctx du.Context, %s) { %s }",
 		strings.Join(params, ", "),
 		strings.Join(setVars, "; "),
 	)
@@ -94,9 +94,13 @@ func importSpec(spec string) string {
 	return fmt.Sprintf("\t\"%s\"\n", spec)
 }
 
+func dupherImport() string {
+	return "import (\n\tdu \"github.com/RainingComputers/dupher/pkg\"\n)\n"
+}
+
 func flowFunc(name, params, body string) string {
 	return fmt.Sprintf(
-		"func %s(%s) ProgramBlock {\n\treturn Program(%s)\n}\n",
+		"func %s(%s) du.ProgramBlock {\n\treturn du.Program(%s)\n}\n",
 		name,
 		params,
 		body,
@@ -120,24 +124,24 @@ func elemWithComma(elem string) string {
 }
 
 func bodyLabelStartWrap(label string) string {
-	return fmt.Sprintf("BodyLabeled(\"%s\",\n", label)
+	return fmt.Sprintf("du.BodyLabeled(\"%s\",\n", label)
 }
 
 func syncWrap(stmt string) string {
-	return fmt.Sprintf("Sync(func(ctx Context) { %s })", stmt)
+	return fmt.Sprintf("du.Sync(func(ctx du.Context) { %s })", stmt)
 }
 
 func retWrap(stmt string) string {
-	return fmt.Sprintf("Ret(func(ctx Context) { %s })", stmt)
+	return fmt.Sprintf("du.Ret(func(ctx du.Context) { %s })", stmt)
 }
 
 func ifWrap(cond string, yes string, no string) string {
-	return fmt.Sprintf("If(func(ctx Context) bool { return %s }, %s, %s)", cond, yes, no)
+	return fmt.Sprintf("du.If(func(ctx du.Context) bool { return %s }, %s, %s)", cond, yes, no)
 }
 
 func funcCall(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("%s(%s)", funcName, argsStr)
+	return fmt.Sprintf("du.%s(%s)", funcName, argsStr)
 }
 
 func getVar(name string, typ string) string {
@@ -149,11 +153,11 @@ func setVar(name string, value string) string {
 }
 
 func emptyBody() string {
-	return "Body(Pass())"
+	return "du.Body(du.Pass())"
 }
 
 func gotoWrap(name string) string {
-	return fmt.Sprintf("Goto(\"%s\")", name)
+	return fmt.Sprintf("du.Goto(\"%s\")", name)
 }
 
 func argsList(

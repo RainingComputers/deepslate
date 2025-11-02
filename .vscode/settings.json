@@ -5,6 +5,7 @@
         "dbconn",
         "dbmate",
         "dburl",
+        "deser",
         "Dupher",
         "Elif",
         "healthcheck",
@@ -16,6 +17,7 @@
         "Rabbitmq",
         "stmts",
         "Strs",
-        "targ"
+        "targ",
+        "testcontainers"
     ]
 }
