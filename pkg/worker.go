@@ -17,6 +17,7 @@ type Platform interface {
 		allocid uint,
 	) (uint, bool, error)
 	read(id uint) (int, int, string, Context, error)
+	get(name string, var_ string) (any, error)
 	update(
 		pc int,
 		curr_tick int,
@@ -105,12 +106,17 @@ func SpawnWorkers(
 	parallelism uint,
 	platform Platform,
 	programs map[string][]Instruction,
-) (func(string, string) (uint, bool, error), context.CancelFunc, error) {
+) (
+	func(string, string) (uint, bool, error),
+	func(string, string) (any, error),
+	context.CancelFunc,
+	error,
+) {
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
 	platformCh, err := platform.listen(parallelism, shutdownCtx)
 	if err != nil {
-		return nil, shutdown, err
+		return nil, nil, shutdown, err
 	}
 
 	for range parallelism {
@@ -121,5 +127,9 @@ func SpawnWorkers(
 		return create(name, program, platform, programs)
 	}
 
-	return create, shutdown, nil
+	get := func(name string, var_ string) (any, error) {
+		return platform.get(name, var_)
+	}
+
+	return create, get, shutdown, nil
 }

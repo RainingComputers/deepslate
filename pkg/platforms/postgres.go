@@ -297,6 +297,52 @@ func (p Postgres) read(id uint) (int, int, string, dupher.Context, error) {
 	return pc, tick, name, ctx, nil
 }
 
+func (p Postgres) get(name string, var_ string) (any, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	var ctxSer []byte
+	err = conn.QueryRow(context.Background(), `
+		SELECT context
+		FROM isolates
+		WHERE name = $1
+	`, name).Scan(&ctxSer)
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: fmt.Sprintf("error reading isolate %s", name),
+			Err:     err,
+		}
+	}
+
+	var ctx dupher.Context
+	if ctxSer != nil {
+		err = json.Unmarshal(ctxSer, &ctx)
+		if err != nil {
+			return nil, &dupher.PlatformError{
+				Message: fmt.Sprintf("error unmarshaling context for isolate %s", name),
+				Err:     err,
+			}
+		}
+	} else {
+		ctx = dupher.Context{Vars: make(map[string]any)}
+	}
+
+	value, exists := ctx.Vars[var_]
+	if !exists {
+		return nil, &dupher.PlatformError{
+			Message: fmt.Sprintf("variable %s not found in isolate %s", var_, name),
+		}
+	}
+
+	return value, nil
+}
+
 func unmarshalEvents(data []byte) ([]dupher.Event, error) {
 	var eventsSer []json.RawMessage
 	if err := json.Unmarshal(data, &eventsSer); err != nil {
