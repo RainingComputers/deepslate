@@ -18,7 +18,32 @@ func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isol
 	}
 }
 
-func (i *Isolate) Run(notify EventNotify) (bool, []Event, error) {
+func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
+	if notify != nil {
+		err := i.notify(notify)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	done := false
+	pending := []Event(nil)
+	err := error(nil)
+
+	for {
+		done, pending, err = i.step()
+		if err != nil {
+			return pending, err
+		}
+
+		if done || len(pending) == 0 {
+			return pending, nil
+		}
+	}
+
+}
+
+func (i *Isolate) runStep(notify EventNotify) (bool, []Event, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {

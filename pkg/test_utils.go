@@ -231,12 +231,12 @@ func runCompilerTest(t *testing.T, tt CompilerTestCase) {
 }
 
 func runInterpreterTest(t *testing.T, tt InterpreterTestCase) {
-	ctx := &testContext{}
+	ctx := NewContext()
 	instr := Compile(tt.prog)
 	iso := NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
-		done, events, err := iso.Run(step.notify)
+		done, events, err := iso.runStep(step.notify)
 
 		if step.wantErr {
 			if err == nil {
@@ -415,23 +415,4 @@ func isEqualWant(a, b any) bool {
 		}
 	}
 	return false
-}
-
-type testContext struct {
-	vars map[string]any
-}
-
-func (c *testContext) SetVar(name string, value any) {
-	if c.vars == nil {
-		c.vars = make(map[string]any)
-	}
-	c.vars[name] = value
-}
-
-func (c *testContext) GetVar(name string) any {
-	return c.vars[name]
-}
-
-func (c *testContext) CreateChannel(args ...any) string {
-	return ""
 }

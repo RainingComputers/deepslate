@@ -11,8 +11,7 @@ type Platform interface {
 	create(
 		pc int,
 		tick int,
-		await []Event,
-		done bool,
+		events []Event,
 		err error,
 		name string,
 		id uint,
@@ -22,14 +21,16 @@ type Platform interface {
 		pc int,
 		curr_tick int,
 		next_tick int,
-		await []Event,
-		done bool,
+		events []Event,
 		err error,
 		id uint,
 		ctx Context,
 	) error
 	allocate() (uint, Context, error)
-	listen(uint, context.Context) (chan PlatformNotification, error)
+	listen(
+		parallelism uint,
+		shutdownCtx context.Context,
+	) (chan PlatformNotification, error)
 }
 
 func worker(
@@ -51,19 +52,13 @@ func worker(
 			}
 
 			isolate := NewIsolate(ctx, programs[program], pc, curr_tick)
-			done, await := false, []Event(nil)
-
-			err = isolate.notify(notification.Notify)
-			if err != nil {
-				done, await, err = isolate.step()
-			}
+			events, err := isolate.Run(notification.Notify)
 
 			err = platform.update(
 				isolate.pc,
 				curr_tick,
 				isolate.tick,
-				await,
-				done,
+				events,
 				err,
 				id,
 				ctx,
@@ -89,9 +84,9 @@ func create(
 	}
 
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
-	done, await, err := isolate.step()
+	events, err := isolate.Run(nil)
 
-	exists, err := platform.create(isolate.pc, isolate.tick, await, done, err, name, id)
+	exists, err := platform.create(isolate.pc, isolate.tick, events, err, name, id)
 	if err != nil {
 		return 0, false, err
 	}

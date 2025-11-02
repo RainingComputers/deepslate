@@ -52,23 +52,6 @@ func NewPostgres(
 	return Postgres{pool: pool, addr: addr, interval: interval, limit: limit}, nil
 }
 
-type PostgresContext struct {
-	Vars map[string]any `json:"vars"`
-}
-
-func (pc *PostgresContext) SetVar(name string, value any) {
-	pc.Vars[name] = value
-}
-
-func (pc *PostgresContext) GetVar(name string) any {
-	return pc.Vars[name]
-}
-
-func (pc *PostgresContext) CreateChannel(args ...any) string {
-	// TODO: implement channels
-	panic("channels are not implemented")
-}
-
 func migrations(dburl string) error {
 	u, err := url.Parse(dburl)
 	if err != nil {
@@ -89,7 +72,7 @@ func migrations(dburl string) error {
 func (p Postgres) allocate() (uint, dupher.Context, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return 0, nil, &dupher.PlatformError{
+		return 0, dupher.Context{}, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -100,13 +83,14 @@ func (p Postgres) allocate() (uint, dupher.Context, error) {
 	err = conn.QueryRow(context.Background(), `SELECT nextval('isolate_id_seq')`).
 		Scan(&id)
 	if err != nil {
-		return 0, nil, &dupher.PlatformError{
+		return 0, dupher.Context{}, &dupher.PlatformError{
 			Message: "error generating new isolate ID",
 			Err:     err,
 		}
 	}
 
-	ctx := &PostgresContext{Vars: make(map[string]any)}
+	ctx := dupher.NewContext()
+
 	return id, ctx, nil
 }
 
@@ -134,8 +118,7 @@ func keys(events []dupher.Event) []string {
 func (p Postgres) create(
 	pc int,
 	tick int,
-	await []dupher.Event,
-	done bool,
+	events []dupher.Event,
 	isolate_err error,
 	name string,
 	id uint,
@@ -149,7 +132,7 @@ func (p Postgres) create(
 	}
 	defer conn.Release()
 
-	eventsSer, err := json.Marshal(await)
+	eventsSer, err := json.Marshal(events)
 	if err != nil {
 		return false, &dupher.PlatformError{
 			Message: "error marshaling events",
@@ -157,7 +140,7 @@ func (p Postgres) create(
 		}
 	}
 
-	awaitKeys := keys(await)
+	await := keys(events)
 
 	err = conn.QueryRow(context.Background(), `
 		INSERT INTO isolates
@@ -179,7 +162,7 @@ func (p Postgres) create(
 				($7 = 'error')
 			)
 		RETURNING id, name, pc, tick, status;
-	`, id, name, pc, tick, awaitKeys, eventsSer, status(await, isolate_err), isolate_err).Scan()
+	`, id, name, pc, tick, await, eventsSer, status(events, isolate_err), isolate_err).Scan()
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -199,11 +182,10 @@ func (p Postgres) update(
 	pc int,
 	curr_tick int,
 	next_tick int,
-	await []dupher.Event,
-	done bool,
+	events []dupher.Event,
 	isolate_err error,
 	id uint,
-	ctx PostgresContext,
+	ctx dupher.Context,
 ) error {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
@@ -214,7 +196,7 @@ func (p Postgres) update(
 	}
 	defer conn.Release()
 
-	eventsSer, err := json.Marshal(await)
+	eventsSer, err := json.Marshal(events)
 	if err != nil {
 		return &dupher.PlatformError{
 			Message: "error marshaling events",
@@ -222,7 +204,7 @@ func (p Postgres) update(
 		}
 	}
 
-	awaitKeys := keys(await)
+	await := keys(events)
 
 	ctxSer, err := json.Marshal(ctx)
 	if err != nil {
@@ -259,8 +241,9 @@ func (p Postgres) update(
 				($7 IN ('awaiting', 'done') AND $8 IS NULL) OR
 				($7 = 'error')
 			)
+			AND false = ANY(lock)
 		RETURNING id, name, pc, tick, status;
-	`, id, curr_tick, next_tick, pc, awaitKeys, eventsSer, status(await, isolate_err), isolate_err, ctxSer).Scan()
+	`, id, curr_tick, next_tick, pc, await, eventsSer, status(events, isolate_err), isolate_err, ctxSer).Scan()
 	if err != nil {
 		return &dupher.PlatformError{
 			Message: fmt.Sprintf("error updating isolate %d", id),
@@ -271,10 +254,10 @@ func (p Postgres) update(
 	return nil
 }
 
-func (p Postgres) read(id uint) (int, int, string, PostgresContext, error) {
+func (p Postgres) read(id uint) (int, int, string, dupher.Context, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
+		return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -290,37 +273,37 @@ func (p Postgres) read(id uint) (int, int, string, PostgresContext, error) {
 		WHERE id = $1
 	`, id).Scan(&pc, &tick, &name, &ctxSer)
 	if err != nil {
-		return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
+		return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
 			Message: fmt.Sprintf("error reading isolate %d", id),
 			Err:     err,
 		}
 	}
 
-	var ctx PostgresContext
+	var ctx dupher.Context
 	if ctxSer != nil {
 		err = json.Unmarshal(ctxSer, &ctx)
 		if err != nil {
-			return 0, 0, "", PostgresContext{}, &dupher.PlatformError{
+			return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
 				Message: fmt.Sprintf("error unmarshaling context for isolate %d", id),
 				Err:     err,
 			}
 		}
 	} else {
-		ctx = PostgresContext{Vars: make(map[string]any)}
+		ctx = dupher.Context{Vars: make(map[string]any)}
 	}
 
 	return pc, tick, name, ctx, nil
 }
 
 func unmarshalEvents(data []byte) ([]dupher.Event, error) {
-	var rawEvents []json.RawMessage
-	if err := json.Unmarshal(data, &rawEvents); err != nil {
+	var eventsSer []json.RawMessage
+	if err := json.Unmarshal(data, &eventsSer); err != nil {
 		return nil, err
 	}
 
-	events := make([]dupher.Event, 0, len(rawEvents))
+	events := make([]dupher.Event, 0, len(eventsSer))
 
-	for _, raw := range rawEvents {
+	for _, raw := range eventsSer {
 		var typeCheck map[string]any
 		if err := json.Unmarshal(raw, &typeCheck); err != nil {
 			return nil, err
@@ -351,13 +334,13 @@ func isSubscribed(
 	key string,
 	idx int,
 	subscribed []bool,
-	lock []bool,
+	locks []bool,
 ) bool {
 	return event.Key() == key &&
 		idx < len(subscribed) &&
 		subscribed[idx] &&
-		idx < len(lock) &&
-		!lock[idx]
+		idx < len(locks) &&
+		!locks[idx]
 }
 
 type TargetMatch struct {
@@ -372,9 +355,9 @@ func match(rows pgx.Rows, key string) ([]TargetMatch, error) {
 		var isolateID uint
 		var eventsSer []byte
 		var subscribed []bool
-		var lock []bool
+		var locks []bool
 
-		if err := rows.Scan(&isolateID, &eventsSer, &subscribed, &lock); err != nil {
+		if err := rows.Scan(&isolateID, &eventsSer, &subscribed, &locks); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
@@ -390,8 +373,11 @@ func match(rows pgx.Rows, key string) ([]TargetMatch, error) {
 		}
 
 		for idx, event := range events {
-			if isSubscribed(event, key, idx, subscribed, lock) {
-				matches = append(matches, TargetMatch{target: isolateID, index: uint(idx)})
+			if isSubscribed(event, key, idx, subscribed, locks) {
+				matches = append(
+					matches,
+					TargetMatch{target: isolateID, index: uint(idx)},
+				)
 			}
 		}
 	}
@@ -459,7 +445,11 @@ func (p Postgres) request(
 	}
 
 	for _, match := range matches {
-		notify := dupher.HttpEventNotify{Targ: match.target, Idx: match.index, Response: response}
+		notify := dupher.HttpEventNotify{
+			Targ:     match.target,
+			Idx:      match.index,
+			Response: response,
+		}
 		ack := func(err error) {
 			if err != nil {
 				log.Printf("worker error: %v", err)
@@ -476,8 +466,8 @@ func poll(rows pgx.Rows, conn *pgxpool.Conn) {
 	for rows.Next() {
 		var id uint
 		var eventsSer []byte
-		var lock []bool
-		if err := rows.Scan(&id, &eventsSer, &lock); err != nil {
+		var locks []bool
+		if err := rows.Scan(&id, &eventsSer, &locks); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
@@ -488,8 +478,8 @@ func poll(rows pgx.Rows, conn *pgxpool.Conn) {
 			continue
 		}
 
-		for idx, sub := range lock {
-			if sub && idx < len(events) {
+		for idx, lock := range locks {
+			if lock && idx < len(events) {
 				log.Printf("event %d: %s", idx, events[idx].Key())
 
 				_, err := conn.Exec(context.Background(), `

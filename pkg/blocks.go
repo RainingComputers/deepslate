@@ -1,9 +1,20 @@
 package dupher
 
-type Context interface {
-	SetVar(name string, value any)
-	GetVar(name string) any
-	CreateChannel(args ...any) string
+type Context struct {
+	Vars map[string]any `json:"vars"`
+}
+
+func NewContext() Context {
+	return Context{Vars: make(map[string]any)}
+}
+func (pc *Context) SetVar(name string, value any) {
+	pc.Vars[name] = value
+}
+func (pc *Context) GetVar(name string) any {
+	return pc.Vars[name]
+}
+func (pc *Context) CreateChannel(args ...any) string {
+	panic("channels are not implemented")
 }
 
 type Event interface{ Key() string }
