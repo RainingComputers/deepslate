@@ -364,13 +364,20 @@ func unmarshalEvents(data []byte) ([]dupher.Event, error) {
 			}
 
 			events = append(events, timerEvent)
-		} else {
-			var httpEvent dupher.HttpEvent
-			if err := json.Unmarshal(raw, &httpEvent); err != nil {
+		} else if _, hasData := typeCheck["data"]; hasData {
+			var httpRequestEvent dupher.HttpRequestEvent
+			if err := json.Unmarshal(raw, &httpRequestEvent); err != nil {
 				return nil, err
 			}
 
-			events = append(events, httpEvent)
+			events = append(events, httpRequestEvent)
+		} else {
+			var httpListenEvent dupher.HttpListenEvent
+			if err := json.Unmarshal(raw, &httpListenEvent); err != nil {
+				return nil, err
+			}
+
+			events = append(events, httpListenEvent)
 		}
 	}
 
@@ -493,7 +500,7 @@ func (p Postgres) request(
 	}
 
 	for _, match := range matches {
-		notify := dupher.HttpEventNotify{
+		notify := dupher.HttpListenEventNotify{
 			Targ:     match.target,
 			Idx:      match.index,
 			Response: response,

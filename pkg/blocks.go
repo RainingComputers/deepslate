@@ -1,5 +1,7 @@
 package dupher
 
+import "errors"
+
 type Context struct {
 	Vars map[string]any `json:"vars"`
 }
@@ -18,24 +20,29 @@ func (pc *Context) CreateChannel(args ...any) string {
 }
 
 type Event interface{ Key() string }
-type HttpEvent struct {
+type HttpRequestEvent struct {
 	Method  string            `json:"method"`
 	Url     string            `json:"url"`
 	Headers map[string]string `json:"headers"`
 	Data    []byte            `json:"data"`
 }
+type HttpListenEvent struct {
+	Method string `json:"method"`
+	Url    string `json:"url"`
+}
 type TimerEvent struct {
 	Expire string `json:"expire"`
 }
 
-func (e HttpEvent) Key() string  { return e.Url }
-func (e TimerEvent) Key() string { return e.Expire }
+func (e HttpRequestEvent) Key() string { return e.Url }
+func (e HttpListenEvent) Key() string  { return e.Url }
+func (e TimerEvent) Key() string       { return e.Expire }
 
 type EventNotify interface {
 	target() uint
 	index() uint
 }
-type HttpEventNotify struct {
+type HttpListenEventNotify struct {
 	Targ     uint
 	Idx      uint
 	Response []byte
@@ -45,10 +52,10 @@ type TimerEventNotify struct {
 	Idx  uint
 }
 
-func (e HttpEventNotify) target() uint  { return e.Targ }
-func (e TimerEventNotify) target() uint { return e.Targ }
-func (e HttpEventNotify) index() uint   { return e.Idx }
-func (e TimerEventNotify) index() uint  { return e.Idx }
+func (e HttpListenEventNotify) target() uint { return e.Targ }
+func (e TimerEventNotify) target() uint      { return e.Targ }
+func (e HttpListenEventNotify) index() uint  { return e.Idx }
+func (e TimerEventNotify) index() uint       { return e.Idx }
 
 type StartFunc = func(ctx Context) (Event, error)
 type TriggerFunc = func(ctx Context, notify EventNotify) error
@@ -116,19 +123,21 @@ func Program(body Block) ProgramBlock {
 func HttpListen(
 	method func(Context) string,
 	url func(Context) string,
-	headers func(Context) map[string]string,
-	data func(Context) []byte,
 	ret func(Context, []byte, error),
 ) AwaitBlock {
 	return Await(func(ctx Context) (Event, error) {
-		return HttpEvent{
-			Method:  method(ctx),
-			Url:     url(ctx),
-			Headers: headers(ctx),
-			Data:    data(ctx),
+		return HttpListenEvent{
+			Method: method(ctx),
+			Url:    url(ctx),
 		}, nil
 	}, func(ctx Context, notify EventNotify) error {
-		ret(ctx, nil, nil)
+		httpNotify, ok := notify.(HttpListenEventNotify)
+		if !ok {
+			ret(ctx, nil, errors.New("invalid event notify type for HttpListen"))
+			return nil
+		}
+
+		ret(ctx, httpNotify.Response, nil)
 		return nil
 	})
 }
@@ -138,9 +147,23 @@ func HttpRequest(
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
 	ret func(Context, []byte, error),
-) SyncBlock {
-	return Sync(func(ctx Context) {
-		ret(ctx, nil, nil)
+) AwaitBlock {
+	return Await(func(ctx Context) (Event, error) {
+		return HttpRequestEvent{
+			Method:  method(ctx),
+			Url:     url(ctx),
+			Headers: headers(ctx),
+			Data:    data(ctx),
+		}, nil
+	}, func(ctx Context, notify EventNotify) error {
+		httpNotify, ok := notify.(HttpListenEventNotify)
+		if !ok {
+			ret(ctx, nil, errors.New("invalid event notify type for HttpRequest"))
+			return nil
+		}
+
+		ret(ctx, httpNotify.Response, nil)
+		return nil
 	})
 }
 func Sleep(duration func(Context) string) AwaitBlock {

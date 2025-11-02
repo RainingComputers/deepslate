@@ -3,8 +3,6 @@ package stdlib
 func HttpListen(
 	method string,
 	url string,
-	headers map[string]string,
-	data []byte,
 ) ([]byte, error) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }

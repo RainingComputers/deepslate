@@ -110,7 +110,7 @@ func test() ProgramBlock {
 func test() {
 	var data []byte
 	var err error
-	data, err = HttpListen("GET", "http://example.com", nil, nil)
+	data, err = HttpListen("GET", "http://example.com")
 	data, err = HttpRequest("POST", "http://api.com", nil, data)
 	_ = data
 	_ = err
@@ -120,12 +120,12 @@ func test() {
 			want: `package main
 func test() ProgramBlock {
 	return Program(Body(
-		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return nil }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		HttpListen(func(ctx Context) string { return "GET" }, func(ctx Context) string { return "http://example.com" }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
 		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
 		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_20_1__").(error))) }),
-		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_38_0__", (value0)); ctx.SetVar("__return_38_1__", (value1)) }),
-		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_38_0__").([]byte))) }),
-		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_38_1__").(error))) }),
+		HttpRequest(func(ctx Context) string { return "POST" }, func(ctx Context) string { return "http://api.com" }, func(ctx Context) map[string]string { return nil }, func(ctx Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx Context, value0 []byte, value1 error) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		Sync(func(ctx Context) { ctx.SetVar("data", (ctx.GetVar("__return_34_0__").([]byte))) }),
+		Sync(func(ctx Context) { ctx.SetVar("err", (ctx.GetVar("__return_34_1__").(error))) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
 		Sync(func(ctx Context) { ctx.SetVar("_", (ctx.GetVar("err").(error))) }),
 		Sleep(func(ctx Context) string { return "5s" }),
@@ -681,13 +681,13 @@ func test() {
 	_ = HttpListen("GET")
 }
 `,
-			expectedError: "HttpListen requires 4 argument(s)",
+			expectedError: "HttpListen requires 2 argument(s)",
 		},
 		{
 			name: "function argument type mismatch",
 			input: `package main
 func test() {
-	_ = HttpListen(42, "http://example.com", nil, nil)
+	_ = HttpListen(42, "http://example.com")
 }
 `,
 			expectedError: "HttpListen argument 1 expects type string but got int",

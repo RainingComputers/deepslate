@@ -827,7 +827,7 @@ func callExprMaybeTuple(
 	node CallExprNode,
 ) ([]string, []string, error) {
 	funcArgTypes := map[string][]string{
-		"HttpListen":  {"string", "string", "map[string]string", "[]byte"},
+		"HttpListen":  {"string", "string"},
 		"HttpRequest": {"string", "string", "map[string]string", "[]byte"},
 		"Sleep":       {"string"},
 	}
