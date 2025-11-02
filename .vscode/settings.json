@@ -1,5 +1,6 @@
 {
     "cSpell.words": [
+        "allocid",
         "condn",
         "dbconn",
         "dbmate",
@@ -11,6 +12,7 @@
         "Instrs",
         "isready",
         "mypackage",
+        "pgxpool",
         "Rabbitmq",
         "stmts",
         "Strs",

@@ -14,8 +14,8 @@ type Platform interface {
 		events []Event,
 		err error,
 		name string,
-		id uint,
-	) (bool, error)
+		allocid uint,
+	) (uint, bool, error)
 	read(id uint) (int, int, string, Context, error)
 	update(
 		pc int,
@@ -78,7 +78,7 @@ func create(
 	platform Platform,
 	programs map[string][]Instruction,
 ) (uint, bool, error) {
-	id, ctx, err := platform.allocate()
+	allocid, ctx, err := platform.allocate()
 	if err != nil {
 		return 0, false, err
 	}
@@ -86,16 +86,19 @@ func create(
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	events, err := isolate.Run(nil)
 
-	exists, err := platform.create(isolate.pc, isolate.tick, events, err, name, id)
+	id, exists, err := platform.create(
+		isolate.pc,
+		isolate.tick,
+		events,
+		err,
+		name,
+		allocid,
+	)
 	if err != nil {
 		return 0, false, err
 	}
 
-	if exists {
-		return 0, true, nil
-	}
-
-	return id, false, nil
+	return id, exists, nil
 }
 
 func SpawnWorkers(

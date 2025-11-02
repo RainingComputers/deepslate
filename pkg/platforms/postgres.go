@@ -4,7 +4,6 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dupher "github.com/RainingComputers/dupher/pkg"
@@ -121,11 +119,11 @@ func (p Postgres) create(
 	events []dupher.Event,
 	isolate_err error,
 	name string,
-	id uint,
-) (bool, error) {
+	allocid uint,
+) (uint, bool, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return false, &dupher.PlatformError{
+		return 0, false, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -134,7 +132,7 @@ func (p Postgres) create(
 
 	eventsSer, err := json.Marshal(events)
 	if err != nil {
-		return false, &dupher.PlatformError{
+		return 0, false, &dupher.PlatformError{
 			Message: "error marshaling events",
 			Err:     err,
 		}
@@ -142,40 +140,44 @@ func (p Postgres) create(
 
 	await := keys(events)
 
+	var id uint
+	var exists bool
 	err = conn.QueryRow(context.Background(), `
-		INSERT INTO isolates
-			(id, name, pc, tick, await, events, status, error, subscribed, lock, attempt, context)
-		SELECT
-			$1, $2, $3, $4, $5, $6, $7, $8,
-			array_make_bool(array_length($5, 1)),
-			array_make_bool(array_length($5, 1)),
-			array_make_int(array_length($5, 1)),
-			NULL
-		WHERE
-			$4 >= 0
-			AND (
-				($7 IN ('done', 'error') AND $5 IS NULL AND $6 IS NULL) OR
-				($7 = 'awaiting')
-			)
-			AND (
-				($7 IN ('awaiting', 'done') AND $8 IS NULL) OR
-				($7 = 'error')
-			)
-		RETURNING id, name, pc, tick, status;
-	`, id, name, pc, tick, await, eventsSer, status(events, isolate_err), isolate_err).Scan()
+		WITH insert_attempt AS (
+			INSERT INTO isolates
+				(id, name, pc, tick, await, events, status, error, subscribed, lock, attempt, context)
+			SELECT
+				$1, $2, $3, $4, $5, $6, $7, $8,
+				array_make_bool(array_length($5, 1)),
+				array_make_bool(array_length($5, 1)),
+				array_make_int(array_length($5, 1)),
+				NULL
+			WHERE
+				$4 >= 0
+				AND (
+					($7 IN ('done', 'error') AND $5 IS NULL AND $6 IS NULL) OR
+					($7 = 'awaiting')
+				)
+				AND (
+					($7 IN ('awaiting', 'done') AND $8 IS NULL) OR
+					($7 = 'error')
+				)
+			ON CONFLICT (name) DO NOTHING
+			RETURNING id, true AS is_new
+		)
+		SELECT id, is_new FROM insert_attempt
+		UNION ALL
+		SELECT id, false AS is_new FROM isolates
+		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
+	`, allocid, name, pc, tick, await, eventsSer, status(events, isolate_err), isolate_err).Scan(&id, &exists)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return true, nil
-		}
-
-		return false, &dupher.PlatformError{
-			Message: fmt.Sprintf("error creating isolate %d", id),
+		return 0, false, &dupher.PlatformError{
+			Message: fmt.Sprintf("error creating isolate %d", allocid),
 			Err:     err,
 		}
 	}
 
-	return false, nil
+	return id, exists, nil
 }
 
 func (p Postgres) update(
