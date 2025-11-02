@@ -193,16 +193,6 @@ func (p Postgres) Create(
 				array_make_bool($6::TEXT[]),
 				array_make_int($6::TEXT[]),
 				$10::JSONB
-			WHERE
-				$5 >= 0
-				AND (
-					($8::TEXT IN ('done', 'error') AND array_length($6::TEXT[], 1) IS NULL AND $7::JSONB = '[]'::JSONB) OR
-					($8::TEXT = 'awaiting')
-				)
-				AND (
-					($8::TEXT IN ('awaiting', 'done') AND $9::TEXT = '') OR
-					($8::TEXT = 'error')
-				)
 			ON CONFLICT (name) DO NOTHING
 			RETURNING id, false AS exists
 		)
@@ -271,15 +261,6 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND $3 > $2
 			AND status = 'awaiting'
-			AND $7::TEXT IN ('awaiting', 'done', 'error')
-			AND (
-				($7::TEXT IN ('done', 'error') AND array_length(await, 1) IS NULL AND events = '[]'::JSONB) OR
-				($7::TEXT = 'awaiting')
-			)
-			AND (
-				($7::TEXT IN ('awaiting', 'done') AND $8 = '') OR
-				($7::TEXT = 'error')
-			)
 			AND false = ANY(lock)
 		RETURNING id;
 	`, id, curr_tick, next_tick, pc, await, eventsSer, status(events, isolate_err), errSer, ctxSer).Scan(&id)
