@@ -40,8 +40,8 @@ CREATE TABLE isolates (
 );
 
 CREATE INDEX idx_isolates_status ON isolates(status);
-CREATE INDEX idx_isolates_subscribed ON isolates USING GIN(subscribed);
-CREATE INDEX idx_isolates_tick ON isolates(tick);
+CREATE INDEX idx_isolates_await ON isolates USING GIN(await);
+CREATE INDEX idx_isolates_lock ON isolates USING GIN(lock);
 
 -- migrate:down
 DROP TABLE isolates;
