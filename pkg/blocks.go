@@ -1,6 +1,9 @@
 package dupher
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+)
 
 type Context struct {
 	Vars map[string]any `json:"vars"`
@@ -171,4 +174,16 @@ func Sleep(duration func(Context) string) AwaitBlock {
 		func(ctx Context) (Event, error) { return TimerEvent{Expire: duration(ctx)}, nil },
 		func(ctx Context, notify EventNotify) error { return nil },
 	)
+}
+
+func JsonUnmarshal(
+	data func(Context) []byte,
+	ret func(Context, []int, error),
+) SyncBlock {
+	return Sync(func(ctx Context) {
+		bytes := data(ctx)
+		var numbers []int
+		err := json.Unmarshal(bytes, &numbers)
+		ret(ctx, numbers, err)
+	})
 }

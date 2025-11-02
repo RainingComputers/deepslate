@@ -19,3 +19,7 @@ func HttpRequest(
 func Sleep(duration string) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }
+
+func JsonUnmarshal(data []byte) ([]int, error) {
+	panic("this is a stub function only to be used in .dupher.go files")
+}

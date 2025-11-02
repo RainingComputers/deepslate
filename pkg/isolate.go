@@ -36,7 +36,7 @@ func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
 			return pending, err
 		}
 
-		if done || len(pending) == 0 {
+		if done || len(pending) > 0 {
 			return pending, nil
 		}
 	}
@@ -58,7 +58,7 @@ func (i *Isolate) step() (done bool, pending []Event, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &IsolateError{
-				Message: fmt.Sprintf("isolate panicked on step: %s", err),
+				Message: fmt.Sprintf("isolate panicked on step: %v", r),
 			}
 		}
 	}()
@@ -73,7 +73,7 @@ func (i *Isolate) notify(notify EventNotify) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &IsolateError{
-				Message: fmt.Sprintf("isolate panicked on notify: %s", err),
+				Message: fmt.Sprintf("isolate panicked on notify: %v", r),
 			}
 		}
 	}()

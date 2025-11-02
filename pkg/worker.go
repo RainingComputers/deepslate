@@ -1,6 +1,8 @@
 package dupher
 
-import "context"
+import (
+	"context"
+)
 
 type PlatformNotification struct {
 	Ack    func(err error)
@@ -8,17 +10,19 @@ type PlatformNotification struct {
 }
 
 type Platform interface {
-	create(
+	Create(
 		pc int,
 		tick int,
 		events []Event,
 		err error,
 		name string,
+		program string,
 		allocid uint,
+		ctx Context,
 	) (uint, bool, error)
-	read(id uint) (int, int, string, Context, error)
-	get(name string, var_ string) (any, error)
-	update(
+	Read(id uint) (int, int, string, Context, error)
+	Get(name string, var_ string) (any, error)
+	Update(
 		pc int,
 		curr_tick int,
 		next_tick int,
@@ -27,8 +31,8 @@ type Platform interface {
 		id uint,
 		ctx Context,
 	) error
-	allocate() (uint, Context, error)
-	listen(
+	Allocate() (uint, Context, error)
+	Listen(
 		parallelism uint,
 		shutdownCtx context.Context,
 	) (chan PlatformNotification, error)
@@ -44,7 +48,7 @@ func worker(
 		select {
 		case notification := <-platformCh:
 			id := notification.Notify.target()
-			pc, curr_tick, program, ctx, err := platform.read(
+			pc, curr_tick, program, ctx, err := platform.Read(
 				notification.Notify.target(),
 			)
 			if err != nil {
@@ -55,7 +59,7 @@ func worker(
 			isolate := NewIsolate(ctx, programs[program], pc, curr_tick)
 			events, err := isolate.Run(notification.Notify)
 
-			err = platform.update(
+			err = platform.Update(
 				isolate.pc,
 				curr_tick,
 				isolate.tick,
@@ -79,7 +83,7 @@ func create(
 	platform Platform,
 	programs map[string][]Instruction,
 ) (uint, bool, error) {
-	allocid, ctx, err := platform.allocate()
+	allocid, ctx, err := platform.Allocate()
 	if err != nil {
 		return 0, false, err
 	}
@@ -87,13 +91,15 @@ func create(
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	events, err := isolate.Run(nil)
 
-	id, exists, err := platform.create(
+	id, exists, err := platform.Create(
 		isolate.pc,
 		isolate.tick,
 		events,
 		err,
 		name,
+		program,
 		allocid,
+		isolate.context,
 	)
 	if err != nil {
 		return 0, false, err
@@ -114,7 +120,7 @@ func SpawnWorkers(
 ) {
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
-	platformCh, err := platform.listen(parallelism, shutdownCtx)
+	platformCh, err := platform.Listen(parallelism, shutdownCtx)
 	if err != nil {
 		return nil, nil, shutdown, err
 	}
@@ -128,7 +134,7 @@ func SpawnWorkers(
 	}
 
 	get := func(name string, var_ string) (any, error) {
-		return platform.get(name, var_)
+		return platform.Get(name, var_)
 	}
 
 	return create, get, shutdown, nil
