@@ -206,14 +206,25 @@ func Sleep(duration func(Context) string) AwaitBlock {
 	)
 }
 
-func JsonUnmarshal(
+func JsonMarshal(
+	value func(Context) any,
+	ret func(Context, []byte, error),
+) SyncBlock {
+	return Sync(func(ctx Context) {
+		v := value(ctx)
+		bytes, err := json.Marshal(v)
+		ret(ctx, bytes, err)
+	})
+}
+
+func JsonUnmarshal[T any](
 	data func(Context) []byte,
-	ret func(Context, []int, error),
+	ret func(Context, T, error),
 ) SyncBlock {
 	return Sync(func(ctx Context) {
 		bytes := data(ctx)
-		var numbers []int
-		err := json.Unmarshal(bytes, &numbers)
-		ret(ctx, numbers, err)
+		var result T
+		err := json.Unmarshal(bytes, &result)
+		ret(ctx, result, err)
 	})
 }

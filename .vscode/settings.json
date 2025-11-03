@@ -23,6 +23,7 @@
         "targ",
         "testcontainers",
         "testdb",
-        "testpass"
+        "testpass",
+        "unmarshal"
     ]
 }

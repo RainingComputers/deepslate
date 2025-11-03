@@ -516,6 +516,31 @@ func (c ChanExprNode) Loc() (int, int, int) {
 }
 func (c ChanExprNode) exprNode() {}
 
+type JsonMarshalNode struct {
+	Value    ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (j JsonMarshalNode) Loc() (int, int, int) {
+	return j.Position, j.Line, j.Col
+}
+func (j JsonMarshalNode) exprNode() {}
+
+type JsonUnmarshalNode struct {
+	TargetType TypeNode
+	Data       ExprNode
+	Position   int
+	Line       int
+	Col        int
+}
+
+func (j JsonUnmarshalNode) Loc() (int, int, int) {
+	return j.Position, j.Line, j.Col
+}
+func (j JsonUnmarshalNode) exprNode() {}
+
 type SliceLiteralNode struct {
 	Type     TypeNode
 	Elems    []ExprNode

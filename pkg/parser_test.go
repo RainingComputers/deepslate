@@ -70,8 +70,10 @@ import (
 )`,
 			want: &du.ProgramNode{
 				PackageDecl: &du.PackageDeclNode{Name: "main"},
-				Imports:     []du.ImportDeclNode{{Specs: []string{"fmt", "strings", "io"}}},
-				Decls:       []du.DeclNode{},
+				Imports: []du.ImportDeclNode{
+					{Specs: []string{"fmt", "strings", "io"}},
+				},
+				Decls: []du.DeclNode{},
 			},
 		},
 		{
@@ -480,8 +482,14 @@ default:
 				&du.SwitchStmtNode{
 					Tag: &du.IdentNode{Name: "x"},
 					Cases: []du.CaseClauseNode{
-						{X: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"}, Body: []du.StmtNode{}},
-						{X: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"}, Body: []du.StmtNode{}},
+						{
+							X:    &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
+							Body: []du.StmtNode{},
+						},
+						{
+							X:    &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
+							Body: []du.StmtNode{},
+						},
 						{Default: true, Body: []du.StmtNode{}},
 					},
 				},
@@ -526,7 +534,9 @@ default:
 			name:  "return with value",
 			input: "return 42",
 			want: []du.StmtNode{
-				&du.ReturnStmtNode{Result: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"}},
+				&du.ReturnStmtNode{
+					Result: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
+				},
 			},
 		},
 		{
@@ -1103,7 +1113,9 @@ func TestAllTypes(t *testing.T) {
 		{
 			name:  "nested channel type",
 			input: "chan chan bool",
-			want:  &du.ChanTypeNode{Elem: &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "bool"}}},
+			want: &du.ChanTypeNode{
+				Elem: &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "bool"}},
+			},
 		},
 		{
 			name:  "slice type",

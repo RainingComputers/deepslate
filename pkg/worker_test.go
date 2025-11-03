@@ -22,7 +22,7 @@ func Counter() {
 		requestData, err = HttpListen("POST", "/numbers")
 
 		var numbers []int
-		numbers, err = JsonUnmarshal(requestData)
+		numbers, err = JsonUnmarshal[[]int](requestData)
 
 		for _, num := range numbers {
 			if num % 2 == 0 {

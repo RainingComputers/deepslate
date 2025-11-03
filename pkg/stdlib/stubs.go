@@ -20,6 +20,10 @@ func Sleep(duration string) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }
 
-func JsonUnmarshal(data []byte) ([]int, error) {
+func JsonMarshal(value any) ([]byte, error) {
+	panic("this is a stub function only to be used in .dupher.go files")
+}
+
+func JsonUnmarshal[T any](data []byte) (T, error) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }

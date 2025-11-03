@@ -192,11 +192,15 @@ func TestCompiler(t *testing.T) {
 								du.If(
 									func(ctx du.Context) bool { return ctx.GetVar("counter").(int) == 1 },
 									du.Body(
-										du.Sync(func(ctx du.Context) { ctx.SetVar("x", 2) }),
+										du.Sync(
+											func(ctx du.Context) { ctx.SetVar("x", 2) },
+										),
 										du.Goto("increment"),
 									),
 									du.Body(
-										du.Sync(func(ctx du.Context) { ctx.SetVar("x", 3) }),
+										du.Sync(
+											func(ctx du.Context) { ctx.SetVar("x", 3) },
+										),
 										du.Goto("increment"),
 									),
 								),
@@ -214,8 +218,11 @@ func TestCompiler(t *testing.T) {
 					),
 					du.Goto("start"),
 				),
-				du.BodyLabeled("end",
-					du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", ctx.GetVar("x")) }),
+				du.BodyLabeled(
+					"end",
+					du.Ret(
+						func(ctx du.Context) { ctx.SetVar("__return__", ctx.GetVar("x")) },
+					),
 				),
 			)),
 			wantInstrs: []du.Instruction{

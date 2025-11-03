@@ -150,6 +150,45 @@ func EffectFunctions() du.ProgramBlock {
 `,
 		},
 		{
+			name: "json marshal and unmarshal",
+			input: `package main
+
+func JsonOperations() {
+	var data []int = []int{1, 2, 3}
+	var bytes []byte
+	var err error
+	bytes, err = JsonMarshal(data)
+	_ = bytes
+	var numbers []int
+	numbers, err = JsonUnmarshal[[]int](bytes)
+	_ = numbers
+	_ = err
+}
+`,
+			want: `package main
+import (
+	du "github.com/RainingComputers/dupher/pkg"
+)
+func JsonOperations() du.ProgramBlock {
+	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", ([]int{1, 2, 3})) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("bytes", (nil)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (error(nil))) }),
+		du.JsonMarshal(func(ctx du.Context) any { return ctx.GetVar("data").([]int) }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("bytes", (ctx.GetVar("__return_36_0__").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_36_1__")))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("bytes").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("numbers", (nil)) }),
+		du.JsonUnmarshal[[]int](func(ctx du.Context) []byte { return ctx.GetVar("bytes").([]byte) }, func(ctx du.Context, value0 []int, value1 error) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("numbers", (ctx.GetVar("__return_52_0__").([]int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_52_1__")))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("numbers").([]int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.ErrCast(ctx.GetVar("err")))) }),
+	))
+}
+`,
+		},
+		{
 			name: "if statement without else",
 			input: `package main
 

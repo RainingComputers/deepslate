@@ -337,15 +337,7 @@ func shortVarTupleDecl(
 	ctx *transpileContext,
 	node ShortVarTupleDeclNode,
 ) (string, error) {
-	initNode, ok := node.Init.(*CallExprNode)
-	if !ok {
-		return "", &TranspileError{
-			Message: "expected function call with tuple return type",
-			Node:    &node,
-		}
-	}
-
-	initNodeStr, initType, err := exprTuple(ctx, *initNode)
+	initNodeStr, initType, err := exprTuple(ctx, node.Init)
 	if err != nil {
 		return "", err
 	}
@@ -377,15 +369,7 @@ func shortVarTupleDecl(
 }
 
 func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) (string, error) {
-	rhsNode, ok := node.Rhs.(*CallExprNode)
-	if !ok {
-		return "", &TranspileError{
-			Message: "expected function call with tuple return type",
-			Node:    &node,
-		}
-	}
-
-	rhsNodeStr, rhsType, err := exprTuple(ctx, *rhsNode)
+	rhsNodeStr, rhsType, err := exprTuple(ctx, node.Rhs)
 	if err != nil {
 		return "", err
 	}
@@ -708,6 +692,16 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 		return callExpr(ctx, *exprNode)
 	case *ChanExprNode:
 		return chanExpr(ctx, *exprNode)
+	case *JsonMarshalNode:
+		return "", "", &TranspileError{
+			Message: "JsonMarshal requires tuple assignment",
+			Node:    node,
+		}
+	case *JsonUnmarshalNode:
+		return "", "", &TranspileError{
+			Message: "JsonUnmarshal requires tuple assignment",
+			Node:    node,
+		}
 	case *SliceLiteralNode:
 		return sliceLiteral(ctx, *exprNode)
 	default:
@@ -718,8 +712,20 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	}
 }
 
-func exprTuple(ctx *transpileContext, node CallExprNode) ([]string, []string, error) {
-	return callExprMaybeTuple(ctx, node)
+func exprTuple(ctx *transpileContext, node ExprNode) ([]string, []string, error) {
+	switch n := node.(type) {
+	case *CallExprNode:
+		return callExprMaybeTuple(ctx, *n)
+	case *JsonMarshalNode:
+		return jsonMarshal(ctx, *n)
+	case *JsonUnmarshalNode:
+		return jsonUnmarshal(ctx, *n)
+	default:
+		return nil, nil, &TranspileError{
+			Message: "expected function call or json operation with tuple return type",
+			Node:    node,
+		}
+	}
 }
 
 func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
@@ -886,6 +892,71 @@ func callExprMaybeTuple(
 
 func chanExpr(ctx *transpileContext, node ChanExprNode) (string, string, error) {
 	return "", "", &TranspileError{Message: "channels not implemented", Node: &node}
+}
+
+func jsonMarshal(
+	ctx *transpileContext,
+	node JsonMarshalNode,
+) ([]string, []string, error) {
+	valueExpr, _, err := expr(ctx, node.Value)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	valueArg := funcLit("any", valueExpr)
+
+	retTypes := []string{"[]byte", "error"}
+	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
+
+	args := []string{valueArg, retFunc(retVarNames, retTypes)}
+
+	ctx.effectStmts = append(ctx.effectStmts, funcCall("JsonMarshal", args))
+
+	var getVarExprs []string
+	for i, varName := range retVarNames {
+		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
+	}
+
+	return getVarExprs, retTypes, nil
+}
+
+func jsonUnmarshal(
+	ctx *transpileContext,
+	node JsonUnmarshalNode,
+) ([]string, []string, error) {
+	dataExpr, dataType, err := expr(ctx, node.Data)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if dataType != "[]byte" {
+		return nil, nil, &TranspileError{
+			Message: fmt.Sprintf("JsonUnmarshal expects []byte but got %s", dataType),
+			Node:    &node,
+		}
+	}
+
+	targetType, err := type_(node.TargetType)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	dataArg := funcLit("[]byte", dataExpr)
+
+	retTypes := []string{targetType, "error"}
+	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
+
+	args := []string{dataArg, retFunc(retVarNames, retTypes)}
+
+	funcName := fmt.Sprintf("JsonUnmarshal[%s]", targetType)
+	ctx.effectStmts = append(ctx.effectStmts, funcCall(funcName, args))
+
+	var getVarExprs []string
+	for i, varName := range retVarNames {
+		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
+	}
+
+	return getVarExprs, retTypes, nil
 }
 
 func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string, error) {

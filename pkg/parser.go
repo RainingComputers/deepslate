@@ -1308,6 +1308,14 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 			return nil, err
 		}
 
+		if ident.Name == "JsonMarshal" && p.peek() == OPEN_PAREN {
+			return p.parseJsonMarshal(ident.Position, ident.Line, ident.Col)
+		}
+
+		if ident.Name == "JsonUnmarshal" && p.peek() == OPEN_SQUARE {
+			return p.parseJsonUnmarshal(ident.Position, ident.Line, ident.Col)
+		}
+
 		if p.peek() == OPEN_PAREN {
 			p.next()
 			args, err := p.parseArgs()
@@ -1429,6 +1437,70 @@ func (p *Parser) parseElemList() ([]ExprNode, error) {
 	}
 
 	return p.parseExprList()
+}
+
+func (p *Parser) parseJsonMarshal(pos, line, col int) (ExprNode, error) {
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	value, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &JsonMarshalNode{
+		Value:    value,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseJsonUnmarshal(pos, line, col int) (ExprNode, error) {
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	targetType, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &JsonUnmarshalNode{
+		TargetType: targetType,
+		Data:       data,
+		Position:   pos,
+		Line:       line,
+		Col:        col,
+	}, nil
 }
 
 func (p *Parser) parseExprList() ([]ExprNode, error) {

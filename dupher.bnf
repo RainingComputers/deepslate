@@ -62,13 +62,16 @@
 <mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr> | <mul_expr> "%" <unary_expr>
 
 <unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <primary_expr>
-<primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <chan_recv> | "(" <expr> ")"
+<primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <json_marshal> | <json_unmarshal> | <chan_recv> | "(" <expr> ")"
 
 <call_expr> ::= <ident> "(" <args> ")"
 <args> ::= <arg_list> | <empty>
 <arg_list> ::= <expr> | <expr> "," <arg_list>
 
 <chan_expr> ::= "make" "(" "chan" <type> ")" | "make" "(" "chan" <type> "," <expr> ")"
+
+<json_marshal> ::= "JsonMarshal" "(" <expr> ")"
+<json_unmarshal> ::= "JsonUnmarshal" "[" <type> "]" "(" <expr> ")"
 
 <slice_literal> ::= "[" "]" <type> "{" <elem_list> "}"
 <elem_list> ::= <expr_list> | <empty>

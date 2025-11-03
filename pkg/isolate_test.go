@@ -28,11 +28,15 @@ func TestIsolate(t *testing.T) {
 			name: "branch taken",
 			prog: du.Program(du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("flag", true) }),
-				du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
-				), du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
-				)),
+				du.If(
+					func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) },
+					du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
+					),
+					du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
+					),
+				),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
@@ -50,11 +54,15 @@ func TestIsolate(t *testing.T) {
 			name: "branch not taken",
 			prog: du.Program(du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("flag", false) }),
-				du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
-				), du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
-				)),
+				du.If(
+					func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) },
+					du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
+					),
+					du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
+					),
+				),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
