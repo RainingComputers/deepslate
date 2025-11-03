@@ -9,15 +9,20 @@
         "Dupher",
         "Elif",
         "healthcheck",
+        "httpaddr",
         "incpc",
         "Instrs",
+        "isolatename",
         "isready",
         "mypackage",
         "pgxpool",
         "Rabbitmq",
+        "sslmode",
         "stmts",
         "Strs",
         "targ",
-        "testcontainers"
+        "testcontainers",
+        "testdb",
+        "testpass"
     ]
 }

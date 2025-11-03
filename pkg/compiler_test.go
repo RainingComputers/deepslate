@@ -5,7 +5,7 @@ import (
 )
 
 func TestCompiler(t *testing.T) {
-	tests := []CompilerTestCase{
+	tests := []compilerTestCase{
 		{
 			name:       "empty program",
 			prog:       Program(Body()),

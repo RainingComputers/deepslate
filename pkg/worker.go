@@ -57,16 +57,16 @@ func worker(
 			}
 
 			isolate := NewIsolate(ctx, programs[program], pc, curr_tick)
-			events, err := isolate.Run(notification.Notify)
+			events, isolateErr := isolate.Run(notification.Notify)
 
 			err = platform.Update(
-				isolate.pc,
+				isolate.Pc(),
 				curr_tick,
-				isolate.tick,
+				isolate.Tick(),
 				events,
-				err,
+				isolateErr,
 				id,
-				ctx,
+				isolate.Context(),
 			)
 			notification.Ack(err)
 

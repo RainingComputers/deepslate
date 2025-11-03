@@ -6,7 +6,7 @@ import (
 )
 
 func TestPackageDecl(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:  "simple package declaration",
 			input: "package main",
@@ -27,13 +27,13 @@ func TestPackageDecl(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
 
 func TestImports(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name: "single import",
 			input: `package main
@@ -83,13 +83,13 @@ import (
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
 
 func TestFuncDecl(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name: "function with no params and no return",
 			input: `package main
@@ -154,7 +154,7 @@ func print(msg string) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
@@ -177,7 +177,7 @@ func TestStatements(t *testing.T) {
 		return funcDecl.Body.Stmts
 	}
 
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:  "go statement",
 			input: "go foo()",
@@ -561,7 +561,7 @@ default:
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapStmt, unwrapStmt)
 	})
 }
@@ -582,7 +582,7 @@ func TestVarDecl(t *testing.T) {
 		return funcDecl.Body.Stmts
 	}
 
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:  "var declaration without init",
 			input: "var x int",
@@ -694,7 +694,7 @@ func TestVarDecl(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapStmt, unwrapStmt)
 	})
 }
@@ -722,7 +722,7 @@ func TestExpressions(t *testing.T) {
 		return exprStmt.X
 	}
 
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:  "identifier",
 			input: "x",
@@ -1037,7 +1037,7 @@ func TestExpressions(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapExpr, unwrapExpr)
 	})
 }
@@ -1062,7 +1062,7 @@ func TestAllTypes(t *testing.T) {
 		return varDecl.Type
 	}
 
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:  "int type",
 			input: "int",
@@ -1165,13 +1165,13 @@ func TestAllTypes(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapType, unwrapType)
 	})
 }
 
 func TestCompletePrograms(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name: "hello world program",
 			input: `package main
@@ -1236,13 +1236,13 @@ func test(x int) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
 
 func TestComplexNesting(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name: "complex nested structure",
 			input: `package main
@@ -1274,13 +1274,13 @@ func complex() {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
 
 func TestParseErrors(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name:        "missing package keyword",
 			input:       "main",
@@ -1469,13 +1469,13 @@ func TestParseErrors(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 }
 
 func TestErrorFormatting(t *testing.T) {
-	tests := []ParseTestCase{
+	tests := []parseTestCase{
 		{
 			name: "error formatting with caret",
 			input: `package main
@@ -1486,7 +1486,7 @@ func test() {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt ParseTestCase) {
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
 

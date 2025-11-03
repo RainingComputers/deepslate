@@ -136,7 +136,12 @@ func retWrap(stmt string) string {
 }
 
 func ifWrap(cond string, yes string, no string) string {
-	return fmt.Sprintf("du.If(func(ctx du.Context) bool { return %s }, %s, %s)", cond, yes, no)
+	return fmt.Sprintf(
+		"du.If(func(ctx du.Context) bool { return %s }, %s, %s)",
+		cond,
+		yes,
+		no,
+	)
 }
 
 func funcCall(funcName string, args []string) string {
@@ -145,6 +150,10 @@ func funcCall(funcName string, args []string) string {
 }
 
 func getVar(name string, typ string) string {
+	if typ == "error" {
+		return fmt.Sprintf("du.ErrCast(ctx.GetVar(\"%s\"))", name)
+	}
+
 	return fmt.Sprintf("ctx.GetVar(\"%s\").(%s)", name, typ)
 }
 

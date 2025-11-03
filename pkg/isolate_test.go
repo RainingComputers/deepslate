@@ -6,7 +6,7 @@ import (
 )
 
 func TestIsolate(t *testing.T) {
-	tests := []InterpreterTestCase{
+	tests := []interpreterTestCase{
 		{
 			name: "basic steps",
 			prog: Program(Body(

@@ -22,6 +22,13 @@ func (pc *Context) CreateChannel(args ...any) string {
 	panic("channels are not implemented")
 }
 
+func ErrCast(v any) error {
+	if v == nil {
+		return nil
+	}
+	return v.(error)
+}
+
 type Event interface{ Key() string }
 type HttpRequestEvent struct {
 	Method  string            `json:"method"`
@@ -49,10 +56,12 @@ type HttpListenEventNotify struct {
 	Targ     uint
 	Idx      uint
 	Response []byte
+	Err      string
 }
 type TimerEventNotify struct {
 	Targ uint
 	Idx  uint
+	Err  string
 }
 
 func (e HttpListenEventNotify) target() uint { return e.Targ }
@@ -140,6 +149,11 @@ func HttpListen(
 			return nil
 		}
 
+		if httpNotify.Err != "" {
+			ret(ctx, nil, errors.New(httpNotify.Err))
+			return nil
+		}
+
 		ret(ctx, httpNotify.Response, nil)
 		return nil
 	})
@@ -165,6 +179,11 @@ func HttpRequest(
 			return nil
 		}
 
+		if httpNotify.Err != "" {
+			ret(ctx, nil, errors.New(httpNotify.Err))
+			return nil
+		}
+
 		ret(ctx, httpNotify.Response, nil)
 		return nil
 	})
@@ -172,7 +191,18 @@ func HttpRequest(
 func Sleep(duration func(Context) string) AwaitBlock {
 	return Await(
 		func(ctx Context) (Event, error) { return TimerEvent{Expire: duration(ctx)}, nil },
-		func(ctx Context, notify EventNotify) error { return nil },
+		func(ctx Context, notify EventNotify) error {
+			timerNotify, ok := notify.(TimerEventNotify)
+			if !ok {
+				return errors.New("invalid event notify type for Sleep")
+			}
+
+			if timerNotify.Err != "" {
+				return errors.New(timerNotify.Err)
+			}
+
+			return nil
+		},
 	)
 }
 

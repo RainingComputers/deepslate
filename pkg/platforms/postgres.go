@@ -118,6 +118,10 @@ func keys(events []dupher.Event) []string {
 }
 
 func serEvents(events []dupher.Event) ([]byte, error) {
+	if events == nil {
+		events = []dupher.Event{}
+	}
+
 	eventsSer, err := json.Marshal(events)
 	if err != nil {
 		return nil, &dupher.PlatformError{
@@ -200,7 +204,6 @@ func (p Postgres) Create(
 
 	ctxSer, err := serCtx(ctx)
 	if err != nil {
-		log.Printf("[postgres] Create: error marshaling context for isolate %s: %v", name, err)
 		return 0, false, err
 	}
 
@@ -531,6 +534,7 @@ func (p Postgres) request(
 			Targ:     match.target,
 			Idx:      match.index,
 			Response: response,
+			Err:      "",
 		}
 		ack := func(err error) {
 			if err != nil {

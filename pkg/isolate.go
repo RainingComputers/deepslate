@@ -166,3 +166,15 @@ func (i *Isolate) notifyMaybePanic(notify EventNotify) error {
 	i.pc++
 	return nil
 }
+
+func (i *Isolate) Pc() int {
+	return i.pc
+}
+
+func (i *Isolate) Tick() int {
+	return i.tick
+}
+
+func (i *Isolate) Context() Context {
+	return i.context
+}

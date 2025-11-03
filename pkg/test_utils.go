@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-type ParseTestCase struct {
+type parseTestCase struct {
 	name        string
 	input       string
 	want        any
@@ -18,25 +18,25 @@ type ParseTestCase struct {
 	wantErrCol  int
 }
 
-type TranspileTestCase struct {
+type transpileTestCase struct {
 	name  string
 	input string
 	want  string
 }
 
-type TranspileErrorTestCase struct {
+type transpileErrorTestCase struct {
 	name          string
 	input         string
 	expectedError string
 }
 
-type CompilerTestCase struct {
+type compilerTestCase struct {
 	name       string
 	prog       ProgramBlock
 	wantInstrs []Instruction
 }
 
-type InterpreterTestCase struct {
+type interpreterTestCase struct {
 	name  string
 	prog  ProgramBlock
 	steps []testStep
@@ -56,11 +56,11 @@ type testCase interface {
 	getName() string
 }
 
-func (tc ParseTestCase) getName() string          { return tc.name }
-func (tc TranspileTestCase) getName() string      { return tc.name }
-func (tc TranspileErrorTestCase) getName() string { return tc.name }
-func (tc CompilerTestCase) getName() string       { return tc.name }
-func (tc InterpreterTestCase) getName() string    { return tc.name }
+func (tc parseTestCase) getName() string          { return tc.name }
+func (tc transpileTestCase) getName() string      { return tc.name }
+func (tc transpileErrorTestCase) getName() string { return tc.name }
+func (tc compilerTestCase) getName() string       { return tc.name }
+func (tc interpreterTestCase) getName() string    { return tc.name }
 
 func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {
 	for _, tt := range tests {
@@ -72,7 +72,7 @@ func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T,
 
 func runParserTest(
 	t *testing.T,
-	tt ParseTestCase,
+	tt parseTestCase,
 	wrap func(string) string,
 	unwrap func(*ProgramNode) any,
 ) {
@@ -132,7 +132,7 @@ func runParserTest(
 	}
 }
 
-func runTranspilerTest(t *testing.T, tt TranspileTestCase) {
+func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
 	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
 
@@ -152,7 +152,7 @@ func runTranspilerTest(t *testing.T, tt TranspileTestCase) {
 	}
 }
 
-func runTranspilerErrorTest(t *testing.T, tt TranspileErrorTestCase) {
+func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	tokens := Tokenize(tt.input)
 	ast, err := Parse(tokens, tt.input)
 	if err != nil {
@@ -178,7 +178,7 @@ func runTranspilerErrorTest(t *testing.T, tt TranspileErrorTestCase) {
 	}
 }
 
-func runCompilerTest(t *testing.T, tt CompilerTestCase) {
+func runCompilerTest(t *testing.T, tt compilerTestCase) {
 	gotInstrs := Compile(tt.prog)
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
@@ -230,7 +230,7 @@ func runCompilerTest(t *testing.T, tt CompilerTestCase) {
 	}
 }
 
-func runInterpreterTest(t *testing.T, tt InterpreterTestCase) {
+func runInterpreterTest(t *testing.T, tt interpreterTestCase) {
 	ctx := NewContext()
 	instr := Compile(tt.prog)
 	iso := NewIsolate(ctx, instr, 0, 0)

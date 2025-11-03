@@ -258,7 +258,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) (string, error) {
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
-		return "", nil
+		return syncWrap(setVar(node.Name, zeroVal(varType))), nil
 	}
 
 	initNodeStr, initType, err := expr(ctx, node.Init)
@@ -278,6 +278,23 @@ func varDecl(ctx *transpileContext, node VarDeclNode) (string, error) {
 	}
 
 	return syncWrap(setVar(node.Name, initNodeStr)), nil
+}
+
+func zeroVal(typ string) string {
+	switch typ {
+	case "int":
+		return "0"
+	case "float64":
+		return "0.0"
+	case "string":
+		return "\"\""
+	case "bool":
+		return "false"
+	case "error":
+		return "error(nil)"
+	default:
+		return "nil"
+	}
 }
 
 func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) (string, error) {

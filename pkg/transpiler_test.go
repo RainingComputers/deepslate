@@ -5,7 +5,7 @@ import (
 )
 
 func TestTranspiler(t *testing.T) {
-	tests := []TranspileTestCase{
+	tests := []transpileTestCase{
 		{
 			name: "program skeleton",
 			input: `package main
@@ -538,7 +538,7 @@ func NestedRangeLoops() du.ProgramBlock {
 }
 
 func TestTranspileErrors(t *testing.T) {
-	tests := []TranspileErrorTestCase{
+	tests := []transpileErrorTestCase{
 		{
 			name: "channels not implemented - ChanTypeNode",
 			input: `package main
