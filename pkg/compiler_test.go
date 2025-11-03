@@ -1,253 +1,255 @@
-package dupher
+package dupher_test
 
 import (
 	"testing"
+
+	du "github.com/RainingComputers/dupher/pkg"
 )
 
 func TestCompiler(t *testing.T) {
 	tests := []compilerTestCase{
 		{
 			name:       "empty program",
-			prog:       Program(Body()),
-			wantInstrs: []Instruction{},
+			prog:       du.Program(du.Body()),
+			wantInstrs: []du.Instruction{},
 		},
 		{
 			name: "single sync block",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", 42) }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", 42) }),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 42) }},
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 42) }},
 			},
 		},
 		{
 			name: "multiple sync blocks",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", 42) }),
-				Sync(func(ctx Context) { ctx.SetVar("y", 10) }),
-				Sync(func(ctx Context) { ctx.SetVar("z", 5) }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", 42) }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("y", 10) }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("z", 5) }),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 42) }},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("y", 10) }},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("z", 5) }},
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 42) }},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("y", 10) }},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("z", 5) }},
 			},
 		},
 		{
 			name: "ret block",
-			prog: Program(Body(
-				Ret(func(ctx Context) { ctx.SetVar("__return__", 42) }),
+			prog: du.Program(du.Body(
+				du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", 42) }),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("__return__", 42) }},
-				Exit{},
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("__return__", 42) }},
+				du.Exit{},
 			},
 		},
 		{
 			name: "pass block",
-			prog: Program(Body(
-				Pass(),
+			prog: du.Program(du.Body(
+				du.Pass(),
 			)),
-			wantInstrs: []Instruction{
-				Nop{},
+			wantInstrs: []du.Instruction{
+				du.Nop{},
 			},
 		},
 		{
 			name: "if block without else",
-			prog: Program(Body(
-				If(func(ctx Context) bool { return true }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-				), Body(Pass())),
+			prog: du.Program(du.Body(
+				du.If(func(ctx du.Context) bool { return true }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+				), du.Body(du.Pass())),
 			)),
-			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 3},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 4},
-				Nop{},
+			wantInstrs: []du.Instruction{
+				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 3},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Jump{Loc: 4},
+				du.Nop{},
 			},
 		},
 		{
 			name: "if block with else",
-			prog: Program(Body(
-				If(func(ctx Context) bool { return true }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-				), Body(
-					Sync(func(ctx Context) { ctx.SetVar("x", 2) }),
+			prog: du.Program(du.Body(
+				du.If(func(ctx du.Context) bool { return true }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+				), du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 2) }),
 				)),
 			)),
-			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 3},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 4},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
+			wantInstrs: []du.Instruction{
+				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 3},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Jump{Loc: 4},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 2) }},
 			},
 		},
 		{
 			name: "nested if blocks",
-			prog: Program(Body(
-				If(func(ctx Context) bool { return true }, Body(
-					If(func(ctx Context) bool { return false }, Body(
-						Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-					), Body(
-						Sync(func(ctx Context) { ctx.SetVar("x", 2) }),
+			prog: du.Program(du.Body(
+				du.If(func(ctx du.Context) bool { return true }, du.Body(
+					du.If(func(ctx du.Context) bool { return false }, du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+					), du.Body(
+						du.Sync(func(ctx du.Context) { ctx.SetVar("x", 2) }),
 					)),
-				), Body(Pass())),
+				), du.Body(du.Pass())),
 			)),
-			wantInstrs: []Instruction{
-				Branch{Pred: func(ctx Context) bool { return true }, No: 6},
-				Branch{Pred: func(ctx Context) bool { return false }, No: 4},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 5},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
-				Jump{Loc: 7},
-				Nop{},
+			wantInstrs: []du.Instruction{
+				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 6},
+				du.Branch{Pred: func(ctx du.Context) bool { return false }, No: 4},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Jump{Loc: 5},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 2) }},
+				du.Jump{Loc: 7},
+				du.Nop{},
 			},
 		},
 		{
 			name: "await block",
-			prog: Program(Body(
-				Await(
-					func(ctx Context) (Event, error) { return nil, nil },
-					func(ctx Context, notify EventNotify) error { return nil },
+			prog: du.Program(du.Body(
+				du.Await(
+					func(ctx du.Context) (du.Event, error) { return nil, nil },
+					func(ctx du.Context, notify du.EventNotify) error { return nil },
 				),
 			)),
-			wantInstrs: []Instruction{
-				Select{
-					Start: []StartFunc{
-						func(ctx Context) (Event, error) { return nil, nil },
+			wantInstrs: []du.Instruction{
+				du.Select{
+					Start: []du.StartFunc{
+						func(ctx du.Context) (du.Event, error) { return nil, nil },
 					},
-					Trigger: []TriggerFunc{
-						func(ctx Context, notify EventNotify) error { return nil },
+					Trigger: []du.TriggerFunc{
+						func(ctx du.Context, notify du.EventNotify) error { return nil },
 					},
 				},
 			},
 		},
 		{
 			name: "labeled block with goto",
-			prog: Program(Body(
-				BodyLabeled("loop",
-					Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-					Goto("loop"),
+			prog: du.Program(du.Body(
+				du.BodyLabeled("loop",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+					du.Goto("loop"),
 				),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 0},
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "labeled block with forward goto",
-			prog: Program(Body(
-				Goto("end"),
-				Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-				BodyLabeled("end",
-					Sync(func(ctx Context) { ctx.SetVar("y", 2) }),
+			prog: du.Program(du.Body(
+				du.Goto("end"),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+				du.BodyLabeled("end",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("y", 2) }),
 				),
 			)),
-			wantInstrs: []Instruction{
-				Jump{Loc: 2},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("y", 2) }},
+			wantInstrs: []du.Instruction{
+				du.Jump{Loc: 2},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("y", 2) }},
 			},
 		},
 		{
 			name: "multiple labels",
-			prog: Program(Body(
-				BodyLabeled("start",
-					Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
+			prog: du.Program(du.Body(
+				du.BodyLabeled("start",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
 				),
-				BodyLabeled("middle",
-					Sync(func(ctx Context) { ctx.SetVar("y", 2) }),
+				du.BodyLabeled("middle",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("y", 2) }),
 				),
-				BodyLabeled("end",
-					Sync(func(ctx Context) { ctx.SetVar("z", 3) }),
+				du.BodyLabeled("end",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("z", 3) }),
 				),
-				Goto("start"),
+				du.Goto("start"),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("y", 2) }},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("z", 3) }},
-				Jump{Loc: 0},
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("y", 2) }},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("z", 3) }},
+				du.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "nested if with goto and labels",
-			prog: Program(Body(
-				BodyLabeled("start",
-					Sync(func(ctx Context) { ctx.SetVar("counter", 0) }),
+			prog: du.Program(du.Body(
+				du.BodyLabeled("start",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("counter", 0) }),
 				),
-				If(
-					func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 },
-					Body(
-						If(
-							func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 },
-							Body(
-								Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-								Goto("increment"),
+				du.If(
+					func(ctx du.Context) bool { return ctx.GetVar("counter").(int) < 3 },
+					du.Body(
+						du.If(
+							func(ctx du.Context) bool { return ctx.GetVar("counter").(int) == 0 },
+							du.Body(
+								du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+								du.Goto("increment"),
 							),
-							Body(
-								If(
-									func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 },
-									Body(
-										Sync(func(ctx Context) { ctx.SetVar("x", 2) }),
-										Goto("increment"),
+							du.Body(
+								du.If(
+									func(ctx du.Context) bool { return ctx.GetVar("counter").(int) == 1 },
+									du.Body(
+										du.Sync(func(ctx du.Context) { ctx.SetVar("x", 2) }),
+										du.Goto("increment"),
 									),
-									Body(
-										Sync(func(ctx Context) { ctx.SetVar("x", 3) }),
-										Goto("increment"),
+									du.Body(
+										du.Sync(func(ctx du.Context) { ctx.SetVar("x", 3) }),
+										du.Goto("increment"),
 									),
 								),
 							),
 						),
 					),
-					Body(
-						Goto("end"),
+					du.Body(
+						du.Goto("end"),
 					),
 				),
-				BodyLabeled(
+				du.BodyLabeled(
 					"increment",
-					Sync(
-						func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
+					du.Sync(
+						func(ctx du.Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
 					),
-					Goto("start"),
+					du.Goto("start"),
 				),
-				BodyLabeled("end",
-					Ret(func(ctx Context) { ctx.SetVar("__return__", ctx.GetVar("x")) }),
+				du.BodyLabeled("end",
+					du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", ctx.GetVar("x")) }),
 				),
 			)),
-			wantInstrs: []Instruction{
-				Step{Stmt: func(ctx Context) { ctx.SetVar("counter", 0) }},
-				Branch{
-					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) < 3 },
+			wantInstrs: []du.Instruction{
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("counter", 0) }},
+				du.Branch{
+					Pred: func(ctx du.Context) bool { return ctx.GetVar("counter").(int) < 3 },
 					No:   13,
 				},
-				Branch{
-					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 0 },
+				du.Branch{
+					Pred: func(ctx du.Context) bool { return ctx.GetVar("counter").(int) == 0 },
 					No:   6,
 				},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 1) }},
-				Jump{Loc: 14},
-				Jump{Loc: 12},
-				Branch{
-					Pred: func(ctx Context) bool { return ctx.GetVar("counter").(int) == 1 },
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 1) }},
+				du.Jump{Loc: 14},
+				du.Jump{Loc: 12},
+				du.Branch{
+					Pred: func(ctx du.Context) bool { return ctx.GetVar("counter").(int) == 1 },
 					No:   10,
 				},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 2) }},
-				Jump{Loc: 14},
-				Jump{Loc: 12},
-				Step{Stmt: func(ctx Context) { ctx.SetVar("x", 3) }},
-				Jump{Loc: 14},
-				Jump{Loc: 14},
-				Jump{Loc: 16},
-				Step{
-					Stmt: func(ctx Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 2) }},
+				du.Jump{Loc: 14},
+				du.Jump{Loc: 12},
+				du.Step{Stmt: func(ctx du.Context) { ctx.SetVar("x", 3) }},
+				du.Jump{Loc: 14},
+				du.Jump{Loc: 14},
+				du.Jump{Loc: 16},
+				du.Step{
+					Stmt: func(ctx du.Context) { ctx.SetVar("counter", ctx.GetVar("counter").(int)+1) },
 				},
-				Jump{Loc: 0},
-				Step{
-					Stmt: func(ctx Context) { ctx.SetVar("__return__", ctx.GetVar("x")) },
+				du.Jump{Loc: 0},
+				du.Step{
+					Stmt: func(ctx du.Context) { ctx.SetVar("__return__", ctx.GetVar("x")) },
 				},
-				Exit{},
+				du.Exit{},
 			},
 		},
 	}

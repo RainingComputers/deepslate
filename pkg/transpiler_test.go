@@ -1,4 +1,4 @@
-package dupher
+package dupher_test
 
 import (
 	"testing"
@@ -134,14 +134,16 @@ import (
 )
 func EffectFunctions() du.ProgramBlock {
 	return du.Program(du.Body(
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (nil)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (error(nil))) }),
 		du.HttpListen(func(ctx du.Context) string { return "GET" }, func(ctx du.Context) string { return "http://example.com" }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (ctx.GetVar("__return_20_1__").(error))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_20_1__")))) }),
 		du.HttpRequest(func(ctx du.Context) string { return "POST" }, func(ctx du.Context) string { return "http://api.com" }, func(ctx du.Context) map[string]string { return nil }, func(ctx du.Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_34_0__").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (ctx.GetVar("__return_34_1__").(error))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_34_1__")))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("err").(error))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.ErrCast(ctx.GetVar("err")))) }),
 		du.Sleep(func(ctx du.Context) string { return "5s" }),
 	))
 }

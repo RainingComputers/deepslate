@@ -1,17 +1,19 @@
-package dupher
+package dupher_test
 
 import (
 	"fmt"
 	"testing"
+
+	du "github.com/RainingComputers/dupher/pkg"
 )
 
 func TestIsolate(t *testing.T) {
-	tests := []interpreterTestCase{
+	tests := []isolateTestCase{
 		{
 			name: "basic steps",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-				Sync(func(ctx Context) { ctx.SetVar("y", 2) }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("y", 2) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
@@ -24,12 +26,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch taken",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("flag", true) }),
-				If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("result", "yes") }),
-				), Body(
-					Sync(func(ctx Context) { ctx.SetVar("result", "no") }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("flag", true) }),
+				du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
+				), du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
 				)),
 			)),
 			steps: []testStep{
@@ -46,12 +48,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch not taken",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("flag", false) }),
-				If(func(ctx Context) bool { return ctx.GetVar("flag").(bool) }, Body(
-					Sync(func(ctx Context) { ctx.SetVar("result", "yes") }),
-				), Body(
-					Sync(func(ctx Context) { ctx.SetVar("result", "no") }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("flag", false) }),
+				du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "yes") }),
+				), du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("result", "no") }),
 				)),
 			)),
 			steps: []testStep{
@@ -67,11 +69,11 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump forward",
-			prog: Program(Body(
-				Goto("end"),
-				Sync(func(ctx Context) { ctx.SetVar("skipped", true) }),
-				BodyLabeled("end",
-					Sync(func(ctx Context) { ctx.SetVar("done", true) }),
+			prog: du.Program(du.Body(
+				du.Goto("end"),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("skipped", true) }),
+				du.BodyLabeled("end",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("done", true) }),
 				),
 			)),
 			steps: []testStep{
@@ -86,10 +88,10 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump backward",
-			prog: Program(Body(
-				BodyLabeled("loop",
-					Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
-					Goto("loop"),
+			prog: du.Program(du.Body(
+				du.BodyLabeled("loop",
+					du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
+					du.Goto("loop"),
 				),
 			)),
 			steps: []testStep{
@@ -105,9 +107,9 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "exit",
-			prog: Program(Body(
-				Ret(func(ctx Context) { ctx.SetVar("__return__", 42) }),
-				Sync(func(ctx Context) { ctx.SetVar("unreachable", true) }),
+			prog: du.Program(du.Body(
+				du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", 42) }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("unreachable", true) }),
 			)),
 			steps: []testStep{
 				{
@@ -125,14 +127,14 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "sleep and notify",
-			prog: Program(Body(
-				Sleep(func(ctx Context) string { return "1s" }),
-				Sync(func(ctx Context) { ctx.SetVar("done", true) }),
+			prog: du.Program(du.Body(
+				du.Sleep(func(ctx du.Context) string { return "1s" }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("done", true) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:   TimerEventNotify{Targ: 0, Idx: 0},
+					notify:   du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"done": true},
@@ -141,22 +143,22 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await with notify",
-			prog: Program(Body(
-				Await(
-					func(ctx Context) (Event, error) {
-						return TimerEvent{Expire: "2s"}, nil
+			prog: du.Program(du.Body(
+				du.Await(
+					func(ctx du.Context) (du.Event, error) {
+						return du.TimerEvent{Expire: "2s"}, nil
 					},
-					func(ctx Context, notify EventNotify) error {
+					func(ctx du.Context, notify du.EventNotify) error {
 						ctx.SetVar("triggered", true)
 						return nil
 					},
 				),
-				Sync(func(ctx Context) { ctx.SetVar("done", true) }),
+				du.Sync(func(ctx du.Context) { ctx.SetVar("done", true) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:   TimerEventNotify{Targ: 0, Idx: 0},
+					notify:   du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone: true,
 					wantPC:   2,
 					wantVars: map[string]any{"triggered": true, "done": true},
@@ -165,13 +167,13 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when not awaiting",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("x", 1) }),
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", 1) }),
 			)),
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
 				{
-					notify:     TimerEventNotify{Targ: 0, Idx: 0},
+					notify:     du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -179,11 +181,11 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when done",
-			prog: Program(Body()),
+			prog: du.Program(du.Body()),
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
-					notify:     TimerEventNotify{Targ: 0, Idx: 0},
+					notify:     du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: isolate is done",
 				},
@@ -191,12 +193,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await error",
-			prog: Program(Body(
-				Await(
-					func(ctx Context) (Event, error) {
+			prog: du.Program(du.Body(
+				du.Await(
+					func(ctx du.Context) (du.Event, error) {
 						return nil, fmt.Errorf("start failed")
 					},
-					func(ctx Context, notify EventNotify) error {
+					func(ctx du.Context, notify du.EventNotify) error {
 						return nil
 					},
 				),
@@ -210,12 +212,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "trigger error",
-			prog: Program(Body(
-				Await(
-					func(ctx Context) (Event, error) {
-						return TimerEvent{Expire: "1s"}, nil
+			prog: du.Program(du.Body(
+				du.Await(
+					func(ctx du.Context) (du.Event, error) {
+						return du.TimerEvent{Expire: "1s"}, nil
 					},
-					func(ctx Context, notify EventNotify) error {
+					func(ctx du.Context, notify du.EventNotify) error {
 						return fmt.Errorf("trigger failed")
 					},
 				),
@@ -223,7 +225,7 @@ func TestIsolate(t *testing.T) {
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{Targ: 0, Idx: 0},
+					notify:     du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantErr:    true,
 					wantErrMsg: "isolate error: unable to resolve notify: trigger failed",
 				},
@@ -231,21 +233,21 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "complex workflow with sleep and goto",
-			prog: Program(Body(
-				Sync(func(ctx Context) { ctx.SetVar("counter", 0) }),
-				BodyLabeled("loop",
-					Sleep(func(ctx Context) string { return "100ms" }),
-					Sync(func(ctx Context) {
+			prog: du.Program(du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("counter", 0) }),
+				du.BodyLabeled("loop",
+					du.Sleep(func(ctx du.Context) string { return "100ms" }),
+					du.Sync(func(ctx du.Context) {
 						ctx.SetVar("counter", ctx.GetVar("counter").(int)+1)
 					}),
-					Goto("loop"),
+					du.Goto("loop"),
 				),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{Targ: 0, Idx: 0},
+					notify:     du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,
@@ -254,7 +256,7 @@ func TestIsolate(t *testing.T) {
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{
-					notify:     TimerEventNotify{Targ: 0, Idx: 0},
+					notify:     du.TimerEventNotify{Targ: 0, Idx: 0},
 					wantDone:   false,
 					wantPC:     3,
 					wantEvents: 0,
@@ -264,5 +266,5 @@ func TestIsolate(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, runInterpreterTest)
+	runTestTable(t, tests, runIsolateTest)
 }

@@ -43,7 +43,7 @@ func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
 
 }
 
-func (i *Isolate) runStep(notify EventNotify) (bool, []Event, error) {
+func (i *Isolate) RunStep(notify EventNotify) (bool, []Event, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {

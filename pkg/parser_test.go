@@ -1,8 +1,10 @@
-package dupher
+package dupher_test
 
 import (
 	"strings"
 	"testing"
+
+	du "github.com/RainingComputers/dupher/pkg"
 )
 
 func TestPackageDecl(t *testing.T) {
@@ -10,19 +12,19 @@ func TestPackageDecl(t *testing.T) {
 		{
 			name:  "simple package declaration",
 			input: "package main",
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls:       []DeclNode{},
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{},
+				Decls:       []du.DeclNode{},
 			},
 		},
 		{
 			name:  "package with custom name",
 			input: "package mypackage",
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "mypackage"},
-				Imports:     []ImportDeclNode{},
-				Decls:       []DeclNode{},
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "mypackage"},
+				Imports:     []du.ImportDeclNode{},
+				Decls:       []du.DeclNode{},
 			},
 		},
 	}
@@ -38,10 +40,10 @@ func TestImports(t *testing.T) {
 			name: "single import",
 			input: `package main
 import "fmt"`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{{Specs: []string{"fmt"}}},
-				Decls:       []DeclNode{},
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{{Specs: []string{"fmt"}}},
+				Decls:       []du.DeclNode{},
 			},
 		},
 		{
@@ -49,13 +51,13 @@ import "fmt"`,
 			input: `package main
 import "fmt"
 import "strings"`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports: []ImportDeclNode{
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports: []du.ImportDeclNode{
 					{Specs: []string{"fmt"}},
 					{Specs: []string{"strings"}},
 				},
-				Decls: []DeclNode{},
+				Decls: []du.DeclNode{},
 			},
 		},
 		{
@@ -66,19 +68,19 @@ import (
 	"strings"
 	"io"
 )`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{{Specs: []string{"fmt", "strings", "io"}}},
-				Decls:       []DeclNode{},
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{{Specs: []string{"fmt", "strings", "io"}}},
+				Decls:       []du.DeclNode{},
 			},
 		},
 		{
 			name:  "no imports",
 			input: "package main",
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls:       []DeclNode{},
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{},
+				Decls:       []du.DeclNode{},
 			},
 		},
 	}
@@ -95,14 +97,14 @@ func TestFuncDecl(t *testing.T) {
 			input: `package main
 func foo() {
 }`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&FuncDeclNode{
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{},
+				Decls: []du.DeclNode{
+					&du.FuncDeclNode{
 						Name:   "foo",
 						Params: nil,
-						Body:   BlockNode{Stmts: []StmtNode{}},
+						Body:   du.BlockNode{Stmts: []du.StmtNode{}},
 					},
 				},
 			},
@@ -113,20 +115,20 @@ func foo() {
 func add(x int, y int) int {
 	return x
 }`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&FuncDeclNode{
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{},
+				Decls: []du.DeclNode{
+					&du.FuncDeclNode{
 						Name: "add",
-						Params: []ParamNode{
-							{Name: "x", Type: &BasicTypeNode{Name: "int"}},
-							{Name: "y", Type: &BasicTypeNode{Name: "int"}},
+						Params: []du.ParamNode{
+							{Name: "x", Type: &du.BasicTypeNode{Name: "int"}},
+							{Name: "y", Type: &du.BasicTypeNode{Name: "int"}},
 						},
-						Result: &BasicTypeNode{Name: "int"},
-						Body: BlockNode{
-							Stmts: []StmtNode{
-								&ReturnStmtNode{Result: &IdentNode{Name: "x"}},
+						Result: &du.BasicTypeNode{Name: "int"},
+						Body: du.BlockNode{
+							Stmts: []du.StmtNode{
+								&du.ReturnStmtNode{Result: &du.IdentNode{Name: "x"}},
 							},
 						},
 					},
@@ -138,16 +140,16 @@ func add(x int, y int) int {
 			input: `package main
 func print(msg string) {
 }`,
-			want: &ProgramNode{
-				PackageDecl: &PackageDeclNode{Name: "main"},
-				Imports:     []ImportDeclNode{},
-				Decls: []DeclNode{
-					&FuncDeclNode{
+			want: &du.ProgramNode{
+				PackageDecl: &du.PackageDeclNode{Name: "main"},
+				Imports:     []du.ImportDeclNode{},
+				Decls: []du.DeclNode{
+					&du.FuncDeclNode{
 						Name: "print",
-						Params: []ParamNode{
-							{Name: "msg", Type: &BasicTypeNode{Name: "string"}},
+						Params: []du.ParamNode{
+							{Name: "msg", Type: &du.BasicTypeNode{Name: "string"}},
 						},
-						Body: BlockNode{Stmts: []StmtNode{}},
+						Body: du.BlockNode{Stmts: []du.StmtNode{}},
 					},
 				},
 			},
@@ -164,14 +166,14 @@ func TestStatements(t *testing.T) {
 		return "package main\nfunc test() {\n" + input + "\n}"
 	}
 
-	unwrapStmt := func(prog *ProgramNode) interface{} {
+	unwrapStmt := func(prog *du.ProgramNode) interface{} {
 		if len(prog.Decls) == 0 {
-			return []StmtNode{}
+			return []du.StmtNode{}
 		}
 
-		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		funcDecl, ok := prog.Decls[0].(*du.FuncDeclNode)
 		if !ok {
-			return []StmtNode{}
+			return []du.StmtNode{}
 		}
 
 		return funcDecl.Body.Stmts
@@ -181,36 +183,36 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "go statement",
 			input: "go foo()",
-			want: []StmtNode{
-				&GoStmtNode{Call: CallExprNode{Fun: "foo", Args: nil}},
+			want: []du.StmtNode{
+				&du.GoStmtNode{Call: du.CallExprNode{Fun: "foo", Args: nil}},
 			},
 		},
 		{
 			name:  "send statement with channel",
 			input: "ch <- 42",
-			want: []StmtNode{
-				&SendStmtNode{
+			want: []du.StmtNode{
+				&du.SendStmtNode{
 					Chan:  "ch",
-					Value: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+					Value: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 				},
 			},
 		},
 		{
 			name:  "assignment statement",
 			input: "x = 10",
-			want: []StmtNode{
-				&AssignStmtNode{
+			want: []du.StmtNode{
+				&du.AssignStmtNode{
 					Lhs: "x",
-					Rhs: &BasicLitNode{Kind: LIT_INT, Value: "10"},
+					Rhs: &du.BasicLitNode{Kind: du.LIT_INT, Value: "10"},
 				},
 			},
 		},
 		{
 			name:  "channel receive as expression statement",
 			input: "<-ch",
-			want: []StmtNode{
-				&ExprStmtNode{
-					X: &ChanRecvNode{
+			want: []du.StmtNode{
+				&du.ExprStmtNode{
+					X: &du.ChanRecvNode{
 						Chan: "ch",
 					},
 				},
@@ -220,10 +222,10 @@ func TestStatements(t *testing.T) {
 			name: "if statement without else",
 			input: `if x {
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Then: BlockNode{Stmts: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -232,11 +234,11 @@ func TestStatements(t *testing.T) {
 			input: `if x {
 } else {
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Then: BlockNode{Stmts: []StmtNode{}},
-					Else: &BlockNode{Stmts: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{}},
+					Else: &du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -247,24 +249,24 @@ func TestStatements(t *testing.T) {
 } else if y {
 	var b int = 2
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Then: BlockNode{Stmts: []StmtNode{
-						&VarDeclNode{
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{
+						&du.VarDeclNode{
 							Name: "a",
-							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
+							Type: &du.BasicTypeNode{Name: "int"},
+							Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
 						},
 					}},
-					Else: &BlockNode{Stmts: []StmtNode{
-						&IfStmtNode{
-							Cond: &IdentNode{Name: "y"},
-							Then: BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+					Else: &du.BlockNode{Stmts: []du.StmtNode{
+						&du.IfStmtNode{
+							Cond: &du.IdentNode{Name: "y"},
+							Then: du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "b",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
 								},
 							}},
 						},
@@ -281,31 +283,31 @@ func TestStatements(t *testing.T) {
 } else {
 	var c int = 3
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Then: BlockNode{Stmts: []StmtNode{
-						&VarDeclNode{
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{
+						&du.VarDeclNode{
 							Name: "a",
-							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
+							Type: &du.BasicTypeNode{Name: "int"},
+							Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
 						},
 					}},
-					Else: &BlockNode{Stmts: []StmtNode{
-						&IfStmtNode{
-							Cond: &IdentNode{Name: "y"},
-							Then: BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+					Else: &du.BlockNode{Stmts: []du.StmtNode{
+						&du.IfStmtNode{
+							Cond: &du.IdentNode{Name: "y"},
+							Then: du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "b",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
 								},
 							}},
-							Else: &BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+							Else: &du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "c",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "3"},
 								},
 							}},
 						},
@@ -324,33 +326,33 @@ func TestStatements(t *testing.T) {
 } else {
 	var z int = 3
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "a"},
-					Then: BlockNode{Stmts: []StmtNode{
-						&IfStmtNode{
-							Cond: &IdentNode{Name: "b"},
-							Then: BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "a"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{
+						&du.IfStmtNode{
+							Cond: &du.IdentNode{Name: "b"},
+							Then: du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "x",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
 								},
 							}},
-							Else: &BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+							Else: &du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "y",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
 								},
 							}},
 						},
 					}},
-					Else: &BlockNode{Stmts: []StmtNode{
-						&VarDeclNode{
+					Else: &du.BlockNode{Stmts: []du.StmtNode{
+						&du.VarDeclNode{
 							Name: "z",
-							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: LIT_INT, Value: "3"},
+							Type: &du.BasicTypeNode{Name: "int"},
+							Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "3"},
 						},
 					}},
 				},
@@ -367,45 +369,45 @@ func TestStatements(t *testing.T) {
 } else {
 	var d int = 4
 }`,
-			want: []StmtNode{
-				&IfStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Then: BlockNode{Stmts: []StmtNode{
-						&VarDeclNode{
+			want: []du.StmtNode{
+				&du.IfStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Then: du.BlockNode{Stmts: []du.StmtNode{
+						&du.VarDeclNode{
 							Name: "a",
-							Type: &BasicTypeNode{Name: "int"},
-							Init: &BasicLitNode{Kind: LIT_INT, Value: "1"},
+							Type: &du.BasicTypeNode{Name: "int"},
+							Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
 						},
 					}},
-					Else: &BlockNode{Stmts: []StmtNode{
-						&IfStmtNode{
-							Cond: &IdentNode{Name: "y"},
-							Then: BlockNode{Stmts: []StmtNode{
-								&VarDeclNode{
+					Else: &du.BlockNode{Stmts: []du.StmtNode{
+						&du.IfStmtNode{
+							Cond: &du.IdentNode{Name: "y"},
+							Then: du.BlockNode{Stmts: []du.StmtNode{
+								&du.VarDeclNode{
 									Name: "b",
-									Type: &BasicTypeNode{Name: "int"},
-									Init: &BasicLitNode{Kind: LIT_INT, Value: "2"},
+									Type: &du.BasicTypeNode{Name: "int"},
+									Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
 								},
 							}},
-							Else: &BlockNode{Stmts: []StmtNode{
-								&IfStmtNode{
-									Cond: &IdentNode{Name: "z"},
-									Then: BlockNode{Stmts: []StmtNode{
-										&VarDeclNode{
+							Else: &du.BlockNode{Stmts: []du.StmtNode{
+								&du.IfStmtNode{
+									Cond: &du.IdentNode{Name: "z"},
+									Then: du.BlockNode{Stmts: []du.StmtNode{
+										&du.VarDeclNode{
 											Name: "c",
-											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{
-												Kind:  LIT_INT,
+											Type: &du.BasicTypeNode{Name: "int"},
+											Init: &du.BasicLitNode{
+												Kind:  du.LIT_INT,
 												Value: "3",
 											},
 										},
 									}},
-									Else: &BlockNode{Stmts: []StmtNode{
-										&VarDeclNode{
+									Else: &du.BlockNode{Stmts: []du.StmtNode{
+										&du.VarDeclNode{
 											Name: "d",
-											Type: &BasicTypeNode{Name: "int"},
-											Init: &BasicLitNode{
-												Kind:  LIT_INT,
+											Type: &du.BasicTypeNode{Name: "int"},
+											Init: &du.BasicLitNode{
+												Kind:  du.LIT_INT,
 												Value: "4",
 											},
 										},
@@ -421,10 +423,10 @@ func TestStatements(t *testing.T) {
 			name: "for loop with condition",
 			input: `for x {
 }`,
-			want: []StmtNode{
-				&ForStmtNode{
-					Cond: &IdentNode{Name: "x"},
-					Body: BlockNode{Stmts: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.ForStmtNode{
+					Cond: &du.IdentNode{Name: "x"},
+					Body: du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -432,9 +434,9 @@ func TestStatements(t *testing.T) {
 			name: "infinite for loop",
 			input: `for {
 }`,
-			want: []StmtNode{
-				&ForStmtNode{
-					Body: BlockNode{Stmts: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.ForStmtNode{
+					Body: du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -442,13 +444,13 @@ func TestStatements(t *testing.T) {
 			name: "for range with single var",
 			input: `for i := range items {
 }`,
-			want: []StmtNode{
-				&ForStmtNode{
-					Range: &RangeClauseNode{
+			want: []du.StmtNode{
+				&du.ForStmtNode{
+					Range: &du.RangeClauseNode{
 						Key: "i",
-						X:   &IdentNode{Name: "items"},
+						X:   &du.IdentNode{Name: "items"},
 					},
-					Body: BlockNode{Stmts: []StmtNode{}},
+					Body: du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -456,14 +458,14 @@ func TestStatements(t *testing.T) {
 			name: "for range with two vars",
 			input: `for k, v := range items {
 }`,
-			want: []StmtNode{
-				&ForStmtNode{
-					Range: &RangeClauseNode{
+			want: []du.StmtNode{
+				&du.ForStmtNode{
+					Range: &du.RangeClauseNode{
 						Key:   "k",
 						Value: func() *string { s := "v"; return &s }(),
-						X:     &IdentNode{Name: "items"},
+						X:     &du.IdentNode{Name: "items"},
 					},
-					Body: BlockNode{Stmts: []StmtNode{}},
+					Body: du.BlockNode{Stmts: []du.StmtNode{}},
 				},
 			},
 		},
@@ -474,13 +476,13 @@ case 1:
 case 2:
 default:
 }`,
-			want: []StmtNode{
-				&SwitchStmtNode{
-					Tag: &IdentNode{Name: "x"},
-					Cases: []CaseClauseNode{
-						{X: &BasicLitNode{Kind: LIT_INT, Value: "1"}, Body: []StmtNode{}},
-						{X: &BasicLitNode{Kind: LIT_INT, Value: "2"}, Body: []StmtNode{}},
-						{Default: true, Body: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.SwitchStmtNode{
+					Tag: &du.IdentNode{Name: "x"},
+					Cases: []du.CaseClauseNode{
+						{X: &du.BasicLitNode{Kind: du.LIT_INT, Value: "1"}, Body: []du.StmtNode{}},
+						{X: &du.BasicLitNode{Kind: du.LIT_INT, Value: "2"}, Body: []du.StmtNode{}},
+						{Default: true, Body: []du.StmtNode{}},
 					},
 				},
 			},
@@ -493,22 +495,22 @@ case ch <- 42:
 case x := <-ch2:
 default:
 }`,
-			want: []StmtNode{
-				&SelectStmtNode{
-					Cases: []SelectCaseNode{
-						{Op: &ChanRecvOpNode{Chan: "ch"}, Body: []StmtNode{}},
+			want: []du.StmtNode{
+				&du.SelectStmtNode{
+					Cases: []du.SelectCaseNode{
+						{Op: &du.ChanRecvOpNode{Chan: "ch"}, Body: []du.StmtNode{}},
 						{
-							Op: &ChanSendOpNode{
+							Op: &du.ChanSendOpNode{
 								Chan:  "ch",
-								Value: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+								Value: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 							},
-							Body: []StmtNode{},
+							Body: []du.StmtNode{},
 						},
 						{
-							Op:   &ChanRecvAssignOpNode{Name: "x", Chan: "ch2"},
-							Body: []StmtNode{},
+							Op:   &du.ChanRecvAssignOpNode{Name: "x", Chan: "ch2"},
+							Body: []du.StmtNode{},
 						},
-						{Default: true, Body: []StmtNode{}},
+						{Default: true, Body: []du.StmtNode{}},
 					},
 				},
 			},
@@ -516,45 +518,45 @@ default:
 		{
 			name:  "return without value",
 			input: "return",
-			want: []StmtNode{
-				&ReturnStmtNode{},
+			want: []du.StmtNode{
+				&du.ReturnStmtNode{},
 			},
 		},
 		{
 			name:  "return with value",
 			input: "return 42",
-			want: []StmtNode{
-				&ReturnStmtNode{Result: &BasicLitNode{Kind: LIT_INT, Value: "42"}},
+			want: []du.StmtNode{
+				&du.ReturnStmtNode{Result: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"}},
 			},
 		},
 		{
 			name:  "tuple assignment",
 			input: "a, b = foo()",
-			want: []StmtNode{
-				&AssignTupleStmtNode{
+			want: []du.StmtNode{
+				&du.AssignTupleStmtNode{
 					Lhs: []string{"a", "b"},
-					Rhs: &CallExprNode{Fun: "foo", Args: nil},
+					Rhs: &du.CallExprNode{Fun: "foo", Args: nil},
 				},
 			},
 		},
 		{
 			name:  "tuple short var decl",
 			input: "x, y := bar()",
-			want: []StmtNode{
-				&ShortVarTupleDeclNode{
+			want: []du.StmtNode{
+				&du.ShortVarTupleDeclNode{
 					Names: []string{"x", "y"},
-					Init:  &CallExprNode{Fun: "bar", Args: nil},
+					Init:  &du.CallExprNode{Fun: "bar", Args: nil},
 				},
 			},
 		},
 		{
 			name:  "tuple return",
 			input: "return x, y",
-			want: []StmtNode{
-				&ReturnTupleStmtNode{
-					Results: []ExprNode{
-						&IdentNode{Name: "x"},
-						&IdentNode{Name: "y"},
+			want: []du.StmtNode{
+				&du.ReturnTupleStmtNode{
+					Results: []du.ExprNode{
+						&du.IdentNode{Name: "x"},
+						&du.IdentNode{Name: "y"},
 					},
 				},
 			},
@@ -571,13 +573,13 @@ func TestVarDecl(t *testing.T) {
 		return "package main\nfunc test() {\n" + input + "\n}"
 	}
 
-	unwrapStmt := func(prog *ProgramNode) interface{} {
+	unwrapStmt := func(prog *du.ProgramNode) interface{} {
 		if len(prog.Decls) == 0 {
-			return []StmtNode{}
+			return []du.StmtNode{}
 		}
-		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		funcDecl, ok := prog.Decls[0].(*du.FuncDeclNode)
 		if !ok {
-			return []StmtNode{}
+			return []du.StmtNode{}
 		}
 		return funcDecl.Body.Stmts
 	}
@@ -586,77 +588,77 @@ func TestVarDecl(t *testing.T) {
 		{
 			name:  "var declaration without init",
 			input: "var x int",
-			want: []StmtNode{
-				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
+			want: []du.StmtNode{
+				&du.VarDeclNode{Name: "x", Type: &du.BasicTypeNode{Name: "int"}},
 			},
 		},
 		{
 			name:  "var declaration with init",
 			input: "var x int = 42",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "x",
-					Type: &BasicTypeNode{Name: "int"},
-					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+					Type: &du.BasicTypeNode{Name: "int"},
+					Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 				},
 			},
 		},
 		{
 			name:  "multiple var declarations",
 			input: "var x int\nvar y bool = true\nvar z string = \"hello\"",
-			want: []StmtNode{
-				&VarDeclNode{Name: "x", Type: &BasicTypeNode{Name: "int"}},
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{Name: "x", Type: &du.BasicTypeNode{Name: "int"}},
+				&du.VarDeclNode{
 					Name: "y",
-					Type: &BasicTypeNode{Name: "bool"},
-					Init: &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
+					Type: &du.BasicTypeNode{Name: "bool"},
+					Init: &du.BasicLitNode{Kind: du.LIT_BOOL, Value: "true"},
 				},
-				&VarDeclNode{
+				&du.VarDeclNode{
 					Name: "z",
-					Type: &BasicTypeNode{Name: "string"},
-					Init: &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
+					Type: &du.BasicTypeNode{Name: "string"},
+					Init: &du.BasicLitNode{Kind: du.LIT_STRING, Value: "hello"},
 				},
 			},
 		},
 		{
 			name:  "var with channel type",
 			input: "var ch chan int",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "ch",
-					Type: &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+					Type: &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "int"}},
 				},
 			},
 		},
 		{
 			name:  "var with int type",
 			input: "var m int",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "m",
-					Type: &BasicTypeNode{Name: "int"},
+					Type: &du.BasicTypeNode{Name: "int"},
 				},
 			},
 		},
 		{
 			name:  "var with slice type",
 			input: "var items []int",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "items",
-					Type: &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+					Type: &du.SliceTypeNode{Elem: &du.BasicTypeNode{Name: "int"}},
 				},
 			},
 		},
 		{
 			name:  "var with nested slice type",
 			input: "var matrix [][]string",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "matrix",
-					Type: &SliceTypeNode{
-						Elem: &SliceTypeNode{
-							Elem: &BasicTypeNode{Name: "string"},
+					Type: &du.SliceTypeNode{
+						Elem: &du.SliceTypeNode{
+							Elem: &du.BasicTypeNode{Name: "string"},
 						},
 					},
 				},
@@ -665,30 +667,30 @@ func TestVarDecl(t *testing.T) {
 		{
 			name:  "var with user-defined type",
 			input: "var person Person",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "person",
-					Type: &UserTypeNode{Name: "Person"},
+					Type: &du.UserTypeNode{Name: "Person"},
 				},
 			},
 		},
 		{
 			name:  "var with imported type",
 			input: "var client http.Client",
-			want: []StmtNode{
-				&VarDeclNode{
+			want: []du.StmtNode{
+				&du.VarDeclNode{
 					Name: "client",
-					Type: &UserTypeNode{Name: "http.Client"},
+					Type: &du.UserTypeNode{Name: "http.Client"},
 				},
 			},
 		},
 		{
 			name:  "short var decl",
 			input: "x := 42",
-			want: []StmtNode{
-				&ShortVarDeclNode{
+			want: []du.StmtNode{
+				&du.ShortVarDeclNode{
 					Name: "x",
-					Init: &BasicLitNode{Kind: LIT_INT, Value: "42"},
+					Init: &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 				},
 			},
 		},
@@ -704,8 +706,8 @@ func TestExpressions(t *testing.T) {
 		return "package main\nfunc test() {\n" + input + "\n}"
 	}
 
-	unwrapExpr := func(prog *ProgramNode) interface{} {
-		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+	unwrapExpr := func(prog *du.ProgramNode) interface{} {
+		funcDecl, ok := prog.Decls[0].(*du.FuncDeclNode)
 		if !ok {
 			return nil
 		}
@@ -714,7 +716,7 @@ func TestExpressions(t *testing.T) {
 			return nil
 		}
 
-		exprStmt, ok := funcDecl.Body.Stmts[0].(*ExprStmtNode)
+		exprStmt, ok := funcDecl.Body.Stmts[0].(*du.ExprStmtNode)
 		if !ok {
 			return nil
 		}
@@ -726,105 +728,105 @@ func TestExpressions(t *testing.T) {
 		{
 			name:  "identifier",
 			input: "x",
-			want:  &IdentNode{Name: "x"},
+			want:  &du.IdentNode{Name: "x"},
 		},
 		{
 			name:  "int literal",
 			input: "42",
-			want:  &BasicLitNode{Kind: LIT_INT, Value: "42"},
+			want:  &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 		},
 		{
 			name:  "float literal",
 			input: "3.14",
-			want:  &BasicLitNode{Kind: LIT_FLOAT, Value: "3.14"},
+			want:  &du.BasicLitNode{Kind: du.LIT_FLOAT, Value: "3.14"},
 		},
 		{
 			name:  "string literal",
 			input: `"hello"`,
-			want:  &BasicLitNode{Kind: LIT_STRING, Value: "hello"},
+			want:  &du.BasicLitNode{Kind: du.LIT_STRING, Value: "hello"},
 		},
 		{
 			name:  "bool true",
 			input: "true",
-			want:  &BasicLitNode{Kind: LIT_BOOL, Value: "true"},
+			want:  &du.BasicLitNode{Kind: du.LIT_BOOL, Value: "true"},
 		},
 		{
 			name:  "bool false",
 			input: "false",
-			want:  &BasicLitNode{Kind: LIT_BOOL, Value: "false"},
+			want:  &du.BasicLitNode{Kind: du.LIT_BOOL, Value: "false"},
 		},
 		{
 			name:  "binary expr add",
 			input: "x + y",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "+",
-				Y:  &IdentNode{Name: "y"},
+				Y:  &du.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "binary expr multiply",
 			input: "x * y",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "*",
-				Y:  &IdentNode{Name: "y"},
+				Y:  &du.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "binary expr precedence",
 			input: "x + y * z",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "+",
-				Y: &BinaryExprNode{
-					X:  &IdentNode{Name: "y"},
+				Y: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "y"},
 					Op: "*",
-					Y:  &IdentNode{Name: "z"},
+					Y:  &du.IdentNode{Name: "z"},
 				},
 			},
 		},
 		{
 			name:  "comparison equal",
 			input: "x == y",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "==",
-				Y:  &IdentNode{Name: "y"},
+				Y:  &du.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "logical and",
 			input: "x && y",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "&&",
-				Y:  &IdentNode{Name: "y"},
+				Y:  &du.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "unary not",
 			input: "!x",
-			want: &UnaryExprNode{
+			want: &du.UnaryExprNode{
 				Op: "!",
-				X:  &IdentNode{Name: "x"},
+				X:  &du.IdentNode{Name: "x"},
 			},
 		},
 		{
 			name:  "unary minus",
 			input: "-42",
-			want: &UnaryExprNode{
+			want: &du.UnaryExprNode{
 				Op: "-",
-				X:  &BasicLitNode{Kind: LIT_INT, Value: "42"},
+				X:  &du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 			},
 		},
 		{
 			name:  "channel receive",
 			input: "x + (<-ch)",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "+",
-				Y: &ChanRecvNode{
+				Y: &du.ChanRecvNode{
 					Chan: "ch",
 				},
 			},
@@ -832,207 +834,207 @@ func TestExpressions(t *testing.T) {
 		{
 			name:  "function call no args",
 			input: "foo()",
-			want:  &CallExprNode{Fun: "foo", Args: nil},
+			want:  &du.CallExprNode{Fun: "foo", Args: nil},
 		},
 		{
 			name:  "function call one arg",
 			input: "foo(42)",
-			want: &CallExprNode{
+			want: &du.CallExprNode{
 				Fun:  "foo",
-				Args: []ExprNode{&BasicLitNode{Kind: LIT_INT, Value: "42"}},
+				Args: []du.ExprNode{&du.BasicLitNode{Kind: du.LIT_INT, Value: "42"}},
 			},
 		},
 		{
 			name:  "function call multiple args",
 			input: "foo(x, y, 42)",
-			want: &CallExprNode{
+			want: &du.CallExprNode{
 				Fun: "foo",
-				Args: []ExprNode{
-					&IdentNode{Name: "x"},
-					&IdentNode{Name: "y"},
-					&BasicLitNode{Kind: LIT_INT, Value: "42"},
+				Args: []du.ExprNode{
+					&du.IdentNode{Name: "x"},
+					&du.IdentNode{Name: "y"},
+					&du.BasicLitNode{Kind: du.LIT_INT, Value: "42"},
 				},
 			},
 		},
 		{
 			name:  "make chan without size",
 			input: "make(chan int)",
-			want: &ChanExprNode{
-				Type: &BasicTypeNode{Name: "int"},
+			want: &du.ChanExprNode{
+				Type: &du.BasicTypeNode{Name: "int"},
 			},
 		},
 		{
 			name:  "make chan with size",
 			input: "make(chan string, 10)",
-			want: &ChanExprNode{
-				Type: &BasicTypeNode{Name: "string"},
-				Size: &BasicLitNode{Kind: LIT_INT, Value: "10"},
+			want: &du.ChanExprNode{
+				Type: &du.BasicTypeNode{Name: "string"},
+				Size: &du.BasicLitNode{Kind: du.LIT_INT, Value: "10"},
 			},
 		},
 		{
 			name:  "slice literal empty",
 			input: "[]int{}",
-			want: &SliceLiteralNode{
-				Type:  &BasicTypeNode{Name: "int"},
+			want: &du.SliceLiteralNode{
+				Type:  &du.BasicTypeNode{Name: "int"},
 				Elems: nil,
 			},
 		},
 		{
 			name:  "slice literal with elements",
 			input: "[]int{1, 2, 3}",
-			want: &SliceLiteralNode{
-				Type: &BasicTypeNode{Name: "int"},
-				Elems: []ExprNode{
-					&BasicLitNode{Kind: LIT_INT, Value: "1"},
-					&BasicLitNode{Kind: LIT_INT, Value: "2"},
-					&BasicLitNode{Kind: LIT_INT, Value: "3"},
+			want: &du.SliceLiteralNode{
+				Type: &du.BasicTypeNode{Name: "int"},
+				Elems: []du.ExprNode{
+					&du.BasicLitNode{Kind: du.LIT_INT, Value: "1"},
+					&du.BasicLitNode{Kind: du.LIT_INT, Value: "2"},
+					&du.BasicLitNode{Kind: du.LIT_INT, Value: "3"},
 				},
 			},
 		},
 		{
 			name:  "parentheses override multiplication",
 			input: "(x + y) * z",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
 					Op: "+",
-					Y:  &IdentNode{Name: "y"},
+					Y:  &du.IdentNode{Name: "y"},
 				},
 				Op: "*",
-				Y:  &IdentNode{Name: "z"},
+				Y:  &du.IdentNode{Name: "z"},
 			},
 		},
 		{
 			name:  "multiplication binds tighter than addition",
 			input: "x + y * z + w",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
 					Op: "+",
-					Y: &BinaryExprNode{
-						X:  &IdentNode{Name: "y"},
+					Y: &du.BinaryExprNode{
+						X:  &du.IdentNode{Name: "y"},
 						Op: "*",
-						Y:  &IdentNode{Name: "z"},
+						Y:  &du.IdentNode{Name: "z"},
 					},
 				},
 				Op: "+",
-				Y:  &IdentNode{Name: "w"},
+				Y:  &du.IdentNode{Name: "w"},
 			},
 		},
 		{
 			name:  "logical and binds tighter than logical or",
 			input: "x || y && z",
-			want: &BinaryExprNode{
-				X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X:  &du.IdentNode{Name: "x"},
 				Op: "||",
-				Y: &BinaryExprNode{
-					X:  &IdentNode{Name: "y"},
+				Y: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "y"},
 					Op: "&&",
-					Y:  &IdentNode{Name: "z"},
+					Y:  &du.IdentNode{Name: "z"},
 				},
 			},
 		},
 		{
 			name:  "comparison binds tighter than logical and",
 			input: "x < y && z > w",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
 					Op: "<",
-					Y:  &IdentNode{Name: "y"},
+					Y:  &du.IdentNode{Name: "y"},
 				},
 				Op: "&&",
-				Y: &BinaryExprNode{
-					X:  &IdentNode{Name: "z"},
+				Y: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "z"},
 					Op: ">",
-					Y:  &IdentNode{Name: "w"},
+					Y:  &du.IdentNode{Name: "w"},
 				},
 			},
 		},
 		{
 			name:  "complex expression",
 			input: "x + y * z == w && a || b",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X: &BinaryExprNode{
-						X: &BinaryExprNode{
-							X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X: &du.BinaryExprNode{
+						X: &du.BinaryExprNode{
+							X:  &du.IdentNode{Name: "x"},
 							Op: "+",
-							Y: &BinaryExprNode{
-								X:  &IdentNode{Name: "y"},
+							Y: &du.BinaryExprNode{
+								X:  &du.IdentNode{Name: "y"},
 								Op: "*",
-								Y:  &IdentNode{Name: "z"},
+								Y:  &du.IdentNode{Name: "z"},
 							},
 						},
 						Op: "==",
-						Y:  &IdentNode{Name: "w"},
+						Y:  &du.IdentNode{Name: "w"},
 					},
 					Op: "&&",
-					Y:  &IdentNode{Name: "a"},
+					Y:  &du.IdentNode{Name: "a"},
 				},
 				Op: "||",
-				Y:  &IdentNode{Name: "b"},
+				Y:  &du.IdentNode{Name: "b"},
 			},
 		},
 		{
 			name:  "parentheses simple grouping",
 			input: "(x)",
-			want:  &IdentNode{Name: "x"},
+			want:  &du.IdentNode{Name: "x"},
 		},
 		{
 			name:  "parentheses nested grouping",
 			input: "((x + y) * z)",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
 					Op: "+",
-					Y:  &IdentNode{Name: "y"},
+					Y:  &du.IdentNode{Name: "y"},
 				},
 				Op: "*",
-				Y:  &IdentNode{Name: "z"},
+				Y:  &du.IdentNode{Name: "z"},
 			},
 		},
 		{
 			name:  "parentheses mixed with operations",
 			input: "(x + y) * (z - w)",
-			want: &BinaryExprNode{
-				X: &BinaryExprNode{
-					X:  &IdentNode{Name: "x"},
+			want: &du.BinaryExprNode{
+				X: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
 					Op: "+",
-					Y:  &IdentNode{Name: "y"},
+					Y:  &du.IdentNode{Name: "y"},
 				},
 				Op: "*",
-				Y: &BinaryExprNode{
-					X:  &IdentNode{Name: "z"},
+				Y: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "z"},
 					Op: "-",
-					Y:  &IdentNode{Name: "w"},
+					Y:  &du.IdentNode{Name: "w"},
 				},
 			},
 		},
 		{
 			name:  "parentheses with function calls",
 			input: "foo((x + y), z)",
-			want: &CallExprNode{
+			want: &du.CallExprNode{
 				Fun: "foo",
-				Args: []ExprNode{
-					&BinaryExprNode{
-						X:  &IdentNode{Name: "x"},
+				Args: []du.ExprNode{
+					&du.BinaryExprNode{
+						X:  &du.IdentNode{Name: "x"},
 						Op: "+",
-						Y:  &IdentNode{Name: "y"},
+						Y:  &du.IdentNode{Name: "y"},
 					},
-					&IdentNode{Name: "z"},
+					&du.IdentNode{Name: "z"},
 				},
 			},
 		},
 		{
 			name:  "parentheses with channel receive",
 			input: "(<-ch) + x",
-			want: &BinaryExprNode{
-				X: &ChanRecvNode{
+			want: &du.BinaryExprNode{
+				X: &du.ChanRecvNode{
 					Chan: "ch",
 				},
 				Op: "+",
-				Y:  &IdentNode{Name: "x"},
+				Y:  &du.IdentNode{Name: "x"},
 			},
 		},
 	}
@@ -1047,15 +1049,15 @@ func TestAllTypes(t *testing.T) {
 		return "package main\nfunc test() {\nvar x " + input + "\n}"
 	}
 
-	unwrapType := func(prog *ProgramNode) interface{} {
+	unwrapType := func(prog *du.ProgramNode) interface{} {
 		if len(prog.Decls) == 0 {
 			return nil
 		}
-		funcDecl, ok := prog.Decls[0].(*FuncDeclNode)
+		funcDecl, ok := prog.Decls[0].(*du.FuncDeclNode)
 		if !ok || len(funcDecl.Body.Stmts) == 0 {
 			return nil
 		}
-		varDecl, ok := funcDecl.Body.Stmts[0].(*VarDeclNode)
+		varDecl, ok := funcDecl.Body.Stmts[0].(*du.VarDeclNode)
 		if !ok {
 			return nil
 		}
@@ -1066,100 +1068,100 @@ func TestAllTypes(t *testing.T) {
 		{
 			name:  "int type",
 			input: "int",
-			want:  &BasicTypeNode{Name: "int"},
+			want:  &du.BasicTypeNode{Name: "int"},
 		},
 		{
 			name:  "bool type",
 			input: "bool",
-			want:  &BasicTypeNode{Name: "bool"},
+			want:  &du.BasicTypeNode{Name: "bool"},
 		},
 		{
 			name:  "string type",
 			input: "string",
-			want:  &BasicTypeNode{Name: "string"},
+			want:  &du.BasicTypeNode{Name: "string"},
 		},
 		{
 			name:  "float64 type",
 			input: "float64",
-			want:  &BasicTypeNode{Name: "float64"},
+			want:  &du.BasicTypeNode{Name: "float64"},
 		},
 		{
 			name:  "sync.Mutex type",
 			input: "sync.Mutex",
-			want:  &BasicTypeNode{Name: "sync.Mutex"},
+			want:  &du.BasicTypeNode{Name: "sync.Mutex"},
 		},
 		{
 			name:  "sync.WaitGroup type",
 			input: "sync.WaitGroup",
-			want:  &BasicTypeNode{Name: "sync.WaitGroup"},
+			want:  &du.BasicTypeNode{Name: "sync.WaitGroup"},
 		},
 		{
 			name:  "channel type",
 			input: "chan int",
-			want:  &ChanTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+			want:  &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "int"}},
 		},
 		{
 			name:  "nested channel type",
 			input: "chan chan bool",
-			want:  &ChanTypeNode{Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "bool"}}},
+			want:  &du.ChanTypeNode{Elem: &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "bool"}}},
 		},
 		{
 			name:  "slice type",
 			input: "[]int",
-			want:  &SliceTypeNode{Elem: &BasicTypeNode{Name: "int"}},
+			want:  &du.SliceTypeNode{Elem: &du.BasicTypeNode{Name: "int"}},
 		},
 		{
 			name:  "nested slice type",
 			input: "[][]bool",
-			want: &SliceTypeNode{
-				Elem: &SliceTypeNode{Elem: &BasicTypeNode{Name: "bool"}},
+			want: &du.SliceTypeNode{
+				Elem: &du.SliceTypeNode{Elem: &du.BasicTypeNode{Name: "bool"}},
 			},
 		},
 		{
 			name:  "slice of channels",
 			input: "[]chan string",
-			want: &SliceTypeNode{
-				Elem: &ChanTypeNode{Elem: &BasicTypeNode{Name: "string"}},
+			want: &du.SliceTypeNode{
+				Elem: &du.ChanTypeNode{Elem: &du.BasicTypeNode{Name: "string"}},
 			},
 		},
 		{
 			name:  "user-defined type",
 			input: "MyStruct",
-			want:  &UserTypeNode{Name: "MyStruct"},
+			want:  &du.UserTypeNode{Name: "MyStruct"},
 		},
 		{
 			name:  "imported type",
 			input: "http.Client",
-			want:  &UserTypeNode{Name: "http.Client"},
+			want:  &du.UserTypeNode{Name: "http.Client"},
 		},
 		{
 			name:  "slice of user type",
 			input: "[]Person",
-			want:  &SliceTypeNode{Elem: &UserTypeNode{Name: "Person"}},
+			want:  &du.SliceTypeNode{Elem: &du.UserTypeNode{Name: "Person"}},
 		},
 		{
 			name:  "channel of user type",
 			input: "chan Message",
-			want:  &ChanTypeNode{Elem: &UserTypeNode{Name: "Message"}},
+			want:  &du.ChanTypeNode{Elem: &du.UserTypeNode{Name: "Message"}},
 		},
 		{
 			name:  "tuple type with two types",
 			input: "(int, string)",
-			want: &TupleTypeNode{
-				Types: []TypeNode{
-					&BasicTypeNode{Name: "int"},
-					&BasicTypeNode{Name: "string"},
+			want: &du.TupleTypeNode{
+				Types: []du.TypeNode{
+					&du.BasicTypeNode{Name: "int"},
+					&du.BasicTypeNode{Name: "string"},
 				},
 			},
 		},
 		{
 			name:  "tuple type with three types",
 			input: "([]byte, error, bool)",
-			want: &TupleTypeNode{
-				Types: []TypeNode{
-					&SliceTypeNode{Elem: &BasicTypeNode{Name: "byte"}},
-					&UserTypeNode{Name: "error"},
-					&BasicTypeNode{Name: "bool"},
+			want: &du.TupleTypeNode{
+				Types: []du.TypeNode{
+					&du.SliceTypeNode{Elem: &du.BasicTypeNode{Name: "byte"}},
+					&du.UserTypeNode{Name: "error"},
+					&du.BasicTypeNode{Name: "bool"},
 				},
 			},
 		},
@@ -1490,10 +1492,10 @@ func test() {
 		runParserTest(t, tt, nil, nil)
 	})
 
-	tokens := Tokenize(tests[0].input)
-	_, err := Parse(tokens, tests[0].input)
+	tokens := du.Tokenize(tests[0].input)
+	_, err := du.Parse(tokens, tests[0].input)
 
-	parseErr := err.(*ParseError)
+	parseErr := err.(*du.ParseError)
 	errStr := parseErr.Error()
 
 	if !strings.Contains(errStr, "^") {
