@@ -213,6 +213,7 @@ func buildBinary(
 		if err != nil {
 			return "", nil, err
 		}
+
 		funcCodes = append(funcCodes, funcCode)
 		flowNames = append(flowNames, flowName)
 		nameMap[tc.name] = flowName
@@ -327,6 +328,7 @@ func goModSource(mainGoMod string, dupherRoot string) string {
 		dupherRoot,
 	)
 	goMod += "require github.com/RainingComputers/dupher v0.0.0\n"
+
 	return goMod
 }
 
@@ -420,7 +422,7 @@ func run() error {
 	%s
 
 	create, get, shutdown, err := du.SpawnWorkers(
-		uint(parallelism),
+		parallelism,
 		platform,
 		programs,
 	)
@@ -457,6 +459,7 @@ func spawnCtrl(
 			httpAddr,
 		)
 	}
+
 	port, err := strconv.Atoi(parts[1])
 	if err != nil {
 		return nil, fmt.Errorf("invalid port in httpAddr: %%w", err)
@@ -531,6 +534,7 @@ func spawnCtrl(
 			5*time.Second,
 		)
 		defer cancel()
+
 		if err := server.Shutdown(ctx); err != nil {
 			fmt.Fprintf(
 				os.Stderr,
@@ -583,42 +587,46 @@ func runWorkerTest(
 
 		if step.wantVars != nil {
 			for varName, wantValue := range step.wantVars {
-				controlURL := fmt.Sprintf(
-					"http://%s/control/isolates/%s/vars/%s",
-					controlAddr,
-					isolateName,
-					varName,
-				)
-				resp, err := http.Get(controlURL)
+				gotValue, err := getVar(controlAddr, isolateName, varName)
 				if err != nil {
 					t.Errorf("step %d: failed to get var %s: %v", stepIdx, varName, err)
 					continue
 				}
-				var wrapper struct{ Value any }
-				err = gob.NewDecoder(resp.Body).Decode(&wrapper)
-				resp.Body.Close()
-				if err != nil {
-					t.Errorf(
-						"step %d: failed to decode var %s response: %v",
-						stepIdx,
-						varName,
-						err,
-					)
-					continue
-				}
 
-				if wrapper.Value != wantValue {
+				if gotValue != wantValue {
 					t.Errorf(
 						"step %d: var %s mismatch: got %v, want %v",
 						stepIdx,
 						varName,
-						wrapper.Value,
+						gotValue,
 						wantValue,
 					)
 				}
 			}
 		}
 	}
+}
+
+func getVar(controlAddr string, isolateName string, varName string) (any, error) {
+	controlURL := fmt.Sprintf(
+		"http://%s/control/isolates/%s/vars/%s",
+		controlAddr,
+		isolateName,
+		varName,
+	)
+	resp, err := http.Get(controlURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get var: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var wrapper struct{ Value any }
+	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode var response: %w", err)
+	}
+
+	return wrapper.Value, nil
 }
 
 func createIsolate(
