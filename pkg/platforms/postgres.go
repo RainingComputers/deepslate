@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
@@ -529,6 +530,9 @@ func (p Postgres) request(
 		return
 	}
 
+	var wg sync.WaitGroup
+	wg.Add(len(matches))
+
 	for _, match := range matches {
 		notify := dupher.HttpListenEventNotify{
 			Targ:     match.target,
@@ -536,7 +540,9 @@ func (p Postgres) request(
 			Response: response,
 			Err:      "",
 		}
+
 		ack := func(err error) {
+			defer wg.Done()
 			if err != nil {
 				log.Printf("worker error: %v", err)
 			}
@@ -545,6 +551,7 @@ func (p Postgres) request(
 		platformCh <- dupher.PlatformNotification{Ack: ack, Notify: notify}
 	}
 
+	wg.Wait()
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -571,26 +578,25 @@ func subscribe(updates []pollUpdate, conn *pgxpool.Conn) {
 	}
 }
 
+func isAcquired(idx int, subscribed []bool, lock []bool) bool {
+	return idx < len(lock) && lock[idx] && idx < len(subscribed) && !subscribed[idx]
+}
+
 func poll(rows pgx.Rows, conn *pgxpool.Conn) {
 	updates := []pollUpdate{}
 
 	for rows.Next() {
 		var id uint
 		var eventsSer []byte
-		var locks []bool
-		if err := rows.Scan(&id, &eventsSer, &locks); err != nil {
+		var subscribed []bool
+		var lock []bool
+		if err := rows.Scan(&id, &eventsSer, &subscribed, &lock); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
 
-		events, err := unmarshalEvents(eventsSer)
-		if err != nil {
-			log.Printf("error unmarshaling events array for isolate %d: %v", id, err)
-			continue
-		}
-
-		for idx, lock := range locks {
-			if lock && idx < len(events) {
+		for idx := range lock {
+			if isAcquired(idx, subscribed, lock) {
 				updates = append(updates, pollUpdate{id: id, idx: idx})
 			}
 		}
@@ -638,10 +644,11 @@ func poller(p Postgres, shutdownCtx context.Context) {
 				SELECT id FROM isolates
 				WHERE status = 'awaiting'
 					AND false = ANY(lock)
+					AND false = ANY(subscribed)
 				FOR UPDATE SKIP LOCKED
 				LIMIT $1
 			)
-			RETURNING id, events, lock
+			RETURNING id, events, subscribed, lock
 		`, p.limit)
 		if err != nil {
 			log.Printf("error claiming isolates: %v", err)

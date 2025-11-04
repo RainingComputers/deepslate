@@ -6,9 +6,9 @@ import (
 )
 
 type transpileContext struct {
-	varTypes    map[string]string
-	retType     string
-	stmts []string
+	varTypes map[string]string
+	retType  string
+	stmts    []string
 }
 
 func Transpile(node ProgramNode) (string, error) {
