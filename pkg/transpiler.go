@@ -8,7 +8,7 @@ import (
 type transpileContext struct {
 	varTypes    map[string]string
 	retType     string
-	effectStmts []string
+	stmts []string
 }
 
 func Transpile(node ProgramNode) (string, error) {
@@ -180,28 +180,21 @@ func stmts(ctx *transpileContext, node BlockNode, depth int) ([]string, error) {
 	var result []string
 
 	for _, stmtNode := range node.Stmts {
-
-		stmtNodeStr, err := stmt(ctx, stmtNode, depth)
+		err := stmt(ctx, stmtNode, depth)
 		if err != nil {
 			return nil, err
 		}
 
-		for i := 0; i < len(ctx.effectStmts); i++ {
-			result = append(result, indentStmt(depth, ctx.effectStmts[i]))
+		for i := 0; i < len(ctx.stmts); i++ {
+			result = append(result, indentStmt(depth, ctx.stmts[i]))
 		}
-		ctx.effectStmts = []string{}
-
-		if stmtNodeStr == "" {
-			continue
-		}
-
-		result = append(result, indentStmt(depth, stmtNodeStr))
+		ctx.stmts = []string{}
 	}
 
 	return result, nil
 }
 
-func stmt(ctx *transpileContext, node StmtNode, depth int) (string, error) {
+func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	switch stmtNode := node.(type) {
 	case *VarDeclNode:
 		return varDecl(ctx, *stmtNode)
@@ -209,14 +202,21 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) (string, error) {
 		return shortVarDecl(ctx, *stmtNode)
 	case *ExprStmtNode:
 		exprStr, _, err := expr(ctx, stmtNode.X)
-		return exprStr, err
+		if err != nil {
+			return err
+		}
+
+		if exprStr != "" {
+			ctx.stmts = append(ctx.stmts, exprStr)
+		}
+		return nil
 	case *GoStmtNode:
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "spawning tasks not implemented",
 			Node:    node,
 		}
 	case *SendStmtNode:
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
@@ -233,7 +233,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) (string, error) {
 	case *SwitchStmtNode:
 		return switchStmt(ctx, *stmtNode, depth)
 	case *SelectStmtNode:
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
@@ -242,32 +242,33 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) (string, error) {
 	case *ReturnTupleStmtNode:
 		return returnTuple(ctx, *stmtNode)
 	default:
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "unexpected StmtNode type",
 			Node:    node,
 		}
 	}
 }
 
-func varDecl(ctx *transpileContext, node VarDeclNode) (string, error) {
+func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	varType, err := type_(node.Type)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
-		return syncWrap(setVar(node.Name, zeroVal(varType))), nil
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, zeroVal(varType))))
+		return nil
 	}
 
 	initNodeStr, initType, err := expr(ctx, node.Init)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if varType != initType {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
 				varType,
@@ -277,7 +278,8 @@ func varDecl(ctx *transpileContext, node VarDeclNode) (string, error) {
 		}
 	}
 
-	return syncWrap(setVar(node.Name, initNodeStr)), nil
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr)))
+	return nil
 }
 
 func zeroVal(typ string) string {
@@ -297,14 +299,14 @@ func zeroVal(typ string) string {
 	}
 }
 
-func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) (string, error) {
+func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) error {
 	initNodeStr, initType, err := expr(ctx, node.Init)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if initType == "" {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
@@ -312,17 +314,18 @@ func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) (string, error) 
 
 	ctx.varTypes[node.Name] = initType
 
-	return syncWrap(setVar(node.Name, initNodeStr)), nil
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr)))
+	return nil
 }
 
-func assign(ctx *transpileContext, node AssignStmtNode) (string, error) {
+func assign(ctx *transpileContext, node AssignStmtNode) error {
 	rhsNodeStr, rhsType, err := expr(ctx, node.Rhs)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if rhsType == "" {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
@@ -330,27 +333,28 @@ func assign(ctx *transpileContext, node AssignStmtNode) (string, error) {
 
 	ctx.varTypes[node.Lhs] = rhsType
 
-	return syncWrap(setVar(node.Lhs, rhsNodeStr)), nil
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Lhs, rhsNodeStr)))
+	return nil
 }
 
 func shortVarTupleDecl(
 	ctx *transpileContext,
 	node ShortVarTupleDeclNode,
-) (string, error) {
+) error {
 	initNodeStr, initType, err := exprTuple(ctx, node.Init)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if len(initType) == 0 {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
 	}
 
 	if len(initType) != len(node.Names) {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"values count %d on lhs does not match values count %d on rhs",
 				len(node.Names),
@@ -362,27 +366,27 @@ func shortVarTupleDecl(
 
 	for i, name := range node.Names {
 		ctx.varTypes[name] = initType[i]
-		ctx.effectStmts = append(ctx.effectStmts, syncWrap(setVar(name, initNodeStr[i])))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, initNodeStr[i])))
 	}
 
-	return "", nil
+	return nil
 }
 
-func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) (string, error) {
+func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 	rhsNodeStr, rhsType, err := exprTuple(ctx, node.Rhs)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if len(rhsType) == 0 {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
 	}
 
 	if len(rhsType) != len(node.Lhs) {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"values count %d on lhs does not match values count %d on rhs",
 				len(node.Lhs),
@@ -394,20 +398,20 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) (string, error
 
 	for i, name := range node.Lhs {
 		ctx.varTypes[name] = rhsType[i]
-		ctx.effectStmts = append(ctx.effectStmts, syncWrap(setVar(name, rhsNodeStr[i])))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, rhsNodeStr[i])))
 	}
 
-	return "", nil
+	return nil
 }
 
-func return_(ctx *transpileContext, node ReturnStmtNode) (string, error) {
+func return_(ctx *transpileContext, node ReturnStmtNode) error {
 	retNodeStr, retType, err := expr(ctx, node.Result)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if ctx.retType != "" && retType != ctx.retType {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
@@ -417,17 +421,18 @@ func return_(ctx *transpileContext, node ReturnStmtNode) (string, error) {
 		}
 	}
 
-	return retWrap(setVar("__return__", retNodeStr)), nil
+	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return__", retNodeStr)))
+	return nil
 }
 
-func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) (string, error) {
+func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 	var retNodeStrs []string
 	var retTypes []string
 
 	for _, resultNode := range node.Results {
 		retNodeStr, retType, err := expr(ctx, resultNode)
 		if err != nil {
-			return "", err
+			return err
 		}
 
 		retNodeStrs = append(retNodeStrs, retNodeStr)
@@ -436,7 +441,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) (string, error
 
 	retType := strings.Join(retTypes, ",")
 	if ctx.retType != "" && retType != ctx.retType {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
@@ -448,20 +453,20 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) (string, error
 
 	for i, retExpr := range retNodeStrs {
 		varName := fmt.Sprintf("__return_%d__", i)
-		ctx.effectStmts = append(ctx.effectStmts, syncWrap(setVar(varName, retExpr)))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(varName, retExpr)))
 	}
 
-	return "", nil
+	return nil
 }
 
-func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) (string, error) {
+func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 	condNodeStr, condType, err := expr(ctx, node.Cond)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if condType != "bool" {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on expression does not match expected type bool for conditions",
 				condType,
@@ -472,7 +477,7 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) (string, error) {
 
 	yesBodyStr, err := block(ctx, node.Then, depth+1)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	var noBodyStr string
@@ -481,17 +486,18 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) (string, error) {
 	} else {
 		noBodyStr, err = block(ctx, *node.Else, depth+1)
 		if err != nil {
-			return "", err
+			return err
 		}
 	}
 
-	return ifWrap(condNodeStr, yesBodyStr, noBodyStr), nil
+	ctx.stmts = append(ctx.stmts, ifWrap(condNodeStr, yesBodyStr, noBodyStr))
+	return nil
 }
 
-func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) (string, error) {
+func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 	tagNodeStr, tagType, err := expr(ctx, node.Tag)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	var defaultNode *BlockNode
@@ -508,7 +514,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) (string, 
 	if defaultNode != nil {
 		defaultNodeStr, err = block(ctx, *defaultNode, depth+len(caseNodes))
 		if err != nil {
-			return "", err
+			return err
 		}
 	} else {
 		defaultNodeStr = emptyBody()
@@ -521,11 +527,11 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) (string, 
 
 		caseExprNodeStr, caseExprType, err := expr(ctx, caseNode.X)
 		if err != nil {
-			return "", err
+			return err
 		}
 
 		if caseExprType != tagType {
-			return "", &TranspileError{
+			return &TranspileError{
 				Message: fmt.Sprintf(
 					"type %s for case does not match type %s on switch tag",
 					caseExprType,
@@ -543,7 +549,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) (string, 
 			depth+i+1,
 		)
 		if err != nil {
-			return "", err
+			return err
 		}
 
 		var noBodyStr string
@@ -556,10 +562,11 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) (string, 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr)
 	}
 
-	return res, nil
+	ctx.stmts = append(ctx.stmts, res)
+	return nil
 }
 
-func forStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, error) {
+func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	if node.Range != nil {
 		return forRangeStmt(ctx, node, depth)
 	} else if node.Cond != nil {
@@ -569,23 +576,29 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, error)
 	}
 }
 
-func forEverStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, error) {
+func forEverStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
 	after := []string{gotoWrap(labelName)}
 
-	return blockWrap(ctx, node.Body, depth+2, nil, after, labelName)
+	blockStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, labelName)
+	if err != nil {
+		return err
+	}
+
+	ctx.stmts = append(ctx.stmts, blockStr)
+	return nil
 }
 
-func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, error) {
+func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
 
 	condNodeStr, condType, err := expr(ctx, node.Cond)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if condType != "bool" {
-		return "", &TranspileError{
+		return &TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on expression does not match expected type bool for conditions",
 				condType,
@@ -597,25 +610,31 @@ func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, er
 	after := []string{gotoWrap(labelName)}
 	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, "")
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody())
 	before := []string{ifStmt}
-	return blockWrap(ctx, BlockNode{}, depth+1, before, nil, labelName)
+	blockStr, err := blockWrap(ctx, BlockNode{}, depth+1, before, nil, labelName)
+	if err != nil {
+		return err
+	}
+
+	ctx.stmts = append(ctx.stmts, blockStr)
+	return nil
 }
 
-func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, error) {
+func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
 
 	rangeExprNodeStr, rangeExprType, err := expr(ctx, node.Range.X)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	elemType, err := rangeElemType(node, rangeExprType)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	ctx.varTypes[node.Range.Key] = "int"
@@ -636,7 +655,7 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, e
 
 	loopBodyStr, err := blockWrap(ctx, node.Body, depth+3, before, after, "")
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	condStr := lenCompare(getVar(node.Range.Key, "int"), rangeExprNodeStr)
@@ -652,14 +671,20 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) (string, e
 		labelName,
 	)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	outerBefore := []string{
 		syncWrap(setVar(node.Range.Key, "0")),
 		labeledBody,
 	}
-	return blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, "")
+	blockStr, err := blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, "")
+	if err != nil {
+		return err
+	}
+
+	ctx.stmts = append(ctx.stmts, blockStr)
+	return nil
 }
 
 func rangeElemType(node ForStmtNode, type_ string) (string, error) {
@@ -876,7 +901,7 @@ func callExprMaybeTuple(
 		return nil, nil, err
 	}
 
-	ctx.effectStmts = append(ctx.effectStmts, funcCall(node.Fun, args))
+	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, args))
 
 	if len(retVarNames) == 0 {
 		return []string{}, []string{}, nil
@@ -910,7 +935,7 @@ func jsonMarshal(
 
 	args := []string{valueArg, retFunc(retVarNames, retTypes)}
 
-	ctx.effectStmts = append(ctx.effectStmts, funcCall("JsonMarshal", args))
+	ctx.stmts = append(ctx.stmts, funcCall("JsonMarshal", args))
 
 	var getVarExprs []string
 	for i, varName := range retVarNames {
@@ -949,7 +974,7 @@ func jsonUnmarshal(
 	args := []string{dataArg, retFunc(retVarNames, retTypes)}
 
 	funcName := fmt.Sprintf("JsonUnmarshal[%s]", targetType)
-	ctx.effectStmts = append(ctx.effectStmts, funcCall(funcName, args))
+	ctx.stmts = append(ctx.stmts, funcCall(funcName, args))
 
 	var getVarExprs []string
 	for i, varName := range retVarNames {
