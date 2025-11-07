@@ -18,7 +18,7 @@ CREATE TABLE isolates (
     pc INT NOT NULL,
     tick INT NOT NULL CHECK (tick >= 0),
     await TEXT[] NOT NULL DEFAULT '{}',
-    events JSONB NOT NULL DEFAULT '[]'::JSONB,
+    events BYTEA NOT NULL DEFAULT ''::BYTEA,
     status isolate_status NOT NULL,
     error TEXT NOT NULL DEFAULT '',
     subscribed BOOLEAN[] NOT NULL DEFAULT '{}',
@@ -29,7 +29,7 @@ CREATE TABLE isolates (
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
 
     CONSTRAINT await_only_for_awaiting CHECK (
-        (status IN ('done', 'error') AND array_length(await, 1) IS NULL AND events = '[]'::JSONB) OR
+        (status IN ('done', 'error') AND array_length(await, 1) IS NULL AND events = ''::BYTEA) OR
         (status = 'awaiting')
     ),
 

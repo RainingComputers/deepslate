@@ -5,7 +5,6 @@ import (
 	"context"
 	"embed"
 	"encoding/gob"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -123,15 +122,38 @@ func serEvents(events []dupher.Event) ([]byte, error) {
 		events = []dupher.Event{}
 	}
 
-	eventsSer, err := json.Marshal(events)
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	err := enc.Encode(events)
 	if err != nil {
 		return nil, &dupher.PlatformError{
-			Message: "error marshaling events",
+			Message: "error encoding events",
 			Err:     err,
 		}
 	}
 
-	return eventsSer, nil
+	return buf.Bytes(), nil
+}
+
+func deserEvents(eventsSer []byte) ([]dupher.Event, error) {
+	var events []dupher.Event
+	if len(eventsSer) > 0 {
+		buf := bytes.NewReader(eventsSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&events)
+		if err != nil {
+			return nil, &dupher.PlatformError{
+				Message: "error decoding events",
+				Err:     err,
+			}
+		}
+	}
+
+	if events == nil {
+		events = []dupher.Event{}
+	}
+
+	return events, nil
 }
 
 func serCtx(ctx dupher.Context) ([]byte, error) {
@@ -217,7 +239,7 @@ func (p Postgres) Create(
 			INSERT INTO isolates
 				(id, name, program, pc, tick, await, events, status, error, subscribed, lock, attempt, context)
 			SELECT
-				$1, $2, $3, $4, $5, $6::TEXT[], $7::JSONB, $8::isolate_status, $9::TEXT,
+				$1, $2, $3, $4, $5, $6::TEXT[], $7::BYTEA, $8::isolate_status, $9::TEXT,
 				array_make_bool($6::TEXT[]),
 				array_make_bool($6::TEXT[]),
 				array_make_int($6::TEXT[]),
@@ -278,7 +300,7 @@ func (p Postgres) Update(
 			pc = $4,
 			tick = $3,
 			await = $5::TEXT[],
-			events = $6::JSONB,
+			events = $6::BYTEA,
 			status = $7::isolate_status,
 			error = $8::TEXT,
 			subscribed = array_make_bool($5::TEXT[]),
@@ -374,47 +396,6 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 	return value, nil
 }
 
-func unmarshalEvents(data []byte) ([]dupher.Event, error) {
-	var eventsSer []json.RawMessage
-	if err := json.Unmarshal(data, &eventsSer); err != nil {
-		return nil, err
-	}
-
-	events := make([]dupher.Event, 0, len(eventsSer))
-
-	for _, raw := range eventsSer {
-		var typeCheck map[string]any
-		if err := json.Unmarshal(raw, &typeCheck); err != nil {
-			return nil, err
-		}
-
-		if _, hasExpire := typeCheck["expire"]; hasExpire {
-			var timerEvent dupher.TimerEvent
-			if err := json.Unmarshal(raw, &timerEvent); err != nil {
-				return nil, err
-			}
-
-			events = append(events, timerEvent)
-		} else if _, hasData := typeCheck["data"]; hasData {
-			var httpRequestEvent dupher.HttpRequestEvent
-			if err := json.Unmarshal(raw, &httpRequestEvent); err != nil {
-				return nil, err
-			}
-
-			events = append(events, httpRequestEvent)
-		} else {
-			var httpListenEvent dupher.HttpListenEvent
-			if err := json.Unmarshal(raw, &httpListenEvent); err != nil {
-				return nil, err
-			}
-
-			events = append(events, httpListenEvent)
-		}
-	}
-
-	return events, nil
-}
-
 func isSubscribed(
 	event dupher.Event,
 	key string,
@@ -448,10 +429,10 @@ func match(rows pgx.Rows, key string) ([]targetMatch, error) {
 			continue
 		}
 
-		events, err := unmarshalEvents(eventsSer)
+		events, err := deserEvents(eventsSer)
 		if err != nil {
 			log.Printf(
-				"error unmarshaling events array for isolate %d: %v",
+				"error decoding events array for isolate %d: %v",
 				isolateID,
 				err,
 			)
@@ -723,4 +704,10 @@ func (p Postgres) Listen(
 	go server(httpServer, platformCh, shutdownCtx)
 
 	return platformCh, nil
+}
+
+func init() {
+	gob.Register(dupher.HttpRequestEvent{})
+	gob.Register(dupher.HttpListenEvent{})
+	gob.Register(dupher.TimerEvent{})
 }
