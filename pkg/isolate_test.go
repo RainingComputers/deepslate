@@ -3,6 +3,7 @@ package dupher_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	du "github.com/RainingComputers/dupher/pkg"
 )
@@ -136,7 +137,7 @@ func TestIsolate(t *testing.T) {
 		{
 			name: "sleep and notify",
 			prog: du.Program(du.Body(
-				du.Sleep(func(ctx du.Context) string { return "1s" }),
+				du.Sleep(func(ctx du.Context) time.Duration { return time.Second }),
 				du.Sync(func(ctx du.Context) { ctx.SetVar("done", true) }),
 			)),
 			steps: []testStep{
@@ -154,7 +155,7 @@ func TestIsolate(t *testing.T) {
 			prog: du.Program(du.Body(
 				du.Await(
 					func(ctx du.Context) (du.Event, error) {
-						return du.TimerEvent{Expire: "2s"}, nil
+						return du.TimerEvent{Id: "timer1", Expire: 2000}, nil
 					},
 					func(ctx du.Context, notify du.EventNotify) error {
 						ctx.SetVar("triggered", true)
@@ -223,7 +224,7 @@ func TestIsolate(t *testing.T) {
 			prog: du.Program(du.Body(
 				du.Await(
 					func(ctx du.Context) (du.Event, error) {
-						return du.TimerEvent{Expire: "1s"}, nil
+						return du.TimerEvent{Id: "timer2", Expire: 1000}, nil
 					},
 					func(ctx du.Context, notify du.EventNotify) error {
 						return fmt.Errorf("trigger failed")
@@ -243,8 +244,11 @@ func TestIsolate(t *testing.T) {
 			name: "complex workflow with sleep and goto",
 			prog: du.Program(du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("counter", 0) }),
-				du.BodyLabeled("loop",
-					du.Sleep(func(ctx du.Context) string { return "100ms" }),
+				du.BodyLabeled(
+					"loop",
+					du.Sleep(
+						func(ctx du.Context) time.Duration { return 100 * time.Millisecond },
+					),
 					du.Sync(func(ctx du.Context) {
 						ctx.SetVar("counter", ctx.GetVar("counter").(int)+1)
 					}),

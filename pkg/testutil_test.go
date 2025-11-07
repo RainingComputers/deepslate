@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -264,7 +265,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 }
 
 func runIsolateTest(t *testing.T, tt isolateTestCase) {
-	ctx := du.NewContext()
+	ctx := NewTestContext()
 	instr := du.Compile(tt.prog)
 	iso := du.NewIsolate(ctx, instr, 0, 0)
 
@@ -778,6 +779,7 @@ func run() error {
 		httpAddr,
 		50,
 		5,
+		100,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to create platform: %%w", err)
@@ -970,4 +972,32 @@ func createIsolate(
 	}
 
 	time.Sleep(200 * time.Millisecond)
+}
+
+type TestContext struct {
+	Vars map[string]any
+}
+
+func (tc *TestContext) SetVar(name string, value any) {
+	tc.Vars[name] = value
+}
+
+func (tc *TestContext) GetVar(name string) any {
+	return tc.Vars[name]
+}
+
+func (tc *TestContext) CreateChannel(args ...any) string {
+	panic("channels are not implemented")
+}
+
+func (tc *TestContext) GenKey() string {
+	return strconv.FormatInt(time.Now().UnixNano(), 10)
+}
+
+func (tc *TestContext) MillisNow() int64 {
+	return time.Now().UnixMilli()
+}
+
+func NewTestContext() du.Context {
+	return &TestContext{Vars: make(map[string]any)}
 }

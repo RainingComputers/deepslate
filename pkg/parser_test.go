@@ -766,6 +766,26 @@ func TestExpressions(t *testing.T) {
 			want:  &du.BasicLitNode{Kind: du.LIT_BOOL, Value: "false"},
 		},
 		{
+			name:  "duration literal time.Second",
+			input: "time.Second",
+			want:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Second"},
+		},
+		{
+			name:  "duration literal time.Millisecond",
+			input: "time.Millisecond",
+			want:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Millisecond"},
+		},
+		{
+			name:  "duration literal time.Minute",
+			input: "time.Minute",
+			want:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Minute"},
+		},
+		{
+			name:  "duration literal time.Hour",
+			input: "time.Hour",
+			want:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Hour"},
+		},
+		{
 			name:  "binary expr add",
 			input: "x + y",
 			want: &du.BinaryExprNode{
@@ -1047,6 +1067,24 @@ func TestExpressions(t *testing.T) {
 				Y:  &du.IdentNode{Name: "x"},
 			},
 		},
+		{
+			name:  "duration multiplication int * time.Duration",
+			input: "5 * time.Second",
+			want: &du.BinaryExprNode{
+				X:  &du.BasicLitNode{Kind: du.LIT_INT, Value: "5"},
+				Op: "*",
+				Y:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Second"},
+			},
+		},
+		{
+			name:  "duration multiplication time.Duration * int",
+			input: "time.Millisecond * 100",
+			want: &du.BinaryExprNode{
+				X:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Millisecond"},
+				Op: "*",
+				Y:  &du.BasicLitNode{Kind: du.LIT_INT, Value: "100"},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -1104,6 +1142,11 @@ func TestAllTypes(t *testing.T) {
 			name:  "sync.WaitGroup type",
 			input: "sync.WaitGroup",
 			want:  &du.BasicTypeNode{Name: "sync.WaitGroup"},
+		},
+		{
+			name:  "time.Duration type",
+			input: "time.Duration",
+			want:  &du.BasicTypeNode{Name: "time.Duration"},
 		},
 		{
 			name:  "channel type",

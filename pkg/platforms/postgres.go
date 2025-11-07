@@ -3,32 +3,70 @@ package platforms
 import (
 	"bytes"
 	"context"
-	"embed"
 	"encoding/gob"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
-	"github.com/amacneil/dbmate/v2/pkg/dbmate"
-	_ "github.com/amacneil/dbmate/v2/pkg/driver/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dupher "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms/migrations/postgres"
 )
-
-//go:embed migrations/postgres/*.sql
-var fs embed.FS
 
 type Postgres struct {
 	pool     *pgxpool.Pool
 	addr     string
 	interval uint
 	limit    uint
+	timerRes uint
+}
+
+type PostgresContext struct {
+	Vars map[string]any
+	pool *pgxpool.Pool
+}
+
+func (pc *PostgresContext) SetVar(name string, value any) {
+	pc.Vars[name] = value
+}
+
+func (pc *PostgresContext) GetVar(name string) any {
+	return pc.Vars[name]
+}
+
+func (pc *PostgresContext) CreateChannel(args ...any) string {
+	panic("channels are not implemented")
+}
+
+func (pc *PostgresContext) GenKey() string {
+	conn, err := pc.pool.Acquire(context.Background())
+	if err != nil {
+		panic(&dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		})
+	}
+	defer conn.Release()
+
+	var id uint
+	err = conn.QueryRow(context.Background(), `SELECT nextval('get_key_seq')`).Scan(&id)
+	if err != nil {
+		panic(&dupher.PlatformError{
+			Message: "error generating key from sequence",
+			Err:     err,
+		})
+	}
+
+	return fmt.Sprintf("%d", id)
+}
+
+func (pc *PostgresContext) MillisNow() int64 {
+	return time.Now().UnixMilli()
 }
 
 func NewPostgres(
@@ -36,6 +74,7 @@ func NewPostgres(
 	addr string,
 	interval uint,
 	limit uint,
+	timerRes uint,
 ) (dupher.Platform, error) {
 	pool, err := pgxpool.New(context.Background(), dburl)
 	if err != nil {
@@ -45,36 +84,24 @@ func NewPostgres(
 		}
 	}
 
-	err = migrations(dburl)
+	err = postgres.RunMigrations(dburl)
 	if err != nil {
 		return Postgres{}, err
 	}
 
-	return Postgres{pool: pool, addr: addr, interval: interval, limit: limit}, nil
-}
-
-func migrations(dburl string) error {
-	u, err := url.Parse(dburl)
-	if err != nil {
-		return &dupher.PlatformError{Message: "error parsing database URL", Err: err}
-	}
-
-	db := dbmate.New(u)
-	db.FS = fs
-	db.MigrationsDir = []string{"migrations/postgres"}
-
-	err = db.CreateAndMigrate()
-	if err != nil {
-		return &dupher.PlatformError{Message: "error running migrations", Err: err}
-	}
-
-	return nil
+	return Postgres{
+		pool:     pool,
+		addr:     addr,
+		interval: interval,
+		limit:    limit,
+		timerRes: timerRes,
+	}, nil
 }
 
 func (p Postgres) Allocate() (uint, dupher.Context, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return 0, dupher.Context{}, &dupher.PlatformError{
+		return 0, nil, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -85,13 +112,13 @@ func (p Postgres) Allocate() (uint, dupher.Context, error) {
 	err = conn.QueryRow(context.Background(), `SELECT nextval('isolate_id_seq')`).
 		Scan(&id)
 	if err != nil {
-		return 0, dupher.Context{}, &dupher.PlatformError{
+		return 0, nil, &dupher.PlatformError{
 			Message: "error generating new isolate ID",
 			Err:     err,
 		}
 	}
 
-	ctx := dupher.NewContext()
+	ctx := &PostgresContext{Vars: make(map[string]any), pool: p.pool}
 
 	return id, ctx, nil
 }
@@ -157,9 +184,16 @@ func deserEvents(eventsSer []byte) ([]dupher.Event, error) {
 }
 
 func serCtx(ctx dupher.Context) ([]byte, error) {
+	pgCtx, ok := ctx.(*PostgresContext)
+	if !ok {
+		return nil, &dupher.PlatformError{
+			Message: "context is not a PostgresContext",
+		}
+	}
+
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(ctx)
+	err := enc.Encode(pgCtx.Vars)
 	if err != nil {
 		return nil, &dupher.PlatformError{
 			Message: "error encoding context",
@@ -170,25 +204,21 @@ func serCtx(ctx dupher.Context) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func deserCtx(ctxSer []byte) (dupher.Context, error) {
-	var ctx dupher.Context
+func deserCtx(ctxSer []byte, pool *pgxpool.Pool) (dupher.Context, error) {
+	vars := make(map[string]any)
 	if len(ctxSer) > 0 {
 		buf := bytes.NewReader(ctxSer)
 		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&ctx)
+		err := dec.Decode(&vars)
 		if err != nil {
-			return dupher.Context{}, &dupher.PlatformError{
+			return nil, &dupher.PlatformError{
 				Message: "error decoding context",
 				Err:     err,
 			}
 		}
 	}
 
-	if ctx.Vars == nil {
-		ctx.Vars = make(map[string]any)
-	}
-
-	return ctx, nil
+	return &PostgresContext{Vars: vars, pool: pool}, nil
 }
 
 func serErr(err error) string {
@@ -328,7 +358,7 @@ func (p Postgres) Update(
 func (p Postgres) Read(id uint) (int, int, string, dupher.Context, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
-		return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
+		return 0, 0, "", nil, &dupher.PlatformError{
 			Message: "error acquiring connection from pool",
 			Err:     err,
 		}
@@ -344,15 +374,15 @@ func (p Postgres) Read(id uint) (int, int, string, dupher.Context, error) {
 		WHERE id = $1
 	`, id).Scan(&pc, &tick, &program, &ctxSer)
 	if err != nil {
-		return 0, 0, "", dupher.Context{}, &dupher.PlatformError{
+		return 0, 0, "", nil, &dupher.PlatformError{
 			Message: fmt.Sprintf("error reading isolate %d", id),
 			Err:     err,
 		}
 	}
 
-	ctx, err := deserCtx(ctxSer)
+	ctx, err := deserCtx(ctxSer, p.pool)
 	if err != nil {
-		return 0, 0, "", dupher.Context{}, err
+		return 0, 0, "", nil, err
 	}
 
 	return pc, tick, program, ctx, nil
@@ -381,13 +411,13 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 		}
 	}
 
-	ctx, err := deserCtx(ctxSer)
+	ctx, err := deserCtx(ctxSer, p.pool)
 	if err != nil {
 		return nil, err
 	}
 
-	value, exists := ctx.Vars[var_]
-	if !exists {
+	value := ctx.GetVar(var_)
+	if value == nil {
 		return nil, &dupher.PlatformError{
 			Message: fmt.Sprintf("variable %s not found in isolate %s", var_, name),
 		}
@@ -486,6 +516,30 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 	return match(rows, key)
 }
 
+func notify(
+	matches []targetMatch,
+	platformCh chan dupher.PlatformNotification,
+	createNotify func(targetMatch) dupher.EventNotify,
+) {
+	var wg sync.WaitGroup
+	wg.Add(len(matches))
+
+	for _, match := range matches {
+		notifyEvent := createNotify(match)
+
+		ack := func(err error) {
+			defer wg.Done()
+			if err != nil {
+				log.Printf("worker error: %v", err)
+			}
+		}
+
+		platformCh <- dupher.PlatformNotification{Ack: ack, Notify: notifyEvent}
+	}
+
+	wg.Wait()
+}
+
 func (p Postgres) request(
 	platformCh chan dupher.PlatformNotification,
 	w http.ResponseWriter,
@@ -499,41 +553,48 @@ func (p Postgres) request(
 	}
 	defer r.Body.Close()
 
-	requestURL := r.URL.Path
+	key := r.URL.Path
 	if r.URL.RawQuery != "" {
-		requestURL = requestURL + "?" + r.URL.RawQuery
+		key = key + "?" + r.URL.RawQuery
 	}
 
-	matches, err := p.target(requestURL)
+	matches, err := p.target(key)
 	if err != nil {
 		log.Printf("target error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	var wg sync.WaitGroup
-	wg.Add(len(matches))
-
-	for _, match := range matches {
-		notify := dupher.HttpListenEventNotify{
+	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
+		return dupher.HttpListenEventNotify{
 			Targ:     match.target,
 			Idx:      match.index,
 			Response: response,
 			Err:      "",
 		}
+	})
 
-		ack := func(err error) {
-			defer wg.Done()
-			if err != nil {
-				log.Printf("worker error: %v", err)
-			}
-		}
+	w.WriteHeader(http.StatusOK)
+}
 
-		platformCh <- dupher.PlatformNotification{Ack: ack, Notify: notify}
+func (p Postgres) timer(
+	platformCh chan dupher.PlatformNotification,
+	id string,
+) {
+	key := id
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("target error: %v", err)
+		return
 	}
 
-	wg.Wait()
-	w.WriteHeader(http.StatusOK)
+	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
+		return dupher.TimerEventNotify{
+			Targ: match.target,
+			Idx:  match.index,
+		}
+	})
 }
 
 type pollUpdate struct {
@@ -696,6 +757,10 @@ func (p Postgres) Listen(
 		Addr:    p.addr,
 		Handler: mux,
 	}
+
+	timers := PostgresTimers{p.pool, p.limit, p.timerRes}
+
+	timers.Listen(parallelism, shutdownCtx, func(id string) { p.timer(platformCh, id) })
 
 	for range parallelism {
 		go poller(p, shutdownCtx)

@@ -781,6 +781,9 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 		litType = "float64"
 	case LIT_BOOL:
 		litType = "bool"
+	case LIT_DURATION:
+		litType = "time.Duration"
+		return node.Value, litType, nil
 	default:
 		return "", "", &TranspileError{
 			Message: "unexpected BasicLitNode type",
@@ -800,6 +803,11 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 	yStr, yType, err := expr(ctx, node.Y)
 	if err != nil {
 		return "", "", err
+	}
+
+	if node.Op == "*" &&
+		((xType == "int" && yType == "time.Duration") || (xType == "time.Duration" && yType == "int")) {
+		return binaryOp(xStr, node.Op, yStr), "time.Duration", nil
 	}
 
 	if xType != yType {
@@ -877,7 +885,7 @@ func callExprMaybeTuple(
 	funcArgTypes := map[string][]string{
 		"HttpListen":    {"string", "string"},
 		"HttpRequest":   {"string", "string", "map[string]string", "[]byte"},
-		"Sleep":         {"string"},
+		"Sleep":         {"time.Duration"},
 		"JsonUnmarshal": {"[]byte"},
 	}
 

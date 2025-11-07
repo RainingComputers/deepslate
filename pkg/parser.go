@@ -345,7 +345,7 @@ func (p *Parser) parseIdentType() (TypeNode, error) {
 		name += p.token.Text
 		p.next()
 
-		if name == "sync.Mutex" || name == "sync.WaitGroup" {
+		if name == "sync.Mutex" || name == "sync.WaitGroup" || name == "time.Duration" {
 			return &BasicTypeNode{
 				Name:     name,
 				Position: pos,
@@ -1308,6 +1308,10 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 			return nil, err
 		}
 
+		if ident.Name == "time" && p.peek() == DOT {
+			return p.parseDurationLiteral(ident.Position, ident.Line, ident.Col)
+		}
+
 		if ident.Name == "JsonMarshal" && p.peek() == OPEN_PAREN {
 			return p.parseJsonMarshal(ident.Position, ident.Line, ident.Col)
 		}
@@ -1317,24 +1321,7 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		}
 
 		if p.peek() == OPEN_PAREN {
-			p.next()
-			args, err := p.parseArgs()
-			if err != nil {
-				return nil, err
-			}
-
-			err = p.expect(CLOSE_PAREN)
-			if err != nil {
-				return nil, err
-			}
-
-			return &CallExprNode{
-				Fun:      ident.Name,
-				Args:     args,
-				Position: ident.Position,
-				Line:     ident.Line,
-				Col:      ident.Col,
-			}, nil
+			return p.parseCallExpr(ident.Name, ident.Position, ident.Line, ident.Col)
 		}
 
 		return ident, nil
@@ -1342,6 +1329,51 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	default:
 		return nil, p.error(fmt.Sprintf("unexpected token '%s'", p.token.Text))
 	}
+}
+
+func (p *Parser) parseDurationLiteral(pos, line, col int) (ExprNode, error) {
+	p.next()
+
+	if p.peek() != IDENT {
+		return nil, p.error("expected duration unit after time.")
+	}
+
+	unit := p.token.Text
+	if unit != "Second" && unit != "Millisecond" && unit != "Minute" && unit != "Hour" {
+		return nil, p.error(fmt.Sprintf("unknown duration unit: time.%s", unit))
+	}
+
+	p.next()
+
+	return &BasicLitNode{
+		Kind:     LIT_DURATION,
+		Value:    "time." + unit,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseCallExpr(name string, pos, line, col int) (ExprNode, error) {
+	p.next()
+
+	args, err := p.parseArgs()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &CallExprNode{
+		Fun:      name,
+		Args:     args,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseMakeExpr() (ExprNode, error) {

@@ -444,6 +444,7 @@ const (
 	LIT_FLOAT
 	LIT_STRING
 	LIT_BOOL
+	LIT_DURATION
 )
 
 func (b BasicLitNode) Loc() (int, int, int) {

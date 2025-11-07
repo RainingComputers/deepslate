@@ -1,5 +1,7 @@
 package stdlib
 
+import "time"
+
 func HttpListen(
 	method string,
 	url string,
@@ -16,7 +18,7 @@ func HttpRequest(
 	panic("this is a stub function only to be used in .dupher.go files")
 }
 
-func Sleep(duration string) {
+func Sleep(duration time.Duration) {
 	panic("this is a stub function only to be used in .dupher.go files")
 }
 

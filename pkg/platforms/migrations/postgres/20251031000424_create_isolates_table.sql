@@ -2,6 +2,7 @@
 CREATE TYPE isolate_status AS ENUM ('awaiting', 'done', 'error');
 
 CREATE SEQUENCE isolate_id_seq START 1;
+CREATE SEQUENCE get_key_seq START 1;
 
 CREATE FUNCTION array_make_bool(arr TEXT[]) RETURNS BOOLEAN[] AS $$
     SELECT ARRAY_FILL(false, ARRAY[COALESCE(array_length(arr, 1), 0)])::BOOLEAN[];
@@ -47,5 +48,6 @@ CREATE INDEX idx_isolates_lock ON isolates USING GIN(lock);
 DROP TABLE isolates;
 DROP FUNCTION array_make_int;
 DROP FUNCTION array_make_bool;
+DROP SEQUENCE get_key_seq;
 DROP SEQUENCE isolate_id_seq;
 DROP TYPE isolate_status;

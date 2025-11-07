@@ -125,7 +125,7 @@ func EffectFunctions() {
 	data, err = HttpRequest("POST", "http://api.com", nil, data)
 	_ = data
 	_ = err
-	Sleep("5s")
+	Sleep(5 * time.Second)
 }
 `,
 			want: `package main
@@ -144,7 +144,7 @@ func EffectFunctions() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_34_1__")))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.ErrCast(ctx.GetVar("err")))) }),
-		du.Sleep(func(ctx du.Context) string { return "5s" }),
+		du.Sleep(func(ctx du.Context) time.Duration { return ((5) * (time.Second)) }),
 	))
 }
 `,
@@ -624,7 +624,7 @@ func TypeMismatchVar() {
 			name: "rhs has no value - short var decl",
 			input: `package main
 func RhsNoValue() {
-	x := Sleep("5s")
+	x := Sleep(5 * time.Second)
 }
 `,
 			expectedError: "rhs has no value",
@@ -634,7 +634,7 @@ func RhsNoValue() {
 			input: `package main
 func AssignNoValue() {
 	var x int
-	x = Sleep("5s")
+	x = Sleep(5 * time.Second)
 }
 `,
 			expectedError: "rhs has no value",
