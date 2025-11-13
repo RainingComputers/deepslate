@@ -14,13 +14,6 @@ type Context interface {
 	MillisNow() int64
 }
 
-func ErrCast(v any) error {
-	if v == nil {
-		return nil
-	}
-	return v.(error)
-}
-
 type Event interface{ Key() string }
 type HttpRequestEvent struct {
 	Method  string
@@ -125,6 +118,14 @@ func Program(body Block) ProgramBlock {
 	return ProgramBlock{body: body}
 }
 
+func ErrCast(v any) error {
+	if v == nil {
+		return nil
+	}
+
+	return v.(error)
+}
+
 func HttpListen(
 	method func(Context) string,
 	url func(Context) string,
@@ -187,6 +188,7 @@ func Sleep(duration func(Context) time.Duration) AwaitBlock {
 			dur := duration(ctx)
 			expire := dur.Milliseconds() + ctx.MillisNow()
 			key := ctx.GenKey()
+
 			return TimerEvent{Id: key, Expire: uint64(expire)}, nil
 		},
 		func(ctx Context, notify EventNotify) error {

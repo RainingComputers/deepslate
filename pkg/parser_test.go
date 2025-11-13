@@ -1524,6 +1524,30 @@ func TestParseErrors(t *testing.T) {
 			wantErrMsg:  "unexpected token",
 			wantErrLine: 3,
 		},
+		{
+			name:        "expected func declaration at top level",
+			input:       "package main\nvar x int",
+			wantErrMsg:  "expected func declaration",
+			wantErrLine: 2,
+		},
+		{
+			name:        "expected = or := after identifier list",
+			input:       "package main\nfunc test() {\na, b\n}",
+			wantErrMsg:  "expected = or := after identifier list",
+			wantErrLine: 4,
+		},
+		{
+			name:        "expected duration unit after time.",
+			input:       "package main\nfunc test() {\ntime. + x\n}",
+			wantErrMsg:  "expected duration unit after time.",
+			wantErrLine: 3,
+		},
+		{
+			name:        "unknown duration unit",
+			input:       "package main\nfunc test() {\ntime.InvalidUnit\n}",
+			wantErrMsg:  "unknown duration unit",
+			wantErrLine: 3,
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {

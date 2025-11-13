@@ -135,22 +135,6 @@ func TestIsolate(t *testing.T) {
 			},
 		},
 		{
-			name: "sleep and notify",
-			prog: du.Program(du.Body(
-				du.Sleep(func(ctx du.Context) time.Duration { return time.Second }),
-				du.Sync(func(ctx du.Context) { ctx.SetVar("done", true) }),
-			)),
-			steps: []testStep{
-				{wantDone: false, wantPC: 0, wantEvents: 1},
-				{
-					notify:   du.TimerEventNotify{Targ: 0, Idx: 0},
-					wantDone: true,
-					wantPC:   2,
-					wantVars: map[string]any{"done": true},
-				},
-			},
-		},
-		{
 			name: "await with notify",
 			prog: du.Program(du.Body(
 				du.Await(

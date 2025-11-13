@@ -18,6 +18,18 @@ func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isol
 	}
 }
 
+func (i *Isolate) Pc() int {
+	return i.pc
+}
+
+func (i *Isolate) Tick() int {
+	return i.tick
+}
+
+func (i *Isolate) Context() Context {
+	return i.context
+}
+
 func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
 	if notify != nil {
 		err := i.notify(notify)
@@ -165,16 +177,4 @@ func (i *Isolate) notifyMaybePanic(notify EventNotify) error {
 
 	i.pc++
 	return nil
-}
-
-func (i *Isolate) Pc() int {
-	return i.pc
-}
-
-func (i *Isolate) Tick() int {
-	return i.tick
-}
-
-func (i *Isolate) Context() Context {
-	return i.context
 }
