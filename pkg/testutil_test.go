@@ -553,7 +553,7 @@ func spawnBinary(
 
 func startPostgres(ctx context.Context) (*postgres.PostgresContainer, string, error) {
 	pg, err := postgres.Run(ctx,
-		"postgres:16-alpine",
+		"postgres:18-alpine",
 		postgres.WithDatabase("testdb"),
 		postgres.WithUsername("postgres"),
 		postgres.WithPassword("testpass"),

@@ -5,8 +5,13 @@ import (
 )
 
 type PlatformNotification struct {
-	Ack    func(err error)
-	Notify EventNotify
+	Ack     func(err error)
+	Notify  EventNotify
+	ID      uint
+	PC      int
+	Tick    int
+	Program string
+	Ctx     Context
 }
 
 type Platform interface {
@@ -20,7 +25,6 @@ type Platform interface {
 		allocid uint,
 		ctx Context,
 	) (uint, bool, error)
-	Read(id uint) (int, int, string, Context, error)
 	Get(name string, var_ string) (any, error)
 	Update(
 		pc int,
@@ -47,25 +51,21 @@ func worker(
 	for {
 		select {
 		case notification := <-platformCh:
-			id := notification.Notify.target()
-			pc, curr_tick, program, ctx, err := platform.Read(
-				notification.Notify.target(),
+			isolate := NewIsolate(
+				notification.Ctx,
+				programs[notification.Program],
+				notification.PC,
+				notification.Tick,
 			)
-			if err != nil {
-				notification.Ack(err)
-				continue
-			}
-
-			isolate := NewIsolate(ctx, programs[program], pc, curr_tick)
 			events, isolateErr := isolate.Run(notification.Notify)
 
-			err = platform.Update(
+			err := platform.Update(
 				isolate.Pc(),
-				curr_tick,
+				notification.Tick,
 				isolate.Tick(),
 				events,
 				isolateErr,
-				id,
+				notification.ID,
 				isolate.Context(),
 			)
 			notification.Ack(err)
