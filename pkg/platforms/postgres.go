@@ -9,7 +9,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
@@ -395,20 +394,6 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 	return value, nil
 }
 
-func isSubscribed(
-	event dupher.Event,
-	key string,
-	idx int,
-	subscribed []bool,
-	locks []bool,
-) bool {
-	return event.Key() == key &&
-		idx < len(subscribed) &&
-		subscribed[idx] &&
-		idx < len(locks) &&
-		!locks[idx]
-}
-
 type targetMatch struct {
 	target  uint
 	index   uint
@@ -423,14 +408,13 @@ func match(rows pgx.Rows, key string, pool *pgxpool.Pool) ([]targetMatch, error)
 
 	for rows.Next() {
 		var isolateID uint
+		var idx int
 		var eventsSer []byte
-		var subscribed []bool
-		var locks []bool
 		var pc, tick int
 		var program string
 		var ctxSer []byte
 
-		if err := rows.Scan(&isolateID, &eventsSer, &subscribed, &locks, &pc, &tick, &program, &ctxSer); err != nil {
+		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
@@ -443,28 +427,22 @@ func match(rows pgx.Rows, key string, pool *pgxpool.Pool) ([]targetMatch, error)
 
 		events, err := deserEvents(eventsSer)
 		if err != nil {
-			log.Printf(
-				"error decoding events array for isolate %d: %v",
-				isolateID,
-				err,
-			)
+			log.Printf("error decoding events array for isolate %d: %v", isolateID, err)
 			continue
 		}
 
-		for idx, event := range events {
-			if isSubscribed(event, key, idx, subscribed, locks) {
-				matches = append(
-					matches,
-					targetMatch{
-						target:  isolateID,
-						index:   uint(idx),
-						pc:      pc,
-						tick:    tick,
-						program: program,
-						ctx:     ctx,
-					},
-				)
-			}
+		if idx < len(events) && events[idx].Key() == key {
+			matches = append(
+				matches,
+				targetMatch{
+					target:  isolateID,
+					index:   uint(idx),
+					pc:      pc,
+					tick:    tick,
+					program: program,
+					ctx:     ctx,
+				},
+			)
 		}
 	}
 
@@ -489,10 +467,20 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 	defer conn.Release()
 
 	rows, err := conn.Query(context.Background(), `
-		SELECT id, events, subscribed, lock, pc, tick, program, context
+		SELECT
+			isolates.id,
+			idx - 1 AS idx,
+			isolates.events,
+			isolates.pc,
+			isolates.tick,
+			isolates.program,
+			isolates.context
 		FROM isolates
+		CROSS JOIN LATERAL generate_subscripts(isolates.subscribed, 1) AS idx
 		WHERE status = 'awaiting'
 			AND $1 = ANY(await)
+			AND isolates.subscribed[idx] = true
+			AND isolates.lock[idx] = false
 	`, key)
 	if err != nil {
 		return nil, &dupher.PlatformError{
@@ -606,11 +594,13 @@ type pollUpdate struct {
 
 func createTimer(
 	event dupher.TimerEvent,
+	id uint,
+	idx int,
 	timers PostgresTimers,
 ) (bool, dupher.EventNotify) {
 	err := timers.Create(event.Id, uint(event.Expire))
 	if err != nil {
-		log.Printf("error creating timer for isolate %d index %d: %v", err)
+		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
 		return false, nil
 	}
 	return true, nil
@@ -623,7 +613,12 @@ func makeRequest(
 ) (bool, dupher.EventNotify) {
 	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
 	if err != nil {
-		log.Printf("error creating http request for isolate %d index %d: %v", err)
+		log.Printf(
+			"error creating http request for isolate %d index %d: %v",
+			id,
+			idx,
+			err,
+		)
 		return false, nil
 	}
 
@@ -669,7 +664,8 @@ func subscribe(
 		if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
 			subscribed, eventNotify = createTimer(
 				timerEvent,
-
+				update.id,
+				update.idx,
 				timers,
 			)
 		}
@@ -711,19 +707,6 @@ func subscribe(
 	}
 }
 
-func isAcquired(
-	events []dupher.Event,
-	idx int,
-	subscribed []bool,
-	acquired []int,
-) bool {
-	if idx >= len(events) || idx >= len(subscribed) || subscribed[idx] {
-		return false
-	}
-
-	return slices.Contains(acquired, idx)
-}
-
 func poll(
 	rows pgx.Rows,
 	conn *pgxpool.Conn,
@@ -735,14 +718,12 @@ func poll(
 
 	for rows.Next() {
 		var id uint
+		var idx int
 		var eventsSer []byte
-		var subscribed []bool
-		var lock []bool
 		var pc, tick int
 		var program string
 		var ctxSer []byte
-		var acquired []int
-		if err := rows.Scan(&id, &eventsSer, &subscribed, &lock, &pc, &tick, &program, &ctxSer, &acquired); err != nil {
+		if err := rows.Scan(&id, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
@@ -759,22 +740,18 @@ func poll(
 			continue
 		}
 
-		for _, idx := range acquired {
-			if isAcquired(events, idx, subscribed, acquired) {
-				updates = append(
-					updates,
-					pollUpdate{
-						id:      id,
-						idx:     idx,
-						event:   events[idx],
-						pc:      pc,
-						tick:    tick,
-						program: program,
-						ctx:     ctx,
-					},
-				)
-			}
-		}
+		updates = append(
+			updates,
+			pollUpdate{
+				id:      id,
+				idx:     idx,
+				event:   events[idx],
+				pc:      pc,
+				tick:    tick,
+				program: program,
+				ctx:     ctx,
+			},
+		)
 	}
 
 	if err := rows.Err(); err != nil {
@@ -800,40 +777,53 @@ func poller(
 		defer conn.Release()
 
 		rows, err := conn.Query(context.Background(), `
-			UPDATE isolates
-			SET
-				lock = (
-					SELECT array_agg(
-						CASE
-							WHEN lock[i] = FALSE THEN TRUE
-							ELSE lock[i]
-						END
+			WITH updated AS (
+				UPDATE isolates
+				SET
+					lock = (
+						SELECT array_agg(
+							CASE
+								WHEN lock[i] = FALSE THEN TRUE
+								ELSE lock[i]
+							END
+						)
+						FROM generate_subscripts(lock, 1) AS i
+					),
+					attempt = (
+						SELECT array_agg(
+							CASE
+								WHEN lock[i] = FALSE THEN attempt[i] + 1
+								ELSE attempt[i]
+							END
+						)
+						FROM generate_subscripts(lock, 1) AS i
 					)
-					FROM generate_subscripts(lock, 1) AS i
-				),
-				attempt = (
-					SELECT array_agg(
-						CASE
-							WHEN lock[i] = FALSE THEN attempt[i] + 1
-							ELSE attempt[i]
-						END
-					)
-					FROM generate_subscripts(lock, 1) AS i
+				WHERE id IN (
+					SELECT id FROM isolates
+					WHERE status = 'awaiting'
+						AND false = ANY(lock)
+						AND false = ANY(subscribed)
+					FOR UPDATE SKIP LOCKED
+					LIMIT $1
 				)
-			WHERE id IN (
-				SELECT id FROM isolates
-				WHERE status = 'awaiting'
-					AND false = ANY(lock)
-					AND false = ANY(subscribed)
-				FOR UPDATE SKIP LOCKED
-				LIMIT $1
+				RETURNING NEW.id, NEW.events, NEW.subscribed, NEW.pc, NEW.tick, NEW.program, NEW.context,
+					(
+						SELECT array_agg(i)
+						FROM generate_subscripts(OLD.lock, 1) AS i
+						WHERE OLD.lock[i] = FALSE
+					) AS acquired_indices
 			)
-			RETURNING NEW.id, NEW.events, NEW.subscribed, NEW.lock, NEW.pc, NEW.tick, NEW.program, NEW.context,
-				(
-					SELECT array_agg(i - 1)
-					FROM generate_subscripts(OLD.lock, 1) AS i
-					WHERE OLD.lock[i] = FALSE
-				) AS acquired_indices
+			SELECT
+				updated.id,
+				idx - 1 AS idx,
+				updated.events,
+				updated.pc,
+				updated.tick,
+				updated.program,
+				updated.context
+			FROM updated
+			CROSS JOIN LATERAL unnest(updated.acquired_indices) AS idx
+			WHERE NOT updated.subscribed[idx]
 		`, p.limit)
 		if err != nil {
 			log.Printf("error claiming isolates: %v", err)

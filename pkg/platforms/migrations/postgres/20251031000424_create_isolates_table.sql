@@ -37,6 +37,11 @@ CREATE TABLE isolates (
     CONSTRAINT error_empty_for_non_error_status CHECK (
         (status IN ('awaiting', 'done') AND error = '') OR
         (status = 'error')
+    ),
+
+    CONSTRAINT arrays_equal_length CHECK (
+        array_length(subscribed, 1) = array_length(lock, 1) AND
+        array_length(lock, 1) = array_length(attempt, 1)
     )
 );
 
