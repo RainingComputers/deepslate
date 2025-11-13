@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/gob"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -145,8 +146,8 @@ func keys(events []dupher.Event) []string {
 }
 
 func serEvents(events []dupher.Event) ([]byte, error) {
-	if events == nil {
-		events = []dupher.Event{}
+	if len(events) == 0 {
+		return []byte{}, nil
 	}
 
 	var buf bytes.Buffer
@@ -598,17 +599,89 @@ func (p Postgres) timer(
 }
 
 type pollUpdate struct {
-	id  uint
-	idx int
+	id    uint
+	idx   int
+	event dupher.Event
 }
 
-func subscribe(updates []pollUpdate, conn *pgxpool.Conn) {
+func createTimer(event dupher.TimerEvent, id uint, idx int, timers PostgresTimers) (bool, dupher.EventNotify) {
+	err := timers.Create(event.Id, uint(event.Expire))
+	if err != nil {
+		log.Printf(
+			"error creating timer for isolate %d index %d: %v",
+			id,
+			idx,
+			err,
+		)
+		return false, nil
+	}
+	return true, nil
+}
+
+func makeRequest(event dupher.HttpRequestEvent, id uint, idx int) (bool, dupher.EventNotify) {
+	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
+	if err != nil {
+		log.Printf("error creating http request for isolate %d index %d: %v", id, idx, err)
+		return false, nil
+	}
+
+	for key, value := range event.Headers {
+		req.Header.Set(key, value)
+	}
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+
+	var response []byte
+	var errMsg string
+
+	if err != nil {
+		errMsg = err.Error()
+	} else {
+		defer resp.Body.Close()
+		response, err = io.ReadAll(resp.Body)
+		if err != nil {
+			errMsg = err.Error()
+		}
+	}
+
+	return true, dupher.HttpListenEventNotify{
+		Targ:     id,
+		Idx:      uint(idx),
+		Response: response,
+		Err:      errMsg,
+	}
+}
+
+func subscribe(updates []pollUpdate, conn *pgxpool.Conn, timers PostgresTimers, platformCh chan dupher.PlatformNotification) {
 	for _, update := range updates {
+		subscribed := true
+		lock := false
+		var notify dupher.EventNotify
+
+		if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
+			subscribed, notify = createTimer(timerEvent, update.id, update.idx, timers)
+		}
+
+		if httpRequestEvent, ok := update.event.(dupher.HttpRequestEvent); ok {
+			subscribed, notify = makeRequest(httpRequestEvent, update.id, update.idx)
+		}
+
+		if notify != nil {
+			ack := func(err error) {
+				if err != nil {
+					log.Printf("worker error: %v", err)
+				}
+			}
+
+			platformCh <- dupher.PlatformNotification{Ack: ack, Notify: notify}
+		}
+
 		_, err := conn.Exec(context.Background(), `
 			UPDATE isolates
-			SET subscribed[$2] = TRUE, lock[$2] = FALSE
+			SET subscribed[$2] = $3, lock[$2] = $4
 			WHERE id = $1
-		`, update.id, update.idx+1)
+		`, update.id, update.idx+1, subscribed, lock)
 		if err != nil {
 			log.Printf(
 				"error activating event for isolate %d index %d: %v",
@@ -620,11 +693,12 @@ func subscribe(updates []pollUpdate, conn *pgxpool.Conn) {
 	}
 }
 
-func isAcquired(idx int, subscribed []bool, lock []bool) bool {
-	return idx < len(lock) && lock[idx] && idx < len(subscribed) && !subscribed[idx]
+func isAcquired(events []dupher.Event, idx int, subscribed []bool, lock []bool) bool {
+	return idx < len(events) && idx < len(lock) && lock[idx] && idx < len(subscribed) &&
+		!subscribed[idx]
 }
 
-func poll(rows pgx.Rows, conn *pgxpool.Conn) {
+func poll(rows pgx.Rows, conn *pgxpool.Conn, timers PostgresTimers, platformCh chan dupher.PlatformNotification) {
 	updates := []pollUpdate{}
 
 	for rows.Next() {
@@ -637,9 +711,18 @@ func poll(rows pgx.Rows, conn *pgxpool.Conn) {
 			continue
 		}
 
+		events, err := deserEvents(eventsSer)
+		if err != nil {
+			log.Printf("error deserializing events for isolate %d: %v", id, err)
+			continue
+		}
+
 		for idx := range lock {
-			if isAcquired(idx, subscribed, lock) {
-				updates = append(updates, pollUpdate{id: id, idx: idx})
+			if isAcquired(events, idx, subscribed, lock) {
+				updates = append(
+					updates,
+					pollUpdate{id: id, idx: idx, event: events[idx]},
+				)
 			}
 		}
 	}
@@ -649,10 +732,10 @@ func poll(rows pgx.Rows, conn *pgxpool.Conn) {
 		return
 	}
 
-	subscribe(updates, conn)
+	subscribe(updates, conn, timers, platformCh)
 }
 
-func poller(p Postgres, shutdownCtx context.Context) {
+func poller(p Postgres, shutdownCtx context.Context, timers PostgresTimers, platformCh chan dupher.PlatformNotification) {
 	main := func() {
 		conn, err := p.pool.Acquire(context.Background())
 		if err != nil {
@@ -698,7 +781,7 @@ func poller(p Postgres, shutdownCtx context.Context) {
 		}
 		defer rows.Close()
 
-		poll(rows, conn)
+		poll(rows, conn, timers, platformCh)
 	}
 
 	for {
@@ -763,7 +846,7 @@ func (p Postgres) Listen(
 	timers.Listen(parallelism, shutdownCtx, func(id string) { p.timer(platformCh, id) })
 
 	for range parallelism {
-		go poller(p, shutdownCtx)
+		go poller(p, shutdownCtx, timers, platformCh)
 	}
 
 	go server(httpServer, platformCh, shutdownCtx)
@@ -775,4 +858,6 @@ func init() {
 	gob.Register(dupher.HttpRequestEvent{})
 	gob.Register(dupher.HttpListenEvent{})
 	gob.Register(dupher.TimerEvent{})
+	gob.Register(&json.UnmarshalTypeError{})
+	gob.Register(&json.SyntaxError{})
 }

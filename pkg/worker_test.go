@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"testing"
+	"time"
 )
 
 func TestWorker(t *testing.T) {
@@ -66,6 +67,62 @@ func Counter() {
 					wantVars: map[string]any{
 						"evenCount": 6,
 						"oddCount":  6,
+					},
+				},
+			},
+		},
+		{
+			name: "sleep_timer",
+			source: `package main
+
+func SleepTest() {
+	var counter int = 0
+	counter = 1
+	Sleep(1 * time.Second)
+	counter = 2
+	Sleep(1 * time.Second)
+	counter = 3
+}
+`,
+			steps: []workerTestStep{
+				{
+					sleep: 200 * time.Millisecond,
+					wantVars: map[string]any{
+						"counter": 1,
+					},
+				},
+				{
+					sleep: 1200 * time.Millisecond,
+					wantVars: map[string]any{
+						"counter": 2,
+					},
+				},
+				{
+					sleep: 1200 * time.Millisecond,
+					wantVars: map[string]any{
+						"counter": 3,
+					},
+				},
+			},
+		},
+		{
+			name: "http_request",
+			source: `package main
+
+func HttpRequestTest() {
+	var responseData []byte
+	var err error
+	var called bool = false
+
+	responseData, err = HttpRequest("GET", "http://localhost:18766/health", nil, nil)
+	called = true
+}
+`,
+			steps: []workerTestStep{
+				{
+					sleep: 500 * time.Millisecond,
+					wantVars: map[string]any{
+						"called": true,
 					},
 				},
 			},

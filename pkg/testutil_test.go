@@ -77,6 +77,7 @@ func (tc workerTestCase) getName() string {
 
 type workerTestStep struct {
 	request  *httpRequest
+	sleep    time.Duration
 	wantVars map[string]any
 }
 
@@ -358,6 +359,10 @@ func runWorkerTest(
 			}
 			resp.Body.Close()
 			time.Sleep(200 * time.Millisecond)
+		}
+
+		if step.sleep != 0 {
+			time.Sleep(step.sleep)
 		}
 
 		if step.wantVars != nil {
@@ -888,6 +893,14 @@ func spawnCtrl(
 			w.Header().Set("Content-Type", "application/octet-stream")
 			wrapper := struct{ Value any }{Value: value}
 			gob.NewEncoder(w).Encode(&wrapper)
+		},
+	)
+
+	mux.HandleFunc(
+		"GET /health",
+		func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]string{"detail": "healthy"})
 		},
 	)
 
