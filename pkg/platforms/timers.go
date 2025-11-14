@@ -42,7 +42,7 @@ func (t PostgresTimers) Create(id string, expire uint) error {
 	return nil
 }
 
-func pollTimers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Context) {
+func timers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Context) {
 	main := func() {
 		conn, err := t.pool.Acquire(context.Background())
 		if err != nil {

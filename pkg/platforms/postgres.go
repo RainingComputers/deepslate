@@ -19,14 +19,6 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms/migrations/postgres"
 )
 
-type Postgres struct {
-	pool     *pgxpool.Pool
-	addr     string
-	interval uint
-	limit    uint
-	timerRes uint
-}
-
 type PostgresContext struct {
 	Vars map[string]any
 	pool *pgxpool.Pool
@@ -68,6 +60,14 @@ func (pc *PostgresContext) GenKey() string {
 
 func (pc *PostgresContext) MillisNow() int64 {
 	return time.Now().UnixMilli()
+}
+
+type Postgres struct {
+	pool     *pgxpool.Pool
+	addr     string
+	interval uint
+	limit    uint
+	timerRes uint
 }
 
 func NewPostgres(
@@ -122,112 +122,6 @@ func (p Postgres) Allocate() (uint, dupher.Context, error) {
 	ctx := &PostgresContext{Vars: make(map[string]any), pool: p.pool}
 
 	return id, ctx, nil
-}
-
-func status(await []dupher.Event, isolate_err error) string {
-	if len(await) > 0 {
-		return "awaiting"
-	}
-
-	if isolate_err != nil {
-		return "error"
-	}
-
-	return "done"
-}
-
-func keys(events []dupher.Event) []string {
-	keys := make([]string, len(events))
-	for i, event := range events {
-		keys[i] = event.Key()
-	}
-
-	return keys
-}
-
-func serEvents(events []dupher.Event) ([]byte, error) {
-	if len(events) == 0 {
-		return []byte{}, nil
-	}
-
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(events)
-	if err != nil {
-		return nil, &dupher.PlatformError{
-			Message: "error encoding events",
-			Err:     err,
-		}
-	}
-
-	return buf.Bytes(), nil
-}
-
-func deserEvents(eventsSer []byte) ([]dupher.Event, error) {
-	var events []dupher.Event
-	if len(eventsSer) > 0 {
-		buf := bytes.NewReader(eventsSer)
-		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&events)
-		if err != nil {
-			return nil, &dupher.PlatformError{
-				Message: "error decoding events",
-				Err:     err,
-			}
-		}
-	}
-
-	if events == nil {
-		events = []dupher.Event{}
-	}
-
-	return events, nil
-}
-
-func serCtx(ctx dupher.Context) ([]byte, error) {
-	pgCtx, ok := ctx.(*PostgresContext)
-	if !ok {
-		return nil, &dupher.PlatformError{
-			Message: "context is not a PostgresContext",
-		}
-	}
-
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(pgCtx.Vars)
-	if err != nil {
-		return nil, &dupher.PlatformError{
-			Message: "error encoding context",
-			Err:     err,
-		}
-	}
-
-	return buf.Bytes(), nil
-}
-
-func deserCtx(ctxSer []byte, pool *pgxpool.Pool) (dupher.Context, error) {
-	vars := make(map[string]any)
-	if len(ctxSer) > 0 {
-		buf := bytes.NewReader(ctxSer)
-		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&vars)
-		if err != nil {
-			return nil, &dupher.PlatformError{
-				Message: "error decoding context",
-				Err:     err,
-			}
-		}
-	}
-
-	return &PostgresContext{Vars: vars, pool: pool}, nil
-}
-
-func serErr(err error) string {
-	if err != nil {
-		return err.Error()
-	}
-
-	return ""
 }
 
 func (p Postgres) Create(
@@ -394,192 +288,37 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 	return value, nil
 }
 
-type targetMatch struct {
-	target  uint
-	index   uint
-	pc      int
-	tick    int
-	program string
-	ctx     dupher.Context
-}
+func (p Postgres) Listen(
+	parallelism uint,
+	shutdownCtx context.Context,
+) (chan dupher.PlatformNotification, error) {
+	platformCh := make(chan dupher.PlatformNotification, parallelism)
 
-func match(rows pgx.Rows, key string, pool *pgxpool.Pool) ([]targetMatch, error) {
-	matches := []targetMatch{}
-
-	for rows.Next() {
-		var isolateID uint
-		var idx int
-		var eventsSer []byte
-		var pc, tick int
-		var program string
-		var ctxSer []byte
-
-		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
-			log.Printf("error scanning isolate row: %v", err)
-			continue
-		}
-
-		ctx, err := deserCtx(ctxSer, pool)
-		if err != nil {
-			log.Printf("error deserializing context for isolate %d: %v", isolateID, err)
-			continue
-		}
-
-		events, err := deserEvents(eventsSer)
-		if err != nil {
-			log.Printf("error decoding events array for isolate %d: %v", isolateID, err)
-			continue
-		}
-
-		if idx < len(events) && events[idx].Key() == key {
-			matches = append(
-				matches,
-				targetMatch{
-					target:  isolateID,
-					index:   uint(idx),
-					pc:      pc,
-					tick:    tick,
-					program: program,
-					ctx:     ctx,
-				},
-			)
-		}
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, &dupher.PlatformError{
-			Message: "error iterating isolate rows",
-			Err:     err,
-		}
-	}
-
-	return matches, nil
-}
-
-func (p Postgres) target(key string) ([]targetMatch, error) {
-	conn, err := p.pool.Acquire(context.Background())
-	if err != nil {
-		return nil, &dupher.PlatformError{
-			Message: "error acquiring connection from pool",
-			Err:     err,
-		}
-	}
-	defer conn.Release()
-
-	rows, err := conn.Query(context.Background(), `
-		SELECT
-			isolates.id,
-			idx - 1 AS idx,
-			isolates.events,
-			isolates.pc,
-			isolates.tick,
-			isolates.program,
-			isolates.context
-		FROM isolates
-		CROSS JOIN LATERAL generate_subscripts(isolates.subscribed, 1) AS idx
-		WHERE status = 'awaiting'
-			AND $1 = ANY(await)
-			AND isolates.subscribed[idx] = true
-			AND isolates.lock[idx] = false
-	`, key)
-	if err != nil {
-		return nil, &dupher.PlatformError{
-			Message: "error querying awaiting isolates",
-			Err:     err,
-		}
-	}
-	defer rows.Close()
-
-	return match(rows, key, p.pool)
-}
-
-func notify(
-	matches []targetMatch,
-	platformCh chan dupher.PlatformNotification,
-	createNotify func(targetMatch) dupher.EventNotify,
-) {
-	var wg sync.WaitGroup
-	wg.Add(len(matches))
-
-	for _, match := range matches {
-		notifyEvent := createNotify(match)
-
-		ack := func(err error) {
-			defer wg.Done()
-			if err != nil {
-				log.Printf("worker error: %v", err)
-			}
-		}
-
-		platformCh <- dupher.PlatformNotification{
-			Ack:     ack,
-			Notify:  notifyEvent,
-			ID:      match.target,
-			PC:      match.pc,
-			Tick:    match.tick,
-			Program: match.program,
-			Ctx:     match.ctx,
-		}
-	}
-
-	wg.Wait()
-}
-
-func (p Postgres) request(
-	platformCh chan dupher.PlatformNotification,
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	response, err := io.ReadAll(r.Body)
-	if err != nil {
-		log.Printf("request read error: %v", err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	defer r.Body.Close()
-
-	key := r.URL.Path
-	if r.URL.RawQuery != "" {
-		key = key + "?" + r.URL.RawQuery
-	}
-
-	matches, err := p.target(key)
-	if err != nil {
-		log.Printf("target error: %v", err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
-		return dupher.HttpListenEventNotify{
-			Targ:     match.target,
-			Idx:      match.index,
-			Response: response,
-			Err:      "",
-		}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		p.receiveRequest(platformCh, w, r)
 	})
 
-	w.WriteHeader(http.StatusOK)
-}
+	timerHandler := func(id string) { p.handleTimer(platformCh, id) }
 
-func (p Postgres) timer(
-	platformCh chan dupher.PlatformNotification,
-	id string,
-) {
-	key := id
-
-	matches, err := p.target(key)
-	if err != nil {
-		log.Printf("target error: %v", err)
-		return
+	httpServer := &http.Server{
+		Addr:    p.addr,
+		Handler: mux,
 	}
 
-	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
-		return dupher.TimerEventNotify{
-			Targ: match.target,
-			Idx:  match.index,
-		}
-	})
+	timersStore := PostgresTimers{p.pool, p.limit, p.timerRes}
+
+	for range parallelism {
+		go poller(p, shutdownCtx, timersStore, platformCh)
+	}
+
+	go server(httpServer, platformCh, shutdownCtx)
+
+	for range parallelism {
+		go timers(timersStore, timerHandler, shutdownCtx)
+	}
+
+	return platformCh, nil
 }
 
 type pollUpdate struct {
@@ -590,179 +329,6 @@ type pollUpdate struct {
 	tick    int
 	program string
 	ctx     dupher.Context
-}
-
-func createTimer(
-	event dupher.TimerEvent,
-	id uint,
-	idx int,
-	timers PostgresTimers,
-) (bool, dupher.EventNotify) {
-	err := timers.Create(event.Id, uint(event.Expire))
-	if err != nil {
-		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
-		return false, nil
-	}
-
-	return true, nil
-}
-
-func makeRequest(
-	event dupher.HttpRequestEvent,
-	id uint,
-	idx int,
-) (bool, dupher.EventNotify) {
-	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
-	if err != nil {
-		log.Printf(
-			"error creating http request for isolate %d index %d: %v",
-			id,
-			idx,
-			err,
-		)
-
-		return false, nil
-	}
-
-	for key, value := range event.Headers {
-		req.Header.Set(key, value)
-	}
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-
-	var response []byte
-	var errMsg string
-
-	if err != nil {
-		errMsg = err.Error()
-	} else {
-		defer resp.Body.Close()
-		response, err = io.ReadAll(resp.Body)
-		if err != nil {
-			errMsg = err.Error()
-		}
-	}
-
-	return true, dupher.HttpListenEventNotify{
-		Targ:     id,
-		Idx:      uint(idx),
-		Response: response,
-		Err:      errMsg,
-	}
-}
-
-func subscribe(
-	updates []pollUpdate,
-	conn *pgxpool.Conn,
-	timers PostgresTimers,
-	platformCh chan dupher.PlatformNotification,
-) {
-	for _, update := range updates {
-		subscribed := true
-		lock := false
-		var eventNotify dupher.EventNotify
-
-		if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
-			subscribed, eventNotify = createTimer(
-				timerEvent,
-				update.id,
-				update.idx,
-				timers,
-			)
-		}
-
-		if httpRequestEvent, ok := update.event.(dupher.HttpRequestEvent); ok {
-			subscribed, eventNotify = makeRequest(httpRequestEvent, update.id, update.idx)
-		}
-
-		_, err := conn.Exec(context.Background(), `
-			UPDATE isolates
-			SET subscribed[$2] = $3, lock[$2] = $4
-			WHERE id = $1
-		`, update.id, update.idx+1, subscribed, lock)
-		if err != nil {
-			log.Printf(
-				"error activating event for isolate %d index %d: %v",
-				update.id,
-				update.idx,
-				err,
-			)
-		}
-
-		if eventNotify != nil {
-			ack := func(err error) {
-				if err != nil {
-					log.Printf("worker error: %v", err)
-				}
-			}
-
-			platformCh <- dupher.PlatformNotification{
-				Ack:     ack,
-				Notify:  eventNotify,
-				ID:      update.id,
-				PC:      update.pc,
-				Tick:    update.tick,
-				Program: update.program,
-				Ctx:     update.ctx,
-			}
-		}
-	}
-}
-
-func poll(
-	rows pgx.Rows,
-	conn *pgxpool.Conn,
-	timers PostgresTimers,
-	platformCh chan dupher.PlatformNotification,
-	pool *pgxpool.Pool,
-) {
-	updates := []pollUpdate{}
-
-	for rows.Next() {
-		var id uint
-		var idx int
-		var eventsSer []byte
-		var pc, tick int
-		var program string
-		var ctxSer []byte
-		if err := rows.Scan(&id, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
-			log.Printf("error scanning isolate row: %v", err)
-			continue
-		}
-
-		ctx, err := deserCtx(ctxSer, pool)
-		if err != nil {
-			log.Printf("error deserializing context for isolate %d: %v", id, err)
-			continue
-		}
-
-		events, err := deserEvents(eventsSer)
-		if err != nil {
-			log.Printf("error deserializing events for isolate %d: %v", id, err)
-			continue
-		}
-
-		updates = append(
-			updates,
-			pollUpdate{
-				id:      id,
-				idx:     idx,
-				event:   events[idx],
-				pc:      pc,
-				tick:    tick,
-				program: program,
-				ctx:     ctx,
-			},
-		)
-	}
-
-	if err := rows.Err(); err != nil {
-		log.Printf("error iterating isolate rows: %v", err)
-		return
-	}
-
-	subscribe(updates, conn, timers, platformCh)
 }
 
 func poller(
@@ -851,6 +417,188 @@ func poller(
 	}
 }
 
+func poll(
+	rows pgx.Rows,
+	conn *pgxpool.Conn,
+	timers PostgresTimers,
+	platformCh chan dupher.PlatformNotification,
+	pool *pgxpool.Pool,
+) {
+	updates := []pollUpdate{}
+
+	for rows.Next() {
+		var id uint
+		var idx int
+		var eventsSer []byte
+		var pc, tick int
+		var program string
+		var ctxSer []byte
+		if err := rows.Scan(&id, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
+			log.Printf("error scanning isolate row: %v", err)
+			continue
+		}
+
+		ctx, err := deserCtx(ctxSer, pool)
+		if err != nil {
+			log.Printf("error deserializing context for isolate %d: %v", id, err)
+			continue
+		}
+
+		events, err := deserEvents(eventsSer)
+		if err != nil {
+			log.Printf("error deserializing events for isolate %d: %v", id, err)
+			continue
+		}
+
+		updates = append(
+			updates,
+			pollUpdate{
+				id:      id,
+				idx:     idx,
+				event:   events[idx],
+				pc:      pc,
+				tick:    tick,
+				program: program,
+				ctx:     ctx,
+			},
+		)
+	}
+
+	if err := rows.Err(); err != nil {
+		log.Printf("error iterating isolate rows: %v", err)
+		return
+	}
+
+	subscribe(updates, conn, timers, platformCh)
+}
+
+func subscribe(
+	updates []pollUpdate,
+	conn *pgxpool.Conn,
+	timers PostgresTimers,
+	platformCh chan dupher.PlatformNotification,
+) {
+	for _, update := range updates {
+		subscribed := true
+		lock := false
+		var eventNotify dupher.EventNotify
+
+		if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
+			subscribed, eventNotify = createTimer(
+				timerEvent,
+				update.id,
+				update.idx,
+				timers,
+			)
+		}
+
+		if httpRequestEvent, ok := update.event.(dupher.HttpRequestEvent); ok {
+			subscribed, eventNotify = makeRequest(httpRequestEvent, update.id, update.idx)
+		}
+
+		_, err := conn.Exec(context.Background(), `
+			UPDATE isolates
+			SET subscribed[$2] = $3, lock[$2] = $4
+			WHERE id = $1
+		`, update.id, update.idx+1, subscribed, lock)
+		if err != nil {
+			log.Printf(
+				"error activating event for isolate %d index %d: %v",
+				update.id,
+				update.idx,
+				err,
+			)
+		}
+
+		if eventNotify != nil {
+			ack := func(err error) {
+				if err != nil {
+					log.Printf("worker error: %v", err)
+				}
+			}
+
+			platformCh <- dupher.PlatformNotification{
+				Ack:     ack,
+				Notify:  eventNotify,
+				ID:      update.id,
+				PC:      update.pc,
+				Tick:    update.tick,
+				Program: update.program,
+				Ctx:     update.ctx,
+			}
+		}
+	}
+}
+
+func createTimer(
+	event dupher.TimerEvent,
+	id uint,
+	idx int,
+	timers PostgresTimers,
+) (bool, dupher.EventNotify) {
+	err := timers.Create(event.Id, uint(event.Expire))
+	if err != nil {
+		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
+		return false, nil
+	}
+
+	return true, nil
+}
+
+func makeRequest(
+	event dupher.HttpRequestEvent,
+	id uint,
+	idx int,
+) (bool, dupher.EventNotify) {
+	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
+	if err != nil {
+		log.Printf(
+			"error creating http request for isolate %d index %d: %v",
+			id,
+			idx,
+			err,
+		)
+
+		return false, nil
+	}
+
+	for key, value := range event.Headers {
+		req.Header.Set(key, value)
+	}
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+
+	var response []byte
+	var errMsg string
+
+	if err != nil {
+		errMsg = err.Error()
+	} else {
+		defer resp.Body.Close()
+		response, err = io.ReadAll(resp.Body)
+		if err != nil {
+			errMsg = err.Error()
+		}
+	}
+
+	return true, dupher.HttpListenEventNotify{
+		Targ:     id,
+		Idx:      uint(idx),
+		Response: response,
+		Err:      errMsg,
+	}
+}
+
+type targetMatch struct {
+	target  uint
+	index   uint
+	pc      int
+	tick    int
+	program string
+	ctx     dupher.Context
+}
+
 func server(
 	httpServer *http.Server,
 	platformCh chan dupher.PlatformNotification,
@@ -878,35 +626,289 @@ func server(
 	close(platformCh)
 }
 
-func (p Postgres) Listen(
-	parallelism uint,
-	shutdownCtx context.Context,
-) (chan dupher.PlatformNotification, error) {
-	platformCh := make(chan dupher.PlatformNotification, parallelism)
+func (p Postgres) receiveRequest(
+	platformCh chan dupher.PlatformNotification,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response, err := io.ReadAll(r.Body)
+	if err != nil {
+		log.Printf("request read error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	defer r.Body.Close()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		p.request(platformCh, w, r)
+	key := r.URL.Path
+	if r.URL.RawQuery != "" {
+		key = key + "?" + r.URL.RawQuery
+	}
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("target error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
+		return dupher.HttpListenEventNotify{
+			Targ:     match.target,
+			Idx:      match.index,
+			Response: response,
+			Err:      "",
+		}
 	})
 
-	httpServer := &http.Server{
-		Addr:    p.addr,
-		Handler: mux,
+	w.WriteHeader(http.StatusOK)
+}
+
+func (p Postgres) handleTimer(
+	platformCh chan dupher.PlatformNotification,
+	id string,
+) {
+	key := id
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("target error: %v", err)
+		return
 	}
 
-	timers := PostgresTimers{p.pool, p.limit, p.timerRes}
+	notify(matches, platformCh, func(match targetMatch) dupher.EventNotify {
+		return dupher.TimerEventNotify{
+			Targ: match.target,
+			Idx:  match.index,
+		}
+	})
+}
 
-	for range parallelism {
-		go poller(p, shutdownCtx, timers, platformCh)
+func (p Postgres) target(key string) ([]targetMatch, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	rows, err := conn.Query(context.Background(), `
+		SELECT
+			isolates.id,
+			idx - 1 AS idx,
+			isolates.events,
+			isolates.pc,
+			isolates.tick,
+			isolates.program,
+			isolates.context
+		FROM isolates
+		CROSS JOIN LATERAL generate_subscripts(isolates.subscribed, 1) AS idx
+		WHERE status = 'awaiting'
+			AND $1 = ANY(await)
+			AND isolates.subscribed[idx] = true
+			AND isolates.lock[idx] = false
+	`, key)
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error querying awaiting isolates",
+			Err:     err,
+		}
+	}
+	defer rows.Close()
+
+	return match(rows, key, p.pool)
+}
+
+func match(rows pgx.Rows, key string, pool *pgxpool.Pool) ([]targetMatch, error) {
+	matches := []targetMatch{}
+
+	for rows.Next() {
+		var isolateID uint
+		var idx int
+		var eventsSer []byte
+		var pc, tick int
+		var program string
+		var ctxSer []byte
+
+		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
+			log.Printf("error scanning isolate row: %v", err)
+			continue
+		}
+
+		ctx, err := deserCtx(ctxSer, pool)
+		if err != nil {
+			log.Printf("error deserializing context for isolate %d: %v", isolateID, err)
+			continue
+		}
+
+		events, err := deserEvents(eventsSer)
+		if err != nil {
+			log.Printf("error decoding events array for isolate %d: %v", isolateID, err)
+			continue
+		}
+
+		if idx < len(events) && events[idx].Key() == key {
+			matches = append(
+				matches,
+				targetMatch{
+					target:  isolateID,
+					index:   uint(idx),
+					pc:      pc,
+					tick:    tick,
+					program: program,
+					ctx:     ctx,
+				},
+			)
+		}
 	}
 
-	go server(httpServer, platformCh, shutdownCtx)
-
-	for range parallelism {
-		go pollTimers(timers, func(id string) { p.timer(platformCh, id) }, shutdownCtx)
+	if err := rows.Err(); err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error iterating isolate rows",
+			Err:     err,
+		}
 	}
 
-	return platformCh, nil
+	return matches, nil
+}
+
+func notify(
+	matches []targetMatch,
+	platformCh chan dupher.PlatformNotification,
+	createNotify func(targetMatch) dupher.EventNotify,
+) {
+	var wg sync.WaitGroup
+	wg.Add(len(matches))
+
+	for _, match := range matches {
+		notifyEvent := createNotify(match)
+
+		ack := func(err error) {
+			defer wg.Done()
+			if err != nil {
+				log.Printf("worker error: %v", err)
+			}
+		}
+
+		platformCh <- dupher.PlatformNotification{
+			Ack:     ack,
+			Notify:  notifyEvent,
+			ID:      match.target,
+			PC:      match.pc,
+			Tick:    match.tick,
+			Program: match.program,
+			Ctx:     match.ctx,
+		}
+	}
+
+	wg.Wait()
+}
+
+func status(await []dupher.Event, isolate_err error) string {
+	if len(await) > 0 {
+		return "awaiting"
+	}
+
+	if isolate_err != nil {
+		return "error"
+	}
+
+	return "done"
+}
+
+func keys(events []dupher.Event) []string {
+	keys := make([]string, len(events))
+	for i, event := range events {
+		keys[i] = event.Key()
+	}
+
+	return keys
+}
+
+func serEvents(events []dupher.Event) ([]byte, error) {
+	if len(events) == 0 {
+		return []byte{}, nil
+	}
+
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	err := enc.Encode(events)
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error encoding events",
+			Err:     err,
+		}
+	}
+
+	return buf.Bytes(), nil
+}
+
+func deserEvents(eventsSer []byte) ([]dupher.Event, error) {
+	var events []dupher.Event
+	if len(eventsSer) > 0 {
+		buf := bytes.NewReader(eventsSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&events)
+		if err != nil {
+			return nil, &dupher.PlatformError{
+				Message: "error decoding events",
+				Err:     err,
+			}
+		}
+	}
+
+	if events == nil {
+		events = []dupher.Event{}
+	}
+
+	return events, nil
+}
+
+func serCtx(ctx dupher.Context) ([]byte, error) {
+	pgCtx, ok := ctx.(*PostgresContext)
+	if !ok {
+		return nil, &dupher.PlatformError{
+			Message: "context is not a PostgresContext",
+		}
+	}
+
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	err := enc.Encode(pgCtx.Vars)
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error encoding context",
+			Err:     err,
+		}
+	}
+
+	return buf.Bytes(), nil
+}
+
+func deserCtx(ctxSer []byte, pool *pgxpool.Pool) (dupher.Context, error) {
+	vars := make(map[string]any)
+	if len(ctxSer) > 0 {
+		buf := bytes.NewReader(ctxSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&vars)
+		if err != nil {
+			return nil, &dupher.PlatformError{
+				Message: "error decoding context",
+				Err:     err,
+			}
+		}
+	}
+
+	return &PostgresContext{Vars: vars, pool: pool}, nil
+}
+
+func serErr(err error) string {
+	if err != nil {
+		return err.Error()
+	}
+
+	return ""
 }
 
 func init() {
