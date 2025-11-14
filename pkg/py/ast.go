@@ -1,0 +1,452 @@
+package py
+
+type Node interface {
+	Loc() (int, int, int)
+}
+
+type ProgramNode struct {
+	Decls    []DeclNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (p ProgramNode) Loc() (int, int, int) {
+	return p.Position, p.Line, p.Col
+}
+
+type DeclNode interface {
+	Node
+	declNode()
+}
+
+type FuncDeclNode struct {
+	Name     string
+	Params   []ParamNode
+	Result   TypeNode
+	Body     BlockNode
+	Async    bool
+	Position int
+	Line     int
+	Col      int
+}
+
+func (f FuncDeclNode) Loc() (int, int, int) {
+	return f.Position, f.Line, f.Col
+}
+func (f FuncDeclNode) declNode() {}
+
+type TypeNode interface {
+	Node
+	typeNode()
+}
+
+type BasicTypeNode struct {
+	Name     string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (b BasicTypeNode) Loc() (int, int, int) {
+	return b.Position, b.Line, b.Col
+}
+func (b BasicTypeNode) typeNode() {}
+
+type ListTypeNode struct {
+	Elem     TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l ListTypeNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l ListTypeNode) typeNode() {}
+
+type QueueTypeNode struct {
+	Elem     TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueueTypeNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueueTypeNode) typeNode() {}
+
+type UserTypeNode struct {
+	Name     string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (u UserTypeNode) Loc() (int, int, int) {
+	return u.Position, u.Line, u.Col
+}
+func (u UserTypeNode) typeNode() {}
+
+type TupleTypeNode struct {
+	Types    []TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (t TupleTypeNode) Loc() (int, int, int) {
+	return t.Position, t.Line, t.Col
+}
+func (t TupleTypeNode) typeNode() {}
+
+type ParamNode struct {
+	Name     string
+	Type     TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (p ParamNode) Loc() (int, int, int) {
+	return p.Position, p.Line, p.Col
+}
+
+type BlockNode struct {
+	Stmts    []StmtNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (b BlockNode) Loc() (int, int, int) {
+	return b.Position, b.Line, b.Col
+}
+
+type StmtNode interface {
+	Node
+	stmtNode()
+}
+
+type VarDeclNode struct {
+	Name     string
+	Type     TypeNode
+	Init     ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (v VarDeclNode) Loc() (int, int, int) {
+	return v.Position, v.Line, v.Col
+}
+func (v VarDeclNode) stmtNode() {}
+
+type ExprStmtNode struct {
+	X        ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (e ExprStmtNode) Loc() (int, int, int) {
+	return e.Position, e.Line, e.Col
+}
+func (e ExprStmtNode) stmtNode() {}
+
+type CreateTaskStmtNode struct {
+	Call     CallExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (c CreateTaskStmtNode) Loc() (int, int, int) {
+	return c.Position, c.Line, c.Col
+}
+func (c CreateTaskStmtNode) stmtNode() {}
+
+type QueuePutStmtNode struct {
+	Queue    string
+	Value    ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueuePutStmtNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueuePutStmtNode) stmtNode() {}
+
+type AssignStmtNode struct {
+	Lhs      string
+	Rhs      ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AssignStmtNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AssignStmtNode) stmtNode() {}
+
+type AssignTupleStmtNode struct {
+	Lhs      []string
+	Rhs      ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AssignTupleStmtNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AssignTupleStmtNode) stmtNode() {}
+
+type IfStmtNode struct {
+	Cond     ExprNode
+	Then     BlockNode
+	Elif     *IfStmtNode
+	Else     *BlockNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (i IfStmtNode) Loc() (int, int, int) {
+	return i.Position, i.Line, i.Col
+}
+func (i IfStmtNode) stmtNode() {}
+
+type ForStmtNode struct {
+	Key      string
+	Value    *string
+	Iter     ExprNode
+	Body     BlockNode
+	Async    bool
+	Position int
+	Line     int
+	Col      int
+}
+
+func (f ForStmtNode) Loc() (int, int, int) {
+	return f.Position, f.Line, f.Col
+}
+func (f ForStmtNode) stmtNode() {}
+
+type WhileStmtNode struct {
+	Cond     ExprNode
+	Body     BlockNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (w WhileStmtNode) Loc() (int, int, int) {
+	return w.Position, w.Line, w.Col
+}
+func (w WhileStmtNode) stmtNode() {}
+
+type MatchStmtNode struct {
+	Expr     ExprNode
+	Cases    []CaseClauseNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (m MatchStmtNode) Loc() (int, int, int) {
+	return m.Position, m.Line, m.Col
+}
+func (m MatchStmtNode) stmtNode() {}
+
+type ReturnStmtNode struct {
+	Result   ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (r ReturnStmtNode) Loc() (int, int, int) {
+	return r.Position, r.Line, r.Col
+}
+func (r ReturnStmtNode) stmtNode() {}
+
+type ReturnTupleStmtNode struct {
+	Results  []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (r ReturnTupleStmtNode) Loc() (int, int, int) {
+	return r.Position, r.Line, r.Col
+}
+func (r ReturnTupleStmtNode) stmtNode() {}
+
+type CaseClauseNode struct {
+	Pattern  ExprNode
+	Body     []StmtNode
+	Default  bool
+	Position int
+	Line     int
+	Col      int
+}
+
+func (c CaseClauseNode) Loc() (int, int, int) {
+	return c.Position, c.Line, c.Col
+}
+
+type ExprNode interface {
+	Node
+	exprNode()
+}
+
+type IdentNode struct {
+	Name     string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (i IdentNode) Loc() (int, int, int) {
+	return i.Position, i.Line, i.Col
+}
+func (i IdentNode) exprNode() {}
+
+type BasicLitNode struct {
+	Kind     int
+	Value    string
+	Position int
+	Line     int
+	Col      int
+}
+
+const (
+	LIT_INT = iota
+	LIT_FLOAT
+	LIT_STRING
+	LIT_BOOL
+)
+
+func (b BasicLitNode) Loc() (int, int, int) {
+	return b.Position, b.Line, b.Col
+}
+func (b BasicLitNode) exprNode() {}
+
+type BinaryExprNode struct {
+	X        ExprNode
+	Op       string
+	Y        ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (b BinaryExprNode) Loc() (int, int, int) {
+	return b.Position, b.Line, b.Col
+}
+func (b BinaryExprNode) exprNode() {}
+
+type UnaryExprNode struct {
+	Op       string
+	X        ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (u UnaryExprNode) Loc() (int, int, int) {
+	return u.Position, u.Line, u.Col
+}
+func (u UnaryExprNode) exprNode() {}
+
+type CallExprNode struct {
+	Fun      string
+	Args     []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (c CallExprNode) Loc() (int, int, int) {
+	return c.Position, c.Line, c.Col
+}
+func (c CallExprNode) exprNode() {}
+
+type AwaitExprNode struct {
+	X        ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AwaitExprNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AwaitExprNode) exprNode() {}
+
+type QueueExprNode struct {
+	Type     TypeNode
+	Size     ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueueExprNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueueExprNode) exprNode() {}
+
+type QueueGetNode struct {
+	Queue    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueueGetNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueueGetNode) exprNode() {}
+
+type JsonMarshalNode struct {
+	Value    ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (j JsonMarshalNode) Loc() (int, int, int) {
+	return j.Position, j.Line, j.Col
+}
+func (j JsonMarshalNode) exprNode() {}
+
+type JsonUnmarshalNode struct {
+	TargetType TypeNode
+	Data       ExprNode
+	Position   int
+	Line       int
+	Col        int
+}
+
+func (j JsonUnmarshalNode) Loc() (int, int, int) {
+	return j.Position, j.Line, j.Col
+}
+func (j JsonUnmarshalNode) exprNode() {}
+
+type ListLiteralNode struct {
+	Elems    []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l ListLiteralNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l ListLiteralNode) exprNode() {}

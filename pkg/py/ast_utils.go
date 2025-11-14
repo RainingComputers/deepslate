@@ -1,0 +1,458 @@
+package py
+
+func IsEqualNode(a, b Node) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	switch n1 := a.(type) {
+	case *ProgramNode:
+		n2, ok := b.(*ProgramNode)
+		return ok && isProgramNodeEqual(n1, n2)
+
+	case *VarDeclNode:
+		n2, ok := b.(*VarDeclNode)
+		return ok && isVarDeclNodeEqual(n1, n2)
+
+	case *FuncDeclNode:
+		n2, ok := b.(*FuncDeclNode)
+		return ok && isFuncDeclNodeEqual(n1, n2)
+
+	case *BasicTypeNode:
+		n2, ok := b.(*BasicTypeNode)
+		return ok && isBasicTypeNodeEqual(n1, n2)
+
+	case *ListTypeNode:
+		n2, ok := b.(*ListTypeNode)
+		return ok && isListTypeNodeEqual(n1, n2)
+
+	case *QueueTypeNode:
+		n2, ok := b.(*QueueTypeNode)
+		return ok && isQueueTypeNodeEqual(n1, n2)
+
+	case *UserTypeNode:
+		n2, ok := b.(*UserTypeNode)
+		return ok && isUserTypeNodeEqual(n1, n2)
+
+	case *TupleTypeNode:
+		n2, ok := b.(*TupleTypeNode)
+		return ok && isTupleTypeNodeEqual(n1, n2)
+
+	case *BlockNode:
+		n2, ok := b.(*BlockNode)
+		return ok && isBlockNodePtrEqual(n1, n2)
+
+	case BlockNode:
+		n2, ok := b.(BlockNode)
+		return ok && isBlockNodeEqual(n1, n2)
+
+	case ParamNode:
+		n2, ok := b.(ParamNode)
+		return ok && isParamEqual(n1, n2)
+
+	case CallExprNode:
+		n2, ok := b.(CallExprNode)
+		return ok && isCallExprNodeEqual(n1, n2)
+
+	case CaseClauseNode:
+		n2, ok := b.(CaseClauseNode)
+		return ok && isCaseClauseEqual(n1, n2)
+
+	case *ExprStmtNode:
+		n2, ok := b.(*ExprStmtNode)
+		return ok && isExprStmtNodeEqual(n1, n2)
+
+	case *CreateTaskStmtNode:
+		n2, ok := b.(*CreateTaskStmtNode)
+		return ok && isCreateTaskStmtNodeEqual(n1, n2)
+
+	case *QueuePutStmtNode:
+		n2, ok := b.(*QueuePutStmtNode)
+		return ok && isQueuePutStmtNodeEqual(n1, n2)
+
+	case *AssignStmtNode:
+		n2, ok := b.(*AssignStmtNode)
+		return ok && isAssignStmtNodeEqual(n1, n2)
+
+	case *AssignTupleStmtNode:
+		n2, ok := b.(*AssignTupleStmtNode)
+		return ok && isAssignTupleStmtNodeEqual(n1, n2)
+
+	case *IfStmtNode:
+		n2, ok := b.(*IfStmtNode)
+		return ok && isIfStmtNodeEqual(n1, n2)
+
+	case *ForStmtNode:
+		n2, ok := b.(*ForStmtNode)
+		return ok && isForStmtNodeEqual(n1, n2)
+
+	case *WhileStmtNode:
+		n2, ok := b.(*WhileStmtNode)
+		return ok && isWhileStmtNodeEqual(n1, n2)
+
+	case *MatchStmtNode:
+		n2, ok := b.(*MatchStmtNode)
+		return ok && isMatchStmtNodeEqual(n1, n2)
+
+	case *ReturnStmtNode:
+		n2, ok := b.(*ReturnStmtNode)
+		return ok && isReturnStmtNodeEqual(n1, n2)
+
+	case *ReturnTupleStmtNode:
+		n2, ok := b.(*ReturnTupleStmtNode)
+		return ok && isReturnTupleStmtNodeEqual(n1, n2)
+
+	case *IdentNode:
+		n2, ok := b.(*IdentNode)
+		return ok && isIdentNodeEqual(n1, n2)
+
+	case *BasicLitNode:
+		n2, ok := b.(*BasicLitNode)
+		return ok && isBasicLitNodeEqual(n1, n2)
+
+	case *BinaryExprNode:
+		n2, ok := b.(*BinaryExprNode)
+		return ok && isBinaryExprNodeEqual(n1, n2)
+
+	case *UnaryExprNode:
+		n2, ok := b.(*UnaryExprNode)
+		return ok && isUnaryExprNodeEqual(n1, n2)
+
+	case *CallExprNode:
+		n2, ok := b.(*CallExprNode)
+		return ok && isCallExprNodePtrEqual(n1, n2)
+
+	case *AwaitExprNode:
+		n2, ok := b.(*AwaitExprNode)
+		return ok && isAwaitExprNodeEqual(n1, n2)
+
+	case *QueueExprNode:
+		n2, ok := b.(*QueueExprNode)
+		return ok && isQueueExprNodeEqual(n1, n2)
+
+	case *QueueGetNode:
+		n2, ok := b.(*QueueGetNode)
+		return ok && isQueueGetNodeEqual(n1, n2)
+
+	case *JsonMarshalNode:
+		n2, ok := b.(*JsonMarshalNode)
+		return ok && isJsonMarshalNodeEqual(n1, n2)
+
+	case *JsonUnmarshalNode:
+		n2, ok := b.(*JsonUnmarshalNode)
+		return ok && isJsonUnmarshalNodeEqual(n1, n2)
+
+	case *ListLiteralNode:
+		n2, ok := b.(*ListLiteralNode)
+		return ok && isListLiteralNodeEqual(n1, n2)
+
+	default:
+		return false
+	}
+}
+
+func isProgramNodeEqual(a, b *ProgramNode) bool {
+	if len(a.Decls) != len(b.Decls) {
+		return false
+	}
+
+	for i := range a.Decls {
+		if !IsEqualNode(a.Decls[i], b.Decls[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isVarDeclNodeEqual(a, b *VarDeclNode) bool {
+	return a.Name == b.Name && IsEqualNode(a.Type, b.Type) && IsEqualNode(a.Init, b.Init)
+}
+
+func isFuncDeclNodeEqual(a, b *FuncDeclNode) bool {
+	if a.Name != b.Name || a.Async != b.Async ||
+		!IsEqualNode(a.Result, b.Result) ||
+		!IsEqualNode(a.Body, b.Body) {
+		return false
+	}
+
+	if len(a.Params) != len(b.Params) {
+		return false
+	}
+
+	for i := range a.Params {
+		if !IsEqualNode(a.Params[i], b.Params[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isBasicTypeNodeEqual(a, b *BasicTypeNode) bool {
+	return a.Name == b.Name
+}
+
+func isListTypeNodeEqual(a, b *ListTypeNode) bool {
+	return IsEqualNode(a.Elem, b.Elem)
+}
+
+func isQueueTypeNodeEqual(a, b *QueueTypeNode) bool {
+	return IsEqualNode(a.Elem, b.Elem)
+}
+
+func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
+	return a.Name == b.Name
+}
+
+func isTupleTypeNodeEqual(a, b *TupleTypeNode) bool {
+	if len(a.Types) != len(b.Types) {
+		return false
+	}
+
+	for i := range a.Types {
+		if !IsEqualNode(a.Types[i], b.Types[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isBlockNodePtrEqual(a, b *BlockNode) bool {
+	if len(a.Stmts) != len(b.Stmts) {
+		return false
+	}
+
+	for i := range a.Stmts {
+		if !IsEqualNode(a.Stmts[i], b.Stmts[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isBlockNodeEqual(a, b BlockNode) bool {
+	if len(a.Stmts) != len(b.Stmts) {
+		return false
+	}
+
+	for i := range a.Stmts {
+		if !IsEqualNode(a.Stmts[i], b.Stmts[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isParamEqual(a, b ParamNode) bool {
+	return a.Name == b.Name && IsEqualNode(a.Type, b.Type)
+}
+
+func isCallExprNodeEqual(a, b CallExprNode) bool {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	for i := range a.Args {
+		if !IsEqualNode(a.Args[i], b.Args[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isCaseClauseEqual(a, b CaseClauseNode) bool {
+	if a.Default != b.Default || !IsEqualNode(a.Pattern, b.Pattern) {
+		return false
+	}
+
+	if len(a.Body) != len(b.Body) {
+		return false
+	}
+
+	for i := range a.Body {
+		if !IsEqualNode(a.Body[i], b.Body[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isExprStmtNodeEqual(a, b *ExprStmtNode) bool {
+	return IsEqualNode(a.X, b.X)
+}
+
+func isCreateTaskStmtNodeEqual(a, b *CreateTaskStmtNode) bool {
+	return IsEqualNode(a.Call, b.Call)
+}
+
+func isQueuePutStmtNodeEqual(a, b *QueuePutStmtNode) bool {
+	return a.Queue == b.Queue && IsEqualNode(a.Value, b.Value)
+}
+
+func isAssignStmtNodeEqual(a, b *AssignStmtNode) bool {
+	return a.Lhs == b.Lhs && IsEqualNode(a.Rhs, b.Rhs)
+}
+
+func isAssignTupleStmtNodeEqual(a, b *AssignTupleStmtNode) bool {
+	if len(a.Lhs) != len(b.Lhs) {
+		return false
+	}
+
+	for i := range a.Lhs {
+		if a.Lhs[i] != b.Lhs[i] {
+			return false
+		}
+	}
+
+	return IsEqualNode(a.Rhs, b.Rhs)
+}
+
+func isIfStmtNodeEqual(a, b *IfStmtNode) bool {
+	if !IsEqualNode(a.Cond, b.Cond) || !IsEqualNode(a.Then, b.Then) {
+		return false
+	}
+
+	if (a.Elif == nil) != (b.Elif == nil) {
+		return false
+	}
+
+	if a.Elif != nil && !IsEqualNode(a.Elif, b.Elif) {
+		return false
+	}
+
+	if (a.Else == nil) != (b.Else == nil) {
+		return false
+	}
+
+	if a.Else != nil && !IsEqualNode(a.Else, b.Else) {
+		return false
+	}
+
+	return true
+}
+
+func isForStmtNodeEqual(a, b *ForStmtNode) bool {
+	if a.Key != b.Key || a.Async != b.Async {
+		return false
+	}
+
+	if (a.Value == nil) != (b.Value == nil) {
+		return false
+	}
+
+	if a.Value != nil && *a.Value != *b.Value {
+		return false
+	}
+
+	return IsEqualNode(a.Iter, b.Iter) && IsEqualNode(a.Body, b.Body)
+}
+
+func isWhileStmtNodeEqual(a, b *WhileStmtNode) bool {
+	return IsEqualNode(a.Cond, b.Cond) && IsEqualNode(a.Body, b.Body)
+}
+
+func isMatchStmtNodeEqual(a, b *MatchStmtNode) bool {
+	if !IsEqualNode(a.Expr, b.Expr) || len(a.Cases) != len(b.Cases) {
+		return false
+	}
+
+	for i := range a.Cases {
+		if !IsEqualNode(a.Cases[i], b.Cases[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isReturnStmtNodeEqual(a, b *ReturnStmtNode) bool {
+	return IsEqualNode(a.Result, b.Result)
+}
+
+func isReturnTupleStmtNodeEqual(a, b *ReturnTupleStmtNode) bool {
+	if len(a.Results) != len(b.Results) {
+		return false
+	}
+
+	for i := range a.Results {
+		if !IsEqualNode(a.Results[i], b.Results[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isIdentNodeEqual(a, b *IdentNode) bool {
+	return a.Name == b.Name
+}
+
+func isBasicLitNodeEqual(a, b *BasicLitNode) bool {
+	return a.Kind == b.Kind && a.Value == b.Value
+}
+
+func isBinaryExprNodeEqual(a, b *BinaryExprNode) bool {
+	return a.Op == b.Op && IsEqualNode(a.X, b.X) && IsEqualNode(a.Y, b.Y)
+}
+
+func isUnaryExprNodeEqual(a, b *UnaryExprNode) bool {
+	return a.Op == b.Op && IsEqualNode(a.X, b.X)
+}
+
+func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	for i := range a.Args {
+		if !IsEqualNode(a.Args[i], b.Args[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isAwaitExprNodeEqual(a, b *AwaitExprNode) bool {
+	return IsEqualNode(a.X, b.X)
+}
+
+func isQueueExprNodeEqual(a, b *QueueExprNode) bool {
+	return IsEqualNode(a.Type, b.Type) && IsEqualNode(a.Size, b.Size)
+}
+
+func isQueueGetNodeEqual(a, b *QueueGetNode) bool {
+	return a.Queue == b.Queue
+}
+
+func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
+	return IsEqualNode(a.Value, b.Value)
+}
+
+func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
+	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
+}
+
+func isListLiteralNodeEqual(a, b *ListLiteralNode) bool {
+	if len(a.Elems) != len(b.Elems) {
+		return false
+	}
+
+	for i := range a.Elems {
+		if !IsEqualNode(a.Elems[i], b.Elems[i]) {
+			return false
+		}
+	}
+
+	return true
+}
