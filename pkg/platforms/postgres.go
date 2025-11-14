@@ -162,7 +162,8 @@ func (p Postgres) Create(
 	err = conn.QueryRow(context.Background(), `
 		WITH insert_attempt AS (
 			INSERT INTO isolates
-				(id, name, program, pc, tick, await, events, status, error, subscribed, lock, attempt, context)
+				(id, name, program, pc, tick, await, events, status,
+				error, subscribed, lock, attempt, context)
 			SELECT
 				$1, $2, $3, $4, $5, $6::TEXT[], $7::BYTEA, $8::isolate_status, $9::TEXT,
 				array_make_bool($6::TEXT[]),
@@ -176,7 +177,8 @@ func (p Postgres) Create(
 		UNION ALL
 		SELECT id, true AS exists FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
-	`, allocid, name, program, pc, tick, await, eventsSer, status(events, isolate_err), errSer, ctxSer).Scan(&id, &exists)
+	`, allocid, name, program, pc, tick, await, eventsSer,
+		status(events, isolate_err), errSer, ctxSer).Scan(&id, &exists)
 	if err != nil {
 		return 0, false, &dupher.PlatformError{
 			Message: fmt.Sprintf("error creating isolate %d", allocid),
@@ -239,7 +241,8 @@ func (p Postgres) Update(
 			AND status = 'awaiting'
 			AND false = ANY(lock)
 		RETURNING id;
-	`, id, curr_tick, next_tick, pc, await, eventsSer, status(events, isolate_err), errSer, ctxSer).Scan(&id)
+	`, id, curr_tick, next_tick, pc, await, eventsSer,
+		status(events, isolate_err), errSer, ctxSer).Scan(&id)
 	if err != nil {
 		return &dupher.PlatformError{
 			Message: fmt.Sprintf("error updating isolate %d", id),
@@ -375,7 +378,9 @@ func poller(
 					FOR UPDATE SKIP LOCKED
 					LIMIT $1
 				)
-				RETURNING NEW.id, NEW.events, NEW.subscribed, NEW.pc, NEW.tick, NEW.program, NEW.context,
+				RETURNING 
+				    NEW.id, NEW.events, NEW.subscribed, NEW.pc,
+					NEW.tick, NEW.program, NEW.context,
 					(
 						SELECT array_agg(i)
 						FROM generate_subscripts(OLD.lock, 1) AS i
@@ -731,7 +736,8 @@ func match(rows pgx.Rows, key string, pool *pgxpool.Pool) ([]targetMatch, error)
 		var program string
 		var ctxSer []byte
 
-		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
+		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick,
+			&program, &ctxSer); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}

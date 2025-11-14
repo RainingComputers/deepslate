@@ -123,7 +123,9 @@ func skipUntilDoubleQuote(runes []rune, i, line, col int) (int, int, int) {
 }
 
 func skipAlphaNumericUnderscore(runes []rune, i, col int) (int, int) {
-	for i < len(runes) && (unicode.IsLetter(runes[i]) || unicode.IsDigit(runes[i]) || runes[i] == '_') {
+	for i < len(runes) && (unicode.IsLetter(runes[i]) ||
+		unicode.IsDigit(runes[i]) ||
+		runes[i] == '_') {
 		i++
 		col++
 	}

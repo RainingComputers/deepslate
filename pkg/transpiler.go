@@ -805,8 +805,8 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return "", "", err
 	}
 
-	if node.Op == "*" &&
-		((xType == "int" && yType == "time.Duration") || (xType == "time.Duration" && yType == "int")) {
+	if node.Op == "*" && ((xType == "int" && yType == "time.Duration") ||
+		(xType == "time.Duration" && yType == "int")) {
 		return binaryOp(xStr, node.Op, yStr), "time.Duration", nil
 	}
 
