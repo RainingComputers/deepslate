@@ -341,71 +341,15 @@ func poller(
 	platformCh chan dupher.PlatformNotification,
 ) {
 	main := func() {
-		conn, err := p.pool.Acquire(context.Background())
+		updates, err := poll(p)
 		if err != nil {
-			log.Printf("error acquiring connection for poller, retrying: %v", err)
+			log.Printf("error polling isolates: %v", err)
 			return
 		}
-		defer conn.Release()
 
-		rows, err := conn.Query(context.Background(), `
-			WITH updated AS (
-				UPDATE isolates
-				SET
-					lock = (
-						SELECT array_agg(
-							CASE
-								WHEN lock[i] = FALSE THEN TRUE
-								ELSE lock[i]
-							END
-						)
-						FROM generate_subscripts(lock, 1) AS i
-					),
-					attempt = (
-						SELECT array_agg(
-							CASE
-								WHEN lock[i] = FALSE THEN attempt[i] + 1
-								ELSE attempt[i]
-							END
-						)
-						FROM generate_subscripts(lock, 1) AS i
-					)
-				WHERE id IN (
-					SELECT id FROM isolates
-					WHERE status = 'awaiting'
-						AND false = ANY(lock)
-						AND false = ANY(subscribed)
-					FOR UPDATE SKIP LOCKED
-					LIMIT $1
-				)
-				RETURNING 
-				    NEW.id, NEW.events, NEW.subscribed, NEW.pc,
-					NEW.tick, NEW.program, NEW.context,
-					(
-						SELECT array_agg(i)
-						FROM generate_subscripts(OLD.lock, 1) AS i
-						WHERE OLD.lock[i] = FALSE
-					) AS acquired_indices
-			)
-			SELECT
-				updated.id,
-				idx - 1 AS idx,
-				updated.events,
-				updated.pc,
-				updated.tick,
-				updated.program,
-				updated.context
-			FROM updated
-			CROSS JOIN LATERAL unnest(updated.acquired_indices) AS idx
-			WHERE NOT updated.subscribed[idx]
-		`, p.limit)
-		if err != nil {
-			log.Printf("error claiming isolates: %v", err)
-			return
+		for _, update := range updates {
+			subscribe(update, p.pool, timers, platformCh)
 		}
-		defer rows.Close()
-
-		poll(rows, conn, timers, platformCh, p.pool)
 	}
 
 	for {
@@ -422,115 +366,176 @@ func poller(
 	}
 }
 
-func poll(
-	rows pgx.Rows,
-	conn *pgxpool.Conn,
-	timers PostgresTimers,
-	platformCh chan dupher.PlatformNotification,
-	pool *pgxpool.Pool,
-) {
+func poll(p Postgres) ([]pollUpdate, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Release()
+
+	rows, err := conn.Query(context.Background(), `
+		WITH updated AS (
+			UPDATE isolates
+			SET
+				lock = (
+					SELECT array_agg(
+						CASE
+							WHEN lock[i] = FALSE THEN TRUE
+							ELSE lock[i]
+						END
+					)
+					FROM generate_subscripts(lock, 1) AS i
+				),
+				attempt = (
+					SELECT array_agg(
+						CASE
+							WHEN lock[i] = FALSE THEN attempt[i] + 1
+							ELSE attempt[i]
+						END
+					)
+					FROM generate_subscripts(lock, 1) AS i
+				)
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND false = ANY(lock)
+					AND false = ANY(subscribed)
+				FOR UPDATE SKIP LOCKED
+				LIMIT $1
+			)
+			RETURNING
+			    NEW.id, NEW.events, NEW.subscribed, NEW.pc,
+				NEW.tick, NEW.program, NEW.context,
+				(
+					SELECT array_agg(i)
+					FROM generate_subscripts(OLD.lock, 1) AS i
+					WHERE OLD.lock[i] = FALSE
+				) AS acquired_indices
+		)
+		SELECT
+			updated.id,
+			idx - 1 AS idx,
+			updated.events,
+			updated.pc,
+			updated.tick,
+			updated.program,
+			updated.context
+		FROM updated
+		CROSS JOIN LATERAL unnest(updated.acquired_indices) AS idx
+		WHERE NOT updated.subscribed[idx]
+	`, p.limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
 	updates := []pollUpdate{}
 
 	for rows.Next() {
-		var id uint
+		var isolateID uint
 		var idx int
 		var eventsSer []byte
 		var pc, tick int
 		var program string
 		var ctxSer []byte
-		if err := rows.Scan(&id, &idx, &eventsSer, &pc, &tick, &program, &ctxSer); err != nil {
+
+		if err := rows.Scan(&isolateID, &idx, &eventsSer, &pc, &tick,
+			&program, &ctxSer); err != nil {
 			log.Printf("error scanning isolate row: %v", err)
 			continue
 		}
 
-		ctx, err := deserCtx(ctxSer, pool)
+		ctx, err := deserCtx(ctxSer, p.pool)
 		if err != nil {
-			log.Printf("error deserializing context for isolate %d: %v", id, err)
+			log.Printf("error deserializing context for isolate %d: %v",
+				isolateID, err)
 			continue
 		}
 
 		events, err := deserEvents(eventsSer)
 		if err != nil {
-			log.Printf("error deserializing events for isolate %d: %v", id, err)
+			log.Printf("error deserializing events for isolate %d: %v",
+				isolateID, err)
 			continue
 		}
 
-		updates = append(
-			updates,
-			pollUpdate{
-				id:      id,
-				idx:     idx,
-				event:   events[idx],
-				pc:      pc,
-				tick:    tick,
-				program: program,
-				ctx:     ctx,
-			},
-		)
+		updates = append(updates, pollUpdate{
+			id:      isolateID,
+			idx:     idx,
+			event:   events[idx],
+			pc:      pc,
+			tick:    tick,
+			program: program,
+			ctx:     ctx,
+		})
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("error iterating isolate rows: %v", err)
-		return
+		return nil, err
 	}
 
-	subscribe(updates, conn, timers, platformCh)
+	return updates, nil
 }
 
 func subscribe(
-	updates []pollUpdate,
-	conn *pgxpool.Conn,
+	update pollUpdate,
+	pool *pgxpool.Pool,
 	timers PostgresTimers,
 	platformCh chan dupher.PlatformNotification,
 ) {
-	for _, update := range updates {
-		subscribed := true
-		lock := false
-		var eventNotify dupher.EventNotify
+	conn, err := pool.Acquire(context.Background())
+	if err != nil {
+		log.Printf("error acquiring connection for subscribe: %v", err)
+		return
+	}
+	defer conn.Release()
 
-		if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
-			subscribed, eventNotify = createTimer(
-				timerEvent,
-				update.id,
-				update.idx,
-				timers,
-			)
-		}
+	subscribed := true
+	lock := false
+	var eventNotify dupher.EventNotify
 
-		if httpRequestEvent, ok := update.event.(dupher.HttpRequestEvent); ok {
-			subscribed, eventNotify = makeRequest(httpRequestEvent, update.id, update.idx)
-		}
+	if timerEvent, ok := update.event.(dupher.TimerEvent); ok {
+		subscribed, eventNotify = createTimer(
+			timerEvent,
+			update.id,
+			update.idx,
+			timers,
+		)
+	}
 
-		_, err := conn.Exec(context.Background(), `
-			UPDATE isolates
-			SET subscribed[$2] = $3, lock[$2] = $4
-			WHERE id = $1
-		`, update.id, update.idx+1, subscribed, lock)
-		if err != nil {
-			log.Printf(
-				"error activating event for isolate %d index %d: %v",
-				update.id,
-				update.idx,
-				err,
-			)
-		}
+	if httpRequestEvent, ok := update.event.(dupher.HttpRequestEvent); ok {
+		subscribed, eventNotify = makeRequest(httpRequestEvent, update.id, update.idx)
+	}
 
-		if eventNotify != nil {
-			ack := func(err error) {
-				if err != nil {
-					log.Printf("worker error: %v", err)
-				}
+	_, err = conn.Exec(context.Background(), `
+		UPDATE isolates
+		SET subscribed[$2] = $3, lock[$2] = $4
+		WHERE id = $1
+	`, update.id, update.idx+1, subscribed, lock)
+	if err != nil {
+		log.Printf(
+			"error activating event for isolate %d index %d: %v",
+			update.id,
+			update.idx,
+			err,
+		)
+	}
+
+	if eventNotify != nil {
+		ack := func(err error) {
+			if err != nil {
+				log.Printf("worker error: %v", err)
 			}
+		}
 
-			platformCh <- dupher.PlatformNotification{
-				Ack:     ack,
-				Notify:  eventNotify,
-				ID:      update.id,
-				PC:      update.pc,
-				Tick:    update.tick,
-				Program: update.program,
-				Ctx:     update.ctx,
-			}
+		platformCh <- dupher.PlatformNotification{
+			Ack:     ack,
+			Notify:  eventNotify,
+			ID:      update.id,
+			PC:      update.pc,
+			Tick:    update.tick,
+			Program: update.program,
+			Ctx:     update.ctx,
 		}
 	}
 }

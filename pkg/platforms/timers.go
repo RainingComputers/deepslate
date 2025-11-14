@@ -42,47 +42,60 @@ func (t PostgresTimers) Create(id string, expire uint) error {
 	return nil
 }
 
+func expire(t PostgresTimers) ([]string, error) {
+	conn, err := t.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Release()
+
+	currentTime := time.Now().UnixMilli()
+
+	rows, err := conn.Query(context.Background(), `
+		UPDATE timers
+		SET fired = true
+		WHERE id IN (
+			SELECT id FROM timers
+			WHERE fired = false
+				AND expire <= $1
+			FOR UPDATE SKIP LOCKED
+			LIMIT $2
+		)
+		RETURNING id
+	`, currentTime, t.limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			log.Printf("error scanning timer row: %v", err)
+			continue
+		}
+
+		ids = append(ids, id)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return ids, nil
+}
+
 func timers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Context) {
 	main := func() {
-		conn, err := t.pool.Acquire(context.Background())
+		ids, err := expire(t)
 		if err != nil {
-			log.Printf("error acquiring connection for timer poller, retrying: %v", err)
+			log.Printf("error expiring timers: %v", err)
 			return
 		}
-		defer conn.Release()
 
-		currentTime := time.Now().UnixMilli()
-
-		rows, err := conn.Query(context.Background(), `
-			UPDATE timers
-			SET fired = true
-			WHERE id IN (
-				SELECT id FROM timers
-				WHERE fired = false
-					AND expire <= $1
-				FOR UPDATE SKIP LOCKED
-				LIMIT $2
-			)
-			RETURNING id
-		`, currentTime, t.limit)
-		if err != nil {
-			log.Printf("error claiming timers: %v", err)
-			return
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var id string
-			if err := rows.Scan(&id); err != nil {
-				log.Printf("error scanning timer row: %v", err)
-				continue
-			}
-
+		for _, id := range ids {
 			handler(id)
-		}
-
-		if err := rows.Err(); err != nil {
-			log.Printf("error iterating timer rows: %v", err)
 		}
 	}
 
