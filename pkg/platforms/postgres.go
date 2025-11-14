@@ -603,6 +603,7 @@ func createTimer(
 		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
 		return false, nil
 	}
+
 	return true, nil
 }
 
@@ -619,6 +620,7 @@ func makeRequest(
 			idx,
 			err,
 		)
+
 		return false, nil
 	}
 
@@ -694,6 +696,7 @@ func subscribe(
 					log.Printf("worker error: %v", err)
 				}
 			}
+
 			platformCh <- dupher.PlatformNotification{
 				Ack:     ack,
 				Notify:  eventNotify,
@@ -893,13 +896,15 @@ func (p Postgres) Listen(
 
 	timers := PostgresTimers{p.pool, p.limit, p.timerRes}
 
-	timers.Listen(parallelism, shutdownCtx, func(id string) { p.timer(platformCh, id) })
-
 	for range parallelism {
 		go poller(p, shutdownCtx, timers, platformCh)
 	}
 
 	go server(httpServer, platformCh, shutdownCtx)
+
+	for range parallelism {
+		go pollTimers(timers, func(id string) { p.timer(platformCh, id) }, shutdownCtx)
+	}
 
 	return platformCh, nil
 }

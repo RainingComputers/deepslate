@@ -99,13 +99,3 @@ func pollTimers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Contex
 		time.Sleep(time.Duration(t.frequency) * time.Millisecond)
 	}
 }
-
-func (t PostgresTimers) Listen(
-	parallelism uint,
-	shutdownCtx context.Context,
-	handler HandleFunc,
-) {
-	for range parallelism {
-		go pollTimers(t, handler, shutdownCtx)
-	}
-}

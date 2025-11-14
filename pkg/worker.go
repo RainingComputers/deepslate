@@ -15,6 +15,7 @@ type PlatformNotification struct {
 }
 
 type Platform interface {
+	Allocate() (uint, Context, error)
 	Create(
 		pc int,
 		tick int,
@@ -25,7 +26,6 @@ type Platform interface {
 		allocid uint,
 		ctx Context,
 	) (uint, bool, error)
-	Get(name string, var_ string) (any, error)
 	Update(
 		pc int,
 		curr_tick int,
@@ -35,7 +35,7 @@ type Platform interface {
 		id uint,
 		ctx Context,
 	) error
-	Allocate() (uint, Context, error)
+	Get(name string, var_ string) (any, error)
 	Listen(
 		parallelism uint,
 		shutdownCtx context.Context,
@@ -43,10 +43,10 @@ type Platform interface {
 }
 
 func worker(
-	shutdownCtx context.Context,
 	platformCh chan PlatformNotification,
 	platform Platform,
 	programs map[string][]Instruction,
+	shutdownCtx context.Context,
 ) {
 	for {
 		select {
@@ -126,7 +126,7 @@ func SpawnWorkers(
 	}
 
 	for range parallelism {
-		go worker(shutdownCtx, platformCh, platform, programs)
+		go worker(platformCh, platform, programs, shutdownCtx)
 	}
 
 	create := func(name string, program string) (uint, bool, error) {
