@@ -759,7 +759,7 @@ import (
 	"time"
 
 	du "github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/dupher/pkg/platforms/postgres"
 )
 
 %s
@@ -779,7 +779,7 @@ func run() error {
 		return fmt.Errorf("invalid parallelism: %%w", err)
 	}
 
-	platform, err := platforms.NewPostgres(
+	platform, err := postgres.NewPostgres(
 		dburl,
 		httpAddr,
 		100,

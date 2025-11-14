@@ -1,4 +1,4 @@
-package platforms
+package postgres
 
 import (
 	"bytes"
@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dupher "github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms/migrations/postgres"
+	"github.com/RainingComputers/dupher/pkg/platforms/postgres/migrations"
 )
 
 type PostgresContext struct {
@@ -85,7 +85,7 @@ func NewPostgres(
 		}
 	}
 
-	err = postgres.RunMigrations(dburl)
+	err = migrations.RunMigrations(dburl)
 	if err != nil {
 		return Postgres{}, err
 	}
