@@ -112,17 +112,17 @@ func SleepTest() {
 func HttpRequestTest() {
 	var responseData []byte
 	var err error
-	var called bool = false
+	var status string = ""
 
 	responseData, err = HttpRequest("GET", "http://localhost:18766/health", nil, nil)
-	called = true
+	status, err = JsonUnmarshal[string](responseData)
 }
 `,
 			steps: []workerTestStep{
 				{
 					sleep: 500 * time.Millisecond,
 					wantVars: map[string]any{
-						"called": true,
+						"status": "healthy",
 					},
 				},
 			},
