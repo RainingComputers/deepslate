@@ -1,19 +1,45 @@
 package py_test
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	py "github.com/RainingComputers/dupher/pkg/py"
+	du "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/py"
 )
 
 type parseTestCase struct {
-	name       string
-	input      string
-	want       any
-	wantErr    bool
-	wantErrMsg string
+	name        string
+	input       string
+	want        any
+	wantErr     bool
+	wantErrMsg  string
+	wantErrLine int
+	wantErrCol  int
 }
+
+type transpileTestCase struct {
+	name  string
+	input string
+	want  string
+}
+
+type transpileErrorTestCase struct {
+	name          string
+	input         string
+	expectedError string
+}
+
+type testCase interface {
+	getName() string
+}
+
+func (tc parseTestCase) getName() string          { return tc.name }
+func (tc transpileTestCase) getName() string      { return tc.name }
+func (tc transpileErrorTestCase) getName() string { return tc.name }
 
 func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {
 	for _, tt := range tests {
@@ -22,12 +48,6 @@ func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T,
 		})
 	}
 }
-
-type testCase interface {
-	getName() string
-}
-
-func (tc parseTestCase) getName() string { return tc.name }
 
 func runParserTest(
 	t *testing.T,
@@ -49,12 +69,27 @@ func runParserTest(
 			return
 		}
 
-		if tt.wantErrMsg != "" && !strings.Contains(err.Error(), tt.wantErrMsg) {
+		parseErr, ok := err.(*du.ParseError)
+		if !ok {
+			t.Errorf("expected ParseError, got %T", err)
+			return
+		}
+
+		if tt.wantErrMsg != "" &&
+			!strings.Contains(parseErr.Message, tt.wantErrMsg) {
 			t.Errorf(
 				"error message = %q, want containing %q",
-				err.Error(),
+				parseErr.Message,
 				tt.wantErrMsg,
 			)
+		}
+
+		if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
+			t.Errorf("error line = %d, want %d", parseErr.Line, tt.wantErrLine)
+		}
+
+		if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
+			t.Errorf("error column = %d, want %d", parseErr.Column, tt.wantErrCol)
 		}
 
 		return
@@ -74,6 +109,111 @@ func runParserTest(
 	if tt.want != nil && !isEqualWant(actual, tt.want) {
 		t.Errorf("got %v, want %v", actual, tt.want)
 	}
+}
+
+func runTranspilerTest(t *testing.T, tt transpileTestCase) {
+	if tt.want != "" {
+		validatePythonSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
+	}
+
+	tokens := py.Tokenize(tt.input)
+	got_ast, err := py.Parse(tokens, tt.input)
+	if err != nil {
+		t.Fatalf("parse error = %v", err)
+	}
+
+	got, err := py.Transpile(*got_ast)
+	if err != nil {
+		t.Fatalf("transpile error = %v", err)
+	}
+
+	if got != tt.want {
+		t.Errorf("got %v, want %v", got, tt.want)
+	}
+}
+
+func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
+	tokens := py.Tokenize(tt.input)
+	ast, err := py.Parse(tokens, tt.input)
+	if err != nil {
+		t.Fatalf("parse error = %v", err)
+	}
+
+	_, err = py.Transpile(*ast)
+	if err == nil {
+		t.Fatalf("expected transpile error but got none")
+	}
+
+	transpileErr, ok := err.(*py.TranspileError)
+	if !ok {
+		t.Fatalf("expected TranspileError but got %T: %v", err, err)
+	}
+
+	if !strings.Contains(transpileErr.Message, tt.expectedError) {
+		t.Errorf(
+			"expected error message to contain %q, got %q",
+			tt.expectedError,
+			transpileErr.Message,
+		)
+	}
+}
+
+func validatePythonSyntax(t *testing.T, code string, testName string) {
+	tempFile, err := os.CreateTemp("", "test_*.py")
+	if err != nil {
+		t.Fatalf("failed to create temp file for %s: %v", testName, err)
+	}
+	defer os.Remove(tempFile.Name())
+	defer tempFile.Close()
+
+	_, err = tempFile.WriteString(code)
+	if err != nil {
+		t.Fatalf("failed to write to temp file for %s: %v", testName, err)
+	}
+
+	tempFile.Close()
+
+	compCmd := exec.Command("python3", "-m", "py_compile", tempFile.Name())
+	compOutput, err := compCmd.CombinedOutput()
+	if err != nil {
+		t.Errorf(
+			"python compilation failed for %s:\n%s",
+			testName,
+			string(compOutput),
+		)
+	}
+
+	pycacheDir := filepath.Join(filepath.Dir(tempFile.Name()), "__pycache__")
+	os.RemoveAll(pycacheDir)
+}
+
+func addStub(code string, stub string) string {
+	if strings.Contains(code, "from deepslate") {
+		return strings.Replace(code, "\n", "\n"+stub, 1)
+	} else {
+		return stub + code
+	}
+}
+
+func stubInput() string {
+	return ""
+}
+
+func stubOutput() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		panic(err)
+	}
+	root := filepath.Dir(filepath.Dir(wd))
+
+	blocksPath := filepath.Join(root, "deepslate/blocks.py")
+	data, err := os.ReadFile(blocksPath)
+	if err != nil {
+		return "\nimport sys\nsys.path.insert(0, '" + root + "')\n\n"
+	}
+
+	content := string(data)
+	return "\n" + content + "\n\n"
 }
 
 func isEqualWant(a, b any) bool {

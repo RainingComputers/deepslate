@@ -1118,19 +1118,43 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case INT_LIT:
 		value := p.token.Text
 		p.next()
-		return &BasicLitNode{Kind: LIT_INT, Value: value, Position: pos, Line: line, Col: col}, nil
+		return &BasicLitNode{
+			Kind:     LIT_INT,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 	case FLOAT_LIT:
 		value := p.token.Text
 		p.next()
-		return &BasicLitNode{Kind: LIT_FLOAT, Value: value, Position: pos, Line: line, Col: col}, nil
+		return &BasicLitNode{
+			Kind:     LIT_FLOAT,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 	case STRING_LIT:
 		value := p.token.Text
 		p.next()
-		return &BasicLitNode{Kind: LIT_STRING, Value: value, Position: pos, Line: line, Col: col}, nil
+		return &BasicLitNode{
+			Kind:     LIT_STRING,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 	case TRUE, FALSE:
 		value := p.token.Text
 		p.next()
-		return &BasicLitNode{Kind: LIT_BOOL, Value: value, Position: pos, Line: line, Col: col}, nil
+		return &BasicLitNode{
+			Kind:     LIT_BOOL,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
 	case OPEN_PAREN:
 		p.next()
 		expr, err := p.parseExpr()

@@ -11,19 +11,19 @@ class Isolate:
         pc: int,
         tick: int,
     ):
-        self.context = context
-        self.pc = pc
-        self.tick = tick
-        self.instructions = instructions
+        self._context = context
+        self._pc = pc
+        self._tick = tick
+        self._instructions = instructions
 
     def get_pc(self) -> int:
-        return self.pc
+        return self._pc
 
     def get_tick(self) -> int:
-        return self.tick
+        return self._tick
 
     def get_context(self) -> Context:
-        return self.context
+        return self._context
 
     def run(self, notify: EventNotify | None) -> list[Event] | None | IsolateError:
         if notify is not None:
@@ -58,10 +58,10 @@ class Isolate:
     ) -> tuple[bool, list[Event] | None] | IsolateError:
         try:
             result = self._step_maybe_panic()
-            self.tick += 1
+            self._tick += 1
             return result
         except Exception as r:
-            self.tick += 1
+            self._tick += 1
             return IsolateError(message=f"isolate panicked on step: {r}", error=r)
 
     def _notify(self, notify: EventNotify) -> IsolateError | None:
@@ -73,33 +73,33 @@ class Isolate:
     def _step_maybe_panic(
         self,
     ) -> tuple[bool, list[Event] | None] | IsolateError:
-        if self.pc >= len(self.instructions):
+        if self._pc >= len(self._instructions):
             return True, None
 
         def done() -> bool:
-            return self.pc >= len(self.instructions)
+            return self._pc >= len(self._instructions)
 
-        instr = self.instructions[self.pc]
+        instr = self._instructions[self._pc]
 
         if isinstance(instr, Step):
-            instr.stmt(self.context)
-            self.pc += 1
+            instr.stmt(self._context)
+            self._pc += 1
             return done(), None
 
         elif isinstance(instr, Branch):
-            cond = instr.pred(self.context)
+            cond = instr.pred(self._context)
             if cond:
-                self.pc += 1
+                self._pc += 1
                 return done(), None
 
-            self.pc = instr.no
+            self._pc = instr.no
             return done(), None
 
         elif isinstance(instr, Select):
             events: list[Event] = []
 
             for start in instr.start:
-                result = start(self.context)
+                result = start(self._context)
                 if isinstance(result, BlockError):
                     return IsolateError(message=f"unable to await: {result}")
                 event = result
@@ -109,32 +109,32 @@ class Isolate:
             return done(), events
 
         elif isinstance(instr, Exit):
-            self.pc += 1
+            self._pc += 1
             return done(), None
 
         elif isinstance(instr, Jump):
-            self.pc = instr.loc
+            self._pc = instr.loc
             return done(), None
 
         elif isinstance(instr, Nop):
-            self.pc += 1
+            self._pc += 1
             return done(), None
 
         return IsolateError(message="unknown Instruction")
 
     def _notify_maybe_panic(self, notify: EventNotify) -> IsolateError | None:
-        if self.pc >= len(self.instructions):
+        if self._pc >= len(self._instructions):
             return IsolateError(message="isolate is done")
 
-        instr = self.instructions[self.pc]
+        instr = self._instructions[self._pc]
         if not isinstance(instr, Select):
             return IsolateError(message="not awaiting any events")
 
-        err = instr.trigger[notify.index()](self.context, notify)
+        err = instr.trigger[notify.index()](self._context, notify)
         if err is not None:
             return IsolateError(message=f"unable to resolve notify: {err}")
 
-        self.pc += 1
+        self._pc += 1
         return None
 
 

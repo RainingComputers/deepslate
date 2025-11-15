@@ -225,7 +225,7 @@ def err_cast(v: Any) -> BlockError | None:
 def http_listen(
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
+    ret_fn: Callable[[Context, bytes | BlockError], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | BlockError:
         return HttpListenEvent(
@@ -238,10 +238,10 @@ def http_listen(
             return BlockError("invalid event notify type for HttpListenEvent")
 
         if notify.err is not None:
-            ret_fn(ctx, None, BlockError(notify.err))
+            ret_fn(ctx, BlockError(notify.err))
             return None
 
-        ret_fn(ctx, notify.response, None)
+        ret_fn(ctx, notify.response)
         return None
 
     return await_block(start, trigger)
@@ -252,7 +252,7 @@ def http_request(
     url: Callable[[Context], str],
     headers: Callable[[Context], dict[str, str]],
     data: Callable[[Context], bytes],
-    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
+    ret_fn: Callable[[Context, bytes | BlockError], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | BlockError:
         return HttpRequestEvent(
@@ -267,10 +267,10 @@ def http_request(
             return BlockError("invalid event notify type for HttpRequestEvent")
 
         if notify.err is not None:
-            ret_fn(ctx, None, BlockError(notify.err))
+            ret_fn(ctx, BlockError(notify.err))
             return None
 
-        ret_fn(ctx, notify.response, None)
+        ret_fn(ctx, notify.response)
         return None
 
     return await_block(start, trigger)
@@ -288,7 +288,7 @@ def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
         if not isinstance(notify, TimerEventNotify):
             return BlockError("invalid event notify type for TimerEvent")
 
-        if notify.err is not None and notify.err != "":
+        if notify.err is not None:
             return BlockError(notify.err)
 
         return None
@@ -298,29 +298,29 @@ def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
 
 def json_marshal(
     value: Callable[[Context], Any],
-    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
+    ret_fn: Callable[[Context, bytes | BlockError], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         v = value(ctx)
         try:
             bytes_result = json.dumps(v).encode()
-            ret_fn(ctx, bytes_result, None)
+            ret_fn(ctx, bytes_result)
         except Exception as e:
-            ret_fn(ctx, None, BlockError(str(e), error=e))
+            ret_fn(ctx, BlockError(str(e), error=e))
 
     return sync(stmt)
 
 
 def json_unmarshal(
     data: Callable[[Context], bytes],
-    ret_fn: Callable[[Context, Any, BlockError | None], None],
+    ret_fn: Callable[[Context, Any | BlockError], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         bytes_data = data(ctx)
         try:
             result = json.loads(bytes_data.decode())
-            ret_fn(ctx, result, None)
+            ret_fn(ctx, result)
         except Exception as e:
-            ret_fn(ctx, None, BlockError(str(e), error=e))
+            ret_fn(ctx, BlockError(str(e), error=e))
 
     return sync(stmt)

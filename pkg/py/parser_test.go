@@ -64,7 +64,10 @@ func TestFuncDecl(t *testing.T) {
 						Body: py.BlockNode{
 							Stmts: []py.StmtNode{
 								&py.ReturnStmtNode{
-									Result: &py.BasicLitNode{Kind: py.LIT_INT, Value: "42"},
+									Result: &py.BasicLitNode{
+										Kind:  py.LIT_INT,
+										Value: "42",
+									},
 								},
 							},
 						},
@@ -765,20 +768,32 @@ func TestMatch(t *testing.T) {
 									Expr: &py.IdentNode{Name: "x"},
 									Cases: []py.CaseClauseNode{
 										{
-											Pattern: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+											Pattern: &py.BasicLitNode{
+												Kind:  py.LIT_INT,
+												Value: "1",
+											},
 											Body: []py.StmtNode{
 												&py.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+													Rhs: &py.BasicLitNode{
+														Kind:  py.LIT_INT,
+														Value: "1",
+													},
 												},
 											},
 										},
 										{
-											Pattern: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+											Pattern: &py.BasicLitNode{
+												Kind:  py.LIT_INT,
+												Value: "2",
+											},
 											Body: []py.StmtNode{
 												&py.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+													Rhs: &py.BasicLitNode{
+														Kind:  py.LIT_INT,
+														Value: "2",
+													},
 												},
 											},
 										},
@@ -787,7 +802,10 @@ func TestMatch(t *testing.T) {
 											Body: []py.StmtNode{
 												&py.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+													Rhs: &py.BasicLitNode{
+														Kind:  py.LIT_INT,
+														Value: "0",
+													},
 												},
 											},
 										},
