@@ -8,13 +8,11 @@ import (
 )
 
 type parseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
+	name       string
+	input      string
+	want       any
+	wantErr    bool
+	wantErrMsg string
 }
 
 func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {

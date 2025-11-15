@@ -25,5 +25,6 @@
         "testdb",
         "testpass",
         "unmarshal"
-    ]
+    ],
+    "python.defaultInterpreterPath": "./.venv/bin/python"
 }
