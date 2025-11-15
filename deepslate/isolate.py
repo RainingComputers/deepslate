@@ -25,9 +25,7 @@ class Isolate:
     def get_context(self) -> Context:
         return self.context
 
-    def run(
-        self, notify: EventNotify | None
-    ) -> list[Event] | None | IsolateError:
+    def run(self, notify: EventNotify | None) -> list[Event] | None | IsolateError:
         if notify is not None:
             notify_err = self._notify(notify)
             if notify_err is not None:
@@ -35,7 +33,6 @@ class Isolate:
 
         done = False
         pending: list[Event] | None = None
-        err: IsolateError | None = None
 
         while True:
             result = self._step()

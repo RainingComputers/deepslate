@@ -250,7 +250,6 @@ def test_await_with_sleep() -> None:
 
 
 def test_trigger_error() -> None:
-
     prog = program(body(sleep(lambda ctx: 0.001)))
     instrs = compile(prog)
     ctx = new_test_context()
