@@ -3,12 +3,11 @@
 <decls> ::= <decl> <decls> | <empty>
 <decl> ::= <func_decl>
 
-<type> ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" <type> "]" | "list" "[" <type> "]" | <ident>
+<type> ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" <type> "]" | "list" "[" <type> "]" | "tuple" "[" <type_list> "]" | <ident>
 
-<type_tuple> ::= "tuple" "[" <type_list> "]"
 <type_list> ::= <type> | <type> "," <type_list>
 
-<func_decl> ::= "async" "def" <ident> "(" <params> ")" "->" <type> <block> | "async" "def" <ident> "(" <params> ")" "->" <type_tuple> <block> | "async" "def" <ident> "(" <params> ")" <block> | "def" <ident> "(" <params> ")" "->" <type> <block> | "def" <ident> "(" <params> ")" "->" <type_tuple> <block> | "def" <ident> "(" <params> ")" <block>
+<func_decl> ::= "async" "def" <ident> "(" <params> ")" "->" <type> <block> | "async" "def" <ident> "(" <params> ")" <block>
 
 <params> ::= <param_list> | <empty>
 <param_list> ::= <param> | <param> "," <param_list>
@@ -25,8 +24,8 @@
 <assign_stmt> ::= <ident> "=" <expr>
 <assign_tuple_stmt> ::= <ident_list> "=" <expr>
 <if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "elif" <if_stmt> | "if" <expr> <block> "else" <block>
-<for_stmt> ::= "for" <ident> "in" <expr> <block> | "for" <ident> "," <ident> "in" "enumerate" "(" <expr> ")" <block> | "async" "for" <ident> "in" <expr> <block>
-<while_stmt> ::= "while" <expr> <block> | "while" "True" <block>
+<for_stmt> ::= "for" <ident> "in" <expr> <block> | "for" <ident> "," <ident> "in" "enumerate" "(" <expr> ")" <block>
+<while_stmt> ::= "while" <expr> <block>
 <match_stmt> ::= "match" <expr> ":" NEWLINE INDENT <cases> DEDENT
 <return_stmt> ::= "return" | "return" <expr>
 <return_tuple_stmt> ::= "return" <expr_list>
@@ -57,8 +56,8 @@
 
 <queue_get> ::= "await" <ident> "." "get" "(" ")"
 
-<json_marshal> ::= "JsonMarshal" "(" <expr> ")"
-<json_unmarshal> ::= "JsonUnmarshal" "[" <type> "]" "(" <expr> ")"
+<json_marshal> ::= "json_marshal" "(" <expr> ")"
+<json_unmarshal> ::= "json_unmarshal" "(" <expr> "," <type> ")"
 
 <list_literal> ::= "[" <elem_list> "]"
 <elem_list> ::= <expr_list> | <empty>

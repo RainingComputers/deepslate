@@ -25,7 +25,6 @@ type FuncDeclNode struct {
 	Params   []ParamNode
 	Result   TypeNode
 	Body     BlockNode
-	Async    bool
 	Position int
 	Line     int
 	Col      int

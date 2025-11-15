@@ -756,6 +756,21 @@ func TestExpressions(t *testing.T) {
 			want:  &du.BasicLitNode{Kind: du.LIT_STRING, Value: "hello"},
 		},
 		{
+			name:  "empty string literal",
+			input: `""`,
+			want:  &du.BasicLitNode{Kind: du.LIT_STRING, Value: ""},
+		},
+		{
+			name:  "string with escape sequence",
+			input: `"hello\nworld"`,
+			want:  &du.BasicLitNode{Kind: du.LIT_STRING, Value: "hello\\nworld"},
+		},
+		{
+			name:  "string with tab escape",
+			input: `"tab\there"`,
+			want:  &du.BasicLitNode{Kind: du.LIT_STRING, Value: "tab\\there"},
+		},
+		{
 			name:  "bool true",
 			input: "true",
 			want:  &du.BasicLitNode{Kind: du.LIT_BOOL, Value: "true"},
@@ -1083,6 +1098,62 @@ func TestExpressions(t *testing.T) {
 				X:  &du.BasicLitNode{Kind: du.LIT_DURATION, Value: "time.Millisecond"},
 				Op: "*",
 				Y:  &du.BasicLitNode{Kind: du.LIT_INT, Value: "100"},
+			},
+		},
+		{
+			name:  "JsonMarshal with identifier",
+			input: "JsonMarshal(data)",
+			want: &du.JsonMarshalNode{
+				Value: &du.IdentNode{Name: "data"},
+			},
+		},
+		{
+			name:  "JsonMarshal with binary expression",
+			input: "JsonMarshal(x + y)",
+			want: &du.JsonMarshalNode{
+				Value: &du.BinaryExprNode{
+					X:  &du.IdentNode{Name: "x"},
+					Op: "+",
+					Y:  &du.IdentNode{Name: "y"},
+				},
+			},
+		},
+		{
+			name:  "JsonMarshal with function call",
+			input: "JsonMarshal(getUser())",
+			want: &du.JsonMarshalNode{
+				Value: &du.CallExprNode{
+					Fun:  "getUser",
+					Args: nil,
+				},
+			},
+		},
+		{
+			name:  "JsonUnmarshal with slice type",
+			input: "JsonUnmarshal[[]int](bytes)",
+			want: &du.JsonUnmarshalNode{
+				TargetType: &du.SliceTypeNode{
+					Elem: &du.BasicTypeNode{Name: "int"},
+				},
+				Data: &du.IdentNode{Name: "bytes"},
+			},
+		},
+		{
+			name:  "JsonUnmarshal with chan type",
+			input: "JsonUnmarshal[chan string](data)",
+			want: &du.JsonUnmarshalNode{
+				TargetType: &du.ChanTypeNode{
+					Elem: &du.BasicTypeNode{Name: "string"},
+				},
+				Data: &du.IdentNode{Name: "data"},
+			},
+		},
+		{
+			name:  "JsonUnmarshal with basic type",
+			input: "JsonUnmarshal[int](bytes)",
+			want: &du.JsonUnmarshalNode{
+				TargetType: &du.BasicTypeNode{Name: "int"},
+				Data:       &du.IdentNode{Name: "bytes"},
 			},
 		},
 	}
@@ -1546,6 +1617,48 @@ func TestParseErrors(t *testing.T) {
 			name:        "unknown duration unit",
 			input:       "package main\nfunc test() {\ntime.InvalidUnit\n}",
 			wantErrMsg:  "unknown duration unit",
+			wantErrLine: 3,
+		},
+		{
+			name:        "JsonMarshal missing close paren",
+			input:       "package main\nfunc test() {\nJsonMarshal(x\n}",
+			wantErrMsg:  "expected ')'",
+			wantErrLine: 4,
+		},
+		{
+			name:        "JsonUnmarshal missing type bracket",
+			input:       "package main\nfunc test() {\nx := JsonUnmarshal int](data)\n}",
+			wantErrMsg:  "unexpected token ']'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "JsonUnmarshal missing close bracket",
+			input:       "package main\nfunc test() {\nJsonUnmarshal[int(data)\n}",
+			wantErrMsg:  "expected ']'",
+			wantErrLine: 3,
+		},
+		{
+			name:        "JsonUnmarshal missing open paren",
+			input:       "package main\nfunc test() {\nJsonUnmarshal[int]data)\n}",
+			wantErrMsg:  "expected '('",
+			wantErrLine: 3,
+		},
+		{
+			name:        "JsonUnmarshal missing close paren",
+			input:       "package main\nfunc test() {\nJsonUnmarshal[int](data\n}",
+			wantErrMsg:  "expected ')'",
+			wantErrLine: 4,
+		},
+		{
+			name:        "tuple assignment with invalid RHS",
+			input:       "package main\nfunc test() {\na, b = @\n}",
+			wantErrMsg:  "unexpected token",
+			wantErrLine: 3,
+		},
+		{
+			name:        "tuple short var with invalid RHS",
+			input:       "package main\nfunc test() {\nx, y := @\n}",
+			wantErrMsg:  "unexpected token",
 			wantErrLine: 3,
 		},
 	}

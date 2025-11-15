@@ -7,115 +7,11 @@ import (
 	py "github.com/RainingComputers/dupher/pkg/py"
 )
 
-type parseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
-}
-
-func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {
-	for _, tt := range tests {
-		t.Run(tt.getName(), func(t *testing.T) {
-			testFunc(t, tt)
-		})
-	}
-}
-
-type testCase interface {
-	getName() string
-}
-
-func (tc parseTestCase) getName() string { return tc.name }
-
-func runParserTest(
-	t *testing.T,
-	tt parseTestCase,
-	wrap func(string) string,
-	unwrap func(*py.ProgramNode) any,
-) {
-	input := tt.input
-	if wrap != nil {
-		input = wrap(tt.input)
-	}
-
-	tokens := py.Tokenize(input)
-	got, err := py.Parse(tokens, input)
-
-	if tt.wantErr || tt.wantErrMsg != "" {
-		if err == nil {
-			t.Errorf("expected error but got nil")
-			return
-		}
-
-		if tt.wantErrMsg != "" && !strings.Contains(err.Error(), tt.wantErrMsg) {
-			t.Errorf(
-				"error message = %q, want containing %q",
-				err.Error(),
-				tt.wantErrMsg,
-			)
-		}
-
-		return
-	}
-
-	if err != nil {
-		t.Fatalf("parse error = %v", err)
-	}
-
-	var actual any
-	if unwrap != nil {
-		actual = unwrap(got)
-	} else {
-		actual = got
-	}
-
-	if tt.want != nil && !isEqualWant(actual, tt.want) {
-		t.Errorf("got %v, want %v", actual, tt.want)
-	}
-}
-
-func isEqualWant(a, b any) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch av := a.(type) {
-	case py.Node:
-		if bv, ok := b.(py.Node); ok {
-			return py.IsEqualNode(av, bv)
-		}
-
-	case []py.StmtNode:
-		if bv, ok := b.([]py.StmtNode); ok {
-			if len(av) != len(bv) {
-				return false
-			}
-
-			for i := range av {
-				if !py.IsEqualNode(av[i], bv[i]) {
-					return false
-				}
-			}
-
-			return true
-		}
-	}
-	return false
-}
-
 func TestFuncDecl(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name: "function with no params and no return",
-			input: `def foo():
+			input: `async def foo():
     x = 1`,
 			want: &py.ProgramNode{
 				Decls: []py.DeclNode{
@@ -136,7 +32,7 @@ func TestFuncDecl(t *testing.T) {
 		},
 		{
 			name: "function with params and return type",
-			input: `def add(x: int, y: int) -> int:
+			input: `async def add(x: int, y: int) -> int:
     return x`,
 			want: &py.ProgramNode{
 				Decls: []py.DeclNode{
@@ -164,7 +60,6 @@ func TestFuncDecl(t *testing.T) {
 				Decls: []py.DeclNode{
 					&py.FuncDeclNode{
 						Name:   "process",
-						Async:  true,
 						Result: &py.BasicTypeNode{Name: "int"},
 						Body: py.BlockNode{
 							Stmts: []py.StmtNode{
@@ -188,7 +83,7 @@ func TestTypes(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name: "list type",
-			input: `def foo(items: list[int]) -> list[str]:
+			input: `async def foo(items: list[int]) -> list[str]:
     x = 1`,
 			want: &py.ProgramNode{
 				Decls: []py.DeclNode{
@@ -219,7 +114,7 @@ func TestTypes(t *testing.T) {
 		},
 		{
 			name: "tuple type",
-			input: `def foo() -> tuple[int, str]:
+			input: `async def foo() -> tuple[int, str]:
     x = 1`,
 			want: &py.ProgramNode{
 				Decls: []py.DeclNode{
@@ -245,7 +140,7 @@ func TestTypes(t *testing.T) {
 		},
 		{
 			name: "queue type",
-			input: `def foo() -> Queue[int]:
+			input: `async def foo() -> Queue[int]:
     x = 1`,
 			want: &py.ProgramNode{
 				Decls: []py.DeclNode{
@@ -254,6 +149,65 @@ func TestTypes(t *testing.T) {
 						Result: &py.QueueTypeNode{
 							Elem: &py.BasicTypeNode{Name: "int"},
 						},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "tuple as parameter type",
+			input: `async def foo(coords: tuple[int, int]) -> int:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Params: []py.ParamNode{
+							{
+								Name: "coords",
+								Type: &py.TupleTypeNode{
+									Types: []py.TypeNode{
+										&py.BasicTypeNode{Name: "int"},
+										&py.BasicTypeNode{Name: "int"},
+									},
+								},
+							},
+						},
+						Result: &py.BasicTypeNode{Name: "int"},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "user-defined type",
+			input: `async def process(data: MyCustomType) -> ResultType:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "process",
+						Params: []py.ParamNode{
+							{
+								Name: "data",
+								Type: &py.UserTypeNode{Name: "MyCustomType"},
+							},
+						},
+						Result: &py.UserTypeNode{Name: "ResultType"},
 						Body: py.BlockNode{
 							Stmts: []py.StmtNode{
 								&py.AssignStmtNode{
@@ -275,7 +229,7 @@ func TestTypes(t *testing.T) {
 
 func TestStatements(t *testing.T) {
 	wrapStmt := func(input string) string {
-		return "def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
+		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
 	}
 
 	unwrapStmt := func(prog *py.ProgramNode) interface{} {
@@ -375,6 +329,86 @@ func TestStatements(t *testing.T) {
 			},
 		},
 		{
+			name:  "if-elif statement",
+			input: "if x > 0:\n    y = 1\nelif x < 0:\n    y = 2",
+			want: []py.StmtNode{
+				&py.IfStmtNode{
+					Cond: &py.BinaryExprNode{
+						X:  &py.IdentNode{Name: "x"},
+						Op: ">",
+						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+					},
+					Then: py.BlockNode{
+						Stmts: []py.StmtNode{
+							&py.AssignStmtNode{
+								Lhs: "y",
+								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+							},
+						},
+					},
+					Elif: &py.IfStmtNode{
+						Cond: &py.BinaryExprNode{
+							X:  &py.IdentNode{Name: "x"},
+							Op: "<",
+							Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						},
+						Then: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "y",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name:  "if-elif-else statement",
+			input: "if x > 0:\n    y = 1\nelif x < 0:\n    y = 2\nelse:\n    y = 3",
+			want: []py.StmtNode{
+				&py.IfStmtNode{
+					Cond: &py.BinaryExprNode{
+						X:  &py.IdentNode{Name: "x"},
+						Op: ">",
+						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+					},
+					Then: py.BlockNode{
+						Stmts: []py.StmtNode{
+							&py.AssignStmtNode{
+								Lhs: "y",
+								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+							},
+						},
+					},
+					Elif: &py.IfStmtNode{
+						Cond: &py.BinaryExprNode{
+							X:  &py.IdentNode{Name: "x"},
+							Op: "<",
+							Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						},
+						Then: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "y",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+								},
+							},
+						},
+						Else: &py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "y",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "3"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			name:  "while loop",
 			input: "while x < 10:\n    x = x + 1",
 			want: []py.StmtNode{
@@ -439,6 +473,40 @@ func TestStatements(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:  "return without value",
+			input: "return",
+			want: []py.StmtNode{
+				&py.ReturnStmtNode{
+					Result: nil,
+				},
+			},
+		},
+		{
+			name:  "return tuple",
+			input: "return x, y, z",
+			want: []py.StmtNode{
+				&py.ReturnTupleStmtNode{
+					Results: []py.ExprNode{
+						&py.IdentNode{Name: "x"},
+						&py.IdentNode{Name: "y"},
+						&py.IdentNode{Name: "z"},
+					},
+				},
+			},
+		},
+		{
+			name:  "expression statement",
+			input: "foo()",
+			want: []py.StmtNode{
+				&py.ExprStmtNode{
+					X: &py.CallExprNode{
+						Fun:  "foo",
+						Args: nil,
+					},
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -448,7 +516,7 @@ func TestStatements(t *testing.T) {
 
 func TestExpressions(t *testing.T) {
 	wrapExpr := func(input string) string {
-		return "def test():\n    x = " + input
+		return "async def test():\n    x = " + input
 	}
 
 	unwrapExpr := func(prog *py.ProgramNode) interface{} {
@@ -518,6 +586,68 @@ func TestExpressions(t *testing.T) {
 			},
 		},
 		{
+			name:  "equality ==",
+			input: "x == y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "==",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "not equal !=",
+			input: "x != y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "!=",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "subtraction",
+			input: "x - y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "-",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "multiplication",
+			input: "x * y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "*",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "division",
+			input: "x / y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "/",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "modulo",
+			input: "x % y",
+			want: &py.BinaryExprNode{
+				X:  &py.IdentNode{Name: "x"},
+				Op: "%",
+				Y:  &py.IdentNode{Name: "y"},
+			},
+		},
+		{
+			name:  "unary minus",
+			input: "-x",
+			want: &py.UnaryExprNode{
+				Op: "-",
+				X:  &py.IdentNode{Name: "x"},
+			},
+		},
+		{
 			name:  "function call",
 			input: "foo(1, 2)",
 			want: &py.CallExprNode{
@@ -560,7 +690,16 @@ func TestAsyncAwait(t *testing.T) {
 		return prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
 	}
 
-	tests := []parseTestCase{
+	wrapExpr := func(input string) string {
+		return "async def test():\n    x = " + input
+	}
+
+	unwrapExpr := func(prog *py.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+		return stmts[0].(*py.AssignStmtNode).Rhs
+	}
+
+	stmtTests := []parseTestCase{
 		{
 			name:  "create task",
 			input: "dpslio.create_task(worker())",
@@ -582,8 +721,25 @@ func TestAsyncAwait(t *testing.T) {
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+	exprTests := []parseTestCase{
+		{
+			name:  "await call expression",
+			input: "await foo()",
+			want: &py.AwaitExprNode{
+				X: &py.CallExprNode{
+					Fun:  "foo",
+					Args: nil,
+				},
+			},
+		},
+	}
+
+	runTestTable(t, stmtTests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapStmt, unwrapStmt)
+	})
+
+	runTestTable(t, exprTests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
 	})
 }
 
@@ -591,7 +747,7 @@ func TestMatch(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name: "match statement",
-			input: `def test():
+			input: `async def test():
     match x:
         case 1:
             y = 1
@@ -692,7 +848,7 @@ func TestQueueOperations(t *testing.T) {
 
 func TestJsonOperations(t *testing.T) {
 	wrapExpr := func(input string) string {
-		return "def test():\n    x = " + input
+		return "async def test():\n    x = " + input
 	}
 
 	unwrapExpr := func(prog *py.ProgramNode) interface{} {
@@ -703,14 +859,14 @@ func TestJsonOperations(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name:  "json marshal",
-			input: "JsonMarshal(data)",
+			input: "json_marshal(data)",
 			want: &py.JsonMarshalNode{
 				Value: &py.IdentNode{Name: "data"},
 			},
 		},
 		{
 			name:  "json unmarshal",
-			input: "JsonUnmarshal[int](data)",
+			input: "json_unmarshal(data, int)",
 			want: &py.JsonUnmarshalNode{
 				TargetType: &py.BasicTypeNode{Name: "int"},
 				Data:       &py.IdentNode{Name: "data"},
@@ -726,21 +882,197 @@ func TestJsonOperations(t *testing.T) {
 func TestParseErrors(t *testing.T) {
 	tests := []parseTestCase{
 		{
+			name:       "missing async keyword",
+			input:      "def foo():\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected 'async'",
+		},
+		{
 			name:       "missing colon after function",
-			input:      "def foo()\n    x = 1",
+			input:      "async def foo()\n    x = 1",
 			wantErr:    true,
 			wantErrMsg: "expected ':'",
 		},
 		{
 			name:       "missing indent after colon",
-			input:      "def foo():\nx = 1",
+			input:      "async def foo():\nx = 1",
 			wantErr:    true,
 			wantErrMsg: "expected 'INDENT'",
 		},
 		{
 			name:       "unexpected token",
-			input:      "def foo():\n    @invalid",
+			input:      "async def foo():\n    @invalid",
 			wantErr:    true,
+			wantErrMsg: "unexpected token",
+		},
+		{
+			name:       "missing def keyword",
+			input:      "async foo():\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected 'def'",
+		},
+		{
+			name:       "missing function name",
+			input:      "async def ():\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected identifier",
+		},
+		{
+			name:       "missing opening paren",
+			input:      "async def foo:\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected '('",
+		},
+		{
+			name:       "missing closing paren in func decl",
+			input:      "async def foo(x: int:\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected ')'",
+		},
+		{
+			name:       "missing colon in parameter",
+			input:      "async def foo(x int):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected ':'",
+		},
+		{
+			name:       "invalid type",
+			input:      "async def foo(x: 123):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected type",
+		},
+		{
+			name:       "list type missing bracket",
+			input:      "async def foo(x: list):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected '['",
+		},
+		{
+			name:       "list type missing close bracket",
+			input:      "async def foo(x: list[int):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected ']'",
+		},
+		{
+			name:       "tuple type missing bracket",
+			input:      "async def foo(x: tuple):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected '['",
+		},
+		{
+			name:       "queue type missing bracket",
+			input:      "async def foo(x: Queue):\n    x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected '['",
+		},
+		{
+			name:       "unexpected dpslio",
+			input:      "async def foo():\n    dpslio",
+			wantErr:    true,
+			wantErrMsg: "unexpected dpslio",
+		},
+		{
+			name:       "for loop missing 'in'",
+			input:      "async def foo():\n    for i items:\n        x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected 'in'",
+		},
+		{
+			name:       "enumerate missing paren",
+			input:      "async def foo():\n    for i, v in enumerate items:\n        x = 1",
+			wantErr:    true,
+			wantErrMsg: "expected '('",
+		},
+		{
+			name:       "match missing colon",
+			input:      "async def foo():\n    match x\n        case 1:\n            y = 1",
+			wantErr:    true,
+			wantErrMsg: "expected ':'",
+		},
+		{
+			name:       "case missing colon",
+			input:      "async def foo():\n    match x:\n        case 1\n            y = 1",
+			wantErr:    true,
+			wantErrMsg: "expected ':'",
+		},
+		{
+			name:       "missing closing paren in expr",
+			input:      "async def foo():\n    x = (1 + 2",
+			wantErr:    true,
+			wantErrMsg: "expected ')'",
+		},
+		{
+			name:       "missing closing bracket in list",
+			input:      "async def foo():\n    x = [1, 2, 3",
+			wantErr:    true,
+			wantErrMsg: "expected ']'",
+		},
+		{
+			name:       "json_marshal missing close paren",
+			input:      "async def foo():\n    x = json_marshal(data",
+			wantErr:    true,
+			wantErrMsg: "expected ')'",
+		},
+		{
+			name:       "json_unmarshal missing comma",
+			input:      "async def foo():\n    x = json_unmarshal(data int)",
+			wantErr:    true,
+			wantErrMsg: "expected ','",
+		},
+		{
+			name:       "queue creation missing bracket",
+			input:      "async def foo():\n    x = dpslio.Queue(int)",
+			wantErr:    true,
+			wantErrMsg: "expected '['",
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+}
+
+func TestComments(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "function with comments",
+			input: `async def foo():
+    # This is a comment
+    x = 1  # inline comment
+    # Another comment
+    return x`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+								&py.ReturnStmtNode{
+									Result: &py.IdentNode{Name: "x"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+}
+
+func TestErrorFormatting(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "error formatting with caret",
+			input: `async def foo():
+    x = @`,
 			wantErrMsg: "unexpected token",
 		},
 	}
@@ -748,4 +1080,17 @@ func TestParseErrors(t *testing.T) {
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
 	})
+
+	tokens := py.Tokenize(tests[0].input)
+	_, err := py.Parse(tokens, tests[0].input)
+
+	errStr := err.Error()
+
+	if !strings.Contains(errStr, "^") {
+		t.Errorf("Error string doesn't contain position marker (^)")
+	}
+
+	if !strings.Contains(errStr, "x = @") {
+		t.Errorf("Error string doesn't contain the problematic line")
+	}
 }

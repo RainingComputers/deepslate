@@ -174,7 +174,7 @@ func isVarDeclNodeEqual(a, b *VarDeclNode) bool {
 }
 
 func isFuncDeclNodeEqual(a, b *FuncDeclNode) bool {
-	if a.Name != b.Name || a.Async != b.Async ||
+	if a.Name != b.Name ||
 		!IsEqualNode(a.Result, b.Result) ||
 		!IsEqualNode(a.Body, b.Body) {
 		return false

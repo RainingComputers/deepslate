@@ -158,6 +158,14 @@ func IsEqualNode(a, b Node) bool {
 		n2, ok := b.(*SliceLiteralNode)
 		return ok && isSliceLiteralNodeEqual(n1, n2)
 
+	case *JsonMarshalNode:
+		n2, ok := b.(*JsonMarshalNode)
+		return ok && isJsonMarshalNodeEqual(n1, n2)
+
+	case *JsonUnmarshalNode:
+		n2, ok := b.(*JsonUnmarshalNode)
+		return ok && isJsonUnmarshalNodeEqual(n1, n2)
+
 	case *RangeClauseNode:
 		n2, ok := b.(*RangeClauseNode)
 		return ok && isRangeClauseEqual(n1, n2)
@@ -520,4 +528,12 @@ func isRangeClauseEqual(a, b *RangeClauseNode) bool {
 	}
 
 	return a.Key == b.Key && IsEqualNode(a.X, b.X)
+}
+
+func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
+	return IsEqualNode(a.Value, b.Value)
+}
+
+func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
+	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
 }

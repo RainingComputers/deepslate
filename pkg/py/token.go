@@ -181,9 +181,9 @@ func tokenKindString(kind TokenKind) string {
 	case ENUMERATE:
 		return "enumerate"
 	case JSONMARSHAL:
-		return "JsonMarshal"
+		return "json_marshal"
 	case JSONUNMARSHAL:
-		return "JsonUnmarshal"
+		return "json_unmarshal"
 	case DPSLIO:
 		return "dpslio"
 	case CREATE_TASK:
@@ -253,9 +253,9 @@ func keywordTokenKind(word string) TokenKind {
 		return QUEUE
 	case "enumerate":
 		return ENUMERATE
-	case "JsonMarshal":
+	case "json_marshal":
 		return JSONMARSHAL
-	case "JsonUnmarshal":
+	case "json_unmarshal":
 		return JSONUNMARSHAL
 	case "dpslio":
 		return DPSLIO
@@ -265,6 +265,8 @@ func keywordTokenKind(word string) TokenKind {
 		return PUT
 	case "get":
 		return GET
+	case "_":
+		return UNDERSCORE
 	default:
 		return IDENT
 	}

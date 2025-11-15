@@ -3,7 +3,7 @@ package py
 import (
 	"fmt"
 
-	"github.com/RainingComputers/dupher/pkg"
+	dupher "github.com/RainingComputers/dupher/pkg"
 )
 
 type Parser struct {
@@ -66,6 +66,7 @@ func (p *Parser) expect(kind TokenKind) error {
 		if got == "" {
 			got = tokenKindString(p.token.Kind)
 		}
+
 		return p.error(fmt.Sprintf("expected '%s' got '%s'", expected, got))
 	}
 
@@ -127,9 +128,12 @@ func (p *Parser) parseDecl() (DeclNode, error) {
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 	pos, line, col := p.loc()
 
-	async := p.consume(ASYNC)
+	err := p.expect(ASYNC)
+	if err != nil {
+		return nil, err
+	}
 
-	err := p.expect(DEF)
+	err = p.expect(DEF)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +176,6 @@ func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 		Params:   params,
 		Result:   result,
 		Body:     body,
-		Async:    async,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -381,14 +384,8 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 	switch p.peek() {
 	case IF:
 		return p.parseIfStmt()
-	case FOR, ASYNC:
-		if p.peek() == ASYNC && p.peekAhead(1) == FOR {
-			return p.parseForStmt()
-		}
-		if p.peek() == FOR {
-			return p.parseForStmt()
-		}
-		return nil, p.error("unexpected async")
+	case FOR:
+		return p.parseForStmt()
 	case WHILE:
 		return p.parseWhileStmt()
 	case MATCH:
@@ -606,9 +603,8 @@ func (p *Parser) parseExprStmt() (*ExprStmtNode, error) {
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 	pos, line, col := p.loc()
 
-	err := p.expect(IF)
-	if err != nil {
-		return nil, err
+	if !p.consume(IF) && !p.consume(ELIF) {
+		return nil, p.error("expected 'if' or 'elif'")
 	}
 
 	cond, err := p.parseExpr()
@@ -650,8 +646,6 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 	pos, line, col := p.loc()
-
-	async := p.consume(ASYNC)
 
 	err := p.expect(FOR)
 	if err != nil {
@@ -711,7 +705,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 		Value:    value,
 		Iter:     iter,
 		Body:     body,
-		Async:    async,
+		Async:    false,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -1370,27 +1364,22 @@ func (p *Parser) parseJsonUnmarshal() (ExprNode, error) {
 		return nil, err
 	}
 
-	err = p.expect(OPEN_BRACKET)
-	if err != nil {
-		return nil, err
-	}
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_BRACKET)
-	if err != nil {
-		return nil, err
-	}
-
 	err = p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
 
 	data, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(COMMA)
+	if err != nil {
+		return nil, err
+	}
+
+	typ, err := p.parseType()
 	if err != nil {
 		return nil, err
 	}
