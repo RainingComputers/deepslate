@@ -122,7 +122,7 @@ def test_await_block() -> None:
     prog = program(
         body(
             await_block(
-                lambda ctx: (TimerEvent(id="test", expire=0), None),
+                lambda ctx: TimerEvent(id="test", expire=0),
                 lambda ctx, notify: None,
             )
         )

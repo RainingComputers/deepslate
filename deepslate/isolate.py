@@ -1,6 +1,4 @@
-from typing import Optional
-
-from deepslate.errors import IsolateError
+from deepslate.errors import IsolateError, BlockError
 from deepslate.blocks import Context, Event, EventNotify
 from deepslate.compiler import Instruction, Step, Branch, Select, Exit, Jump, Nop
 
@@ -28,51 +26,48 @@ class Isolate:
         return self.context
 
     def run(
-        self, notify: Optional[EventNotify]
-    ) -> tuple[Optional[list[Event]], Optional[IsolateError]]:
+        self, notify: EventNotify | None
+    ) -> list[Event] | None | IsolateError:
         if notify is not None:
             notify_err = self._notify(notify)
             if notify_err is not None:
-                return None, notify_err
+                return notify_err
 
         done = False
-        pending: Optional[list[Event]] = None
-        err: Optional[IsolateError] = None
+        pending: list[Event] | None = None
+        err: IsolateError | None = None
 
         while True:
-            done, pending, err = self._step()
-            if err is not None:
-                return pending, err
+            result = self._step()
+            if isinstance(result, IsolateError):
+                return result
+            done, pending = result
 
             if done or (pending is not None and len(pending) > 0):
-                return pending, None
+                return pending
 
     def run_step(
-        self, notify: Optional[EventNotify]
-    ) -> tuple[bool, Optional[list[Event]], Optional[IsolateError]]:
+        self, notify: EventNotify | None
+    ) -> tuple[bool, list[Event] | None] | IsolateError:
         if notify is not None:
             err = self._notify(notify)
             if err is not None:
-                return False, None, err
+                return err
 
         return self._step()
 
     def _step(
         self,
-    ) -> tuple[bool, Optional[list[Event]], Optional[IsolateError]]:
+    ) -> tuple[bool, list[Event] | None] | IsolateError:
         try:
-            done, pending, err = self._step_maybe_panic()
+            result = self._step_maybe_panic()
             self.tick += 1
-            return done, pending, err
+            return result
         except Exception as r:
             self.tick += 1
-            return (
-                False,
-                None,
-                IsolateError(message=f"isolate panicked on step: {r}", error=r),
-            )
+            return IsolateError(message=f"isolate panicked on step: {r}", error=r)
 
-    def _notify(self, notify: EventNotify) -> Optional[IsolateError]:
+    def _notify(self, notify: EventNotify) -> IsolateError | None:
         try:
             return self._notify_maybe_panic(notify)
         except Exception as r:
@@ -80,9 +75,9 @@ class Isolate:
 
     def _step_maybe_panic(
         self,
-    ) -> tuple[bool, Optional[list[Event]], Optional[IsolateError]]:
+    ) -> tuple[bool, list[Event] | None] | IsolateError:
         if self.pc >= len(self.instructions):
-            return True, None, None
+            return True, None
 
         def done() -> bool:
             return self.pc >= len(self.instructions)
@@ -92,44 +87,45 @@ class Isolate:
         if isinstance(instr, Step):
             instr.stmt(self.context)
             self.pc += 1
-            return done(), None, None
+            return done(), None
 
         elif isinstance(instr, Branch):
             cond = instr.pred(self.context)
             if cond:
                 self.pc += 1
-                return done(), None, None
+                return done(), None
 
             self.pc = instr.no
-            return done(), None, None
+            return done(), None
 
         elif isinstance(instr, Select):
             events: list[Event] = []
 
             for start in instr.start:
-                event, err = start(self.context)
-                if err is not None:
-                    return done(), None, IsolateError(message=f"unable to await: {err}")
+                result = start(self.context)
+                if isinstance(result, BlockError):
+                    return IsolateError(message=f"unable to await: {result}")
+                event = result
 
                 events.append(event)
 
-            return done(), events, None
+            return done(), events
 
         elif isinstance(instr, Exit):
             self.pc += 1
-            return done(), None, None
+            return done(), None
 
         elif isinstance(instr, Jump):
             self.pc = instr.loc
-            return done(), None, None
+            return done(), None
 
         elif isinstance(instr, Nop):
             self.pc += 1
-            return done(), None, None
+            return done(), None
 
-        return done(), None, IsolateError(message="unknown Instruction")
+        return IsolateError(message="unknown Instruction")
 
-    def _notify_maybe_panic(self, notify: EventNotify) -> Optional[IsolateError]:
+    def _notify_maybe_panic(self, notify: EventNotify) -> IsolateError | None:
         if self.pc >= len(self.instructions):
             return IsolateError(message="isolate is done")
 

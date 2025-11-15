@@ -1,8 +1,8 @@
-from typing import Optional, Any
+from typing import Any
 
 
 class IsolateError:
-    def __init__(self, message: str, error: Optional[Any] = None):
+    def __init__(self, message: str, error: Any | None = None):
         self.message = message
         self.error = error
 
@@ -11,7 +11,7 @@ class IsolateError:
 
 
 class BlockError:
-    def __init__(self, message: str, error: Optional[Any] = None):
+    def __init__(self, message: str, error: Any | None = None):
         self.message = message
         self.error = error
 

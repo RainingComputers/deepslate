@@ -1,4 +1,4 @@
-from typing import Protocol, Any, Callable, Optional
+from typing import Protocol, Any, Callable
 from dataclasses import dataclass
 import json
 
@@ -61,7 +61,7 @@ class HttpListenEventNotify:
     targ: int
     idx: int
     response: bytes
-    err: Optional[str]
+    err: str | None
 
     def target(self) -> int:
         return self.targ
@@ -83,8 +83,8 @@ class TimerEventNotify:
         return self.idx
 
 
-StartFunc = Callable[[Context], tuple[Event, Optional[BlockError]]]
-TriggerFunc = Callable[[Context, EventNotify], Optional[BlockError]]
+StartFunc = Callable[[Context], Event | BlockError]
+TriggerFunc = Callable[[Context, EventNotify], BlockError | None]
 
 
 @dataclass
@@ -206,7 +206,7 @@ def program(body_blk: Block) -> ProgramBlock:
     return ProgramBlock(body=body_blk)
 
 
-def err_cast(v: Any) -> Optional[BlockError]:
+def err_cast(v: Any) -> BlockError | None:
     if v is None:
         return None
 
@@ -216,18 +216,15 @@ def err_cast(v: Any) -> Optional[BlockError]:
 def http_listen(
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    ret_fn: Callable[[Context, Optional[bytes], Optional[BlockError]], None],
+    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
 ) -> AwaitBlock:
-    def start(ctx: Context) -> tuple[Event, Optional[BlockError]]:
-        return (
-            HttpListenEvent(
-                method=method(ctx),
-                url=url(ctx),
-            ),
-            None,
+    def start(ctx: Context) -> Event | BlockError:
+        return HttpListenEvent(
+            method=method(ctx),
+            url=url(ctx),
         )
 
-    def trigger(ctx: Context, notify: EventNotify) -> Optional[BlockError]:
+    def trigger(ctx: Context, notify: EventNotify) -> BlockError | None:
         if not isinstance(notify, HttpListenEventNotify):
             return BlockError("invalid event notify type for HttpListenEvent")
 
@@ -246,20 +243,17 @@ def http_request(
     url: Callable[[Context], str],
     headers: Callable[[Context], dict[str, str]],
     data: Callable[[Context], bytes],
-    ret_fn: Callable[[Context, Optional[bytes], Optional[BlockError]], None],
+    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
 ) -> AwaitBlock:
-    def start(ctx: Context) -> tuple[Event, Optional[BlockError]]:
-        return (
-            HttpRequestEvent(
-                method=method(ctx),
-                url=url(ctx),
-                headers=headers(ctx),
-                data=data(ctx),
-            ),
-            None,
+    def start(ctx: Context) -> Event | BlockError:
+        return HttpRequestEvent(
+            method=method(ctx),
+            url=url(ctx),
+            headers=headers(ctx),
+            data=data(ctx),
         )
 
-    def trigger(ctx: Context, notify: EventNotify) -> Optional[BlockError]:
+    def trigger(ctx: Context, notify: EventNotify) -> BlockError | None:
         if not isinstance(notify, HttpListenEventNotify):
             return BlockError("invalid event notify type for HttpRequestEvent")
 
@@ -274,14 +268,14 @@ def http_request(
 
 
 def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
-    def start(ctx: Context) -> tuple[Event, Optional[BlockError]]:
+    def start(ctx: Context) -> Event | BlockError:
         dur = duration(ctx)
         expire = int(dur * 1000) + ctx.millis_now()
         key = ctx.gen_key()
 
-        return TimerEvent(id=key, expire=expire), None
+        return TimerEvent(id=key, expire=expire)
 
-    def trigger(ctx: Context, notify: EventNotify) -> Optional[BlockError]:
+    def trigger(ctx: Context, notify: EventNotify) -> BlockError | None:
         if not isinstance(notify, TimerEventNotify):
             return BlockError("invalid event notify type for TimerEvent")
 
@@ -295,7 +289,7 @@ def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
 
 def json_marshal(
     value: Callable[[Context], Any],
-    ret_fn: Callable[[Context, Optional[bytes], Optional[BlockError]], None],
+    ret_fn: Callable[[Context, bytes | None, BlockError | None], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         v = value(ctx)
@@ -310,7 +304,7 @@ def json_marshal(
 
 def json_unmarshal(
     data: Callable[[Context], bytes],
-    ret_fn: Callable[[Context, Any, Optional[BlockError]], None],
+    ret_fn: Callable[[Context, Any, BlockError | None], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         bytes_data = data(ctx)
