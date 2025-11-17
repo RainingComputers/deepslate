@@ -14,6 +14,7 @@
         "Instrs",
         "isolatename",
         "isready",
+        "itype",
         "mypackage",
         "pgxpool",
         "Rabbitmq",

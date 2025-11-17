@@ -58,6 +58,7 @@ func Tokenize(source string) []Token {
 			tokens = append(tokens, Token{kind, text, line, startCol})
 
 		} else if unicode.IsDigit(runes[i]) {
+
 			var hasDecimal bool
 			i, col, hasDecimal = skipDigitsWithOneDot(runes, i, col)
 

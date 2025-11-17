@@ -4,6 +4,19 @@ import (
 	"unicode"
 )
 
+type indentType int
+
+const (
+	SPACE indentType = iota
+	TAB
+	MIXED
+)
+
+type indentInfo struct {
+	count uint
+	itype indentType
+}
+
 func Tokenize(source string) []Token {
 	var tokens []Token
 
@@ -11,34 +24,31 @@ func Tokenize(source string) []Token {
 	i := 0
 	line := 1
 	col := 1
-	indentStack := []int{0}
+	indentStack := []indentInfo{{count: 0, itype: SPACE}}
 
 	for i < len(runes) {
 		lineStart := col == 1
 
 		if lineStart && i < len(runes) {
-			var indent int
-			i, col, indent = countIndent(runes, i, col)
 
-			if i >= len(runes) || runes[i] == '\n' {
-				if i < len(runes) {
-					i++
-					line++
-					col = 1
-				}
+			var indent indentInfo
+			i, col, indent = countIndent(runes, i, col)
+			if i >= len(runes) {
+				break
+			}
+
+			if runes[i] == '\n' {
+				i++
+				line++
+				col = 1
 				continue
 			}
 
-			currentIndent := indentStack[len(indentStack)-1]
-			if indent > currentIndent {
-				tokens = append(tokens, Token{INDENT, "", line, 1})
-				indentStack = append(indentStack, indent)
-			} else if indent < currentIndent {
-				for len(indentStack) > 1 && indentStack[len(indentStack)-1] > indent {
-					tokens = append(tokens, Token{DEDENT, "", line, 1})
-					indentStack = indentStack[:len(indentStack)-1]
-				}
+			kinds := diffIndent(indent, &indentStack)
+			for _, kind := range kinds {
+				tokens = append(tokens, Token{kind, "", line, 1})
 			}
+
 		}
 
 		i, line, col = skipWhitespaceExceptNewline(runes, i, line, col)
@@ -51,15 +61,18 @@ func Tokenize(source string) []Token {
 		startCol := col
 
 		if runes[i] == '\n' {
+
 			tokens = append(tokens, Token{NEWLINE, "\n", line, startCol})
 			i++
 			line++
 			col = 1
 
 		} else if runes[i] == '#' {
+
 			i, col = skipUntilNewline(runes, i, col)
 
 		} else if runes[i] == '"' {
+
 			i++
 			col++
 			start = i
@@ -67,8 +80,7 @@ func Tokenize(source string) []Token {
 
 			i, line, col = skipUntilDoubleQuote(runes, i, line, col)
 
-			text := string(runes[start:i])
-			tokens = append(tokens, Token{STRING_LIT, text, line, startCol})
+			tokens = append(tokens, Token{STRING_LIT, string(runes[start:i]), line, startCol})
 
 			if i < len(runes) {
 				i++
@@ -76,6 +88,7 @@ func Tokenize(source string) []Token {
 			}
 
 		} else if i+1 < len(runes) && isTwoCharOperator(runes[i:i+2]) {
+
 			text := string(runes[start : i+2])
 			kind := twoCharTokenKind(text)
 			i += 2
@@ -84,6 +97,7 @@ func Tokenize(source string) []Token {
 			tokens = append(tokens, Token{kind, text, line, startCol})
 
 		} else if unicode.IsLetter(runes[i]) || runes[i] == '_' {
+
 			i, col = skipAlphaNumericUnderscore(runes, i, col)
 
 			text := string(runes[start:i])
@@ -91,6 +105,7 @@ func Tokenize(source string) []Token {
 			tokens = append(tokens, Token{kind, text, line, startCol})
 
 		} else if unicode.IsDigit(runes[i]) {
+
 			var hasDecimal bool
 			i, col, hasDecimal = skipDigitsWithOneDot(runes, i, col)
 
@@ -105,6 +120,7 @@ func Tokenize(source string) []Token {
 			tokens = append(tokens, Token{kind, text, line, startCol})
 
 		} else {
+
 			text := string(runes[i])
 			kind := singleCharTokenKind(runes[i])
 			i++
@@ -114,28 +130,83 @@ func Tokenize(source string) []Token {
 		}
 	}
 
-	for len(indentStack) > 1 {
-		tokens = append(tokens, Token{DEDENT, "", line, col})
-		indentStack = indentStack[:len(indentStack)-1]
+	kinds := autoDedent(&indentStack)
+	for _, kind := range kinds {
+		tokens = append(tokens, Token{kind, "", line, col})
 	}
 
 	tokens = append(tokens, Token{EOF, "", line, col})
 	return tokens
 }
 
-func countIndent(runes []rune, i, col int) (int, int, int) {
-	indent := 0
+func countIndent(runes []rune, i, col int) (int, int, indentInfo) {
+	indent := uint(0)
+	hasSpace := false
+	hasTab := false
+
 	for i < len(runes) && (runes[i] == ' ' || runes[i] == '\t') {
 		if runes[i] == '\t' {
 			indent += 4
+			hasTab = true
 		} else {
 			indent++
+			hasSpace = true
 		}
 		i++
 		col++
 	}
 
-	return i, col, indent
+	var itype indentType
+	if hasSpace && hasTab {
+		itype = MIXED
+	} else if hasTab {
+		itype = TAB
+	} else {
+		itype = SPACE
+	}
+
+	return i, col, indentInfo{count: indent, itype: itype}
+}
+
+func diffIndent(curr indentInfo, stack *[]indentInfo) []TokenKind {
+	var kinds []TokenKind
+
+	if curr.itype == MIXED {
+		return []TokenKind{INVALID}
+	}
+
+	currLevel := (*stack)[len(*stack)-1]
+
+	if curr.count > currLevel.count {
+
+		kinds = append(kinds, INDENT)
+		*stack = append(*stack, curr)
+
+	} else if curr.count < currLevel.count {
+
+		eachDedent := func() bool {
+			return len(*stack) > 1 && (*stack)[len(*stack)-1].count > curr.count
+		}
+
+		for eachDedent() {
+			kinds = append(kinds, DEDENT)
+			*stack = (*stack)[:len(*stack)-1]
+		}
+
+	}
+
+	return kinds
+}
+
+func autoDedent(stack *[]indentInfo) []TokenKind {
+	var kinds []TokenKind
+
+	for len(*stack) > 1 {
+		kinds = append(kinds, DEDENT)
+		*stack = (*stack)[:len(*stack)-1]
+	}
+
+	return kinds
 }
 
 func skipWhitespaceExceptNewline(runes []rune, i, line, col int) (int, int, int) {
