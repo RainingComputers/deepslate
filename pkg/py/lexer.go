@@ -78,7 +78,7 @@ func Tokenize(source string) []Token {
 			start = i
 			startCol = col
 
-			i, line, col = skipUntilDoubleQuote(runes, i, line, col)
+			i, line, col = skipUntilQuote(runes, i, line, col, false)
 
 			tokens = append(tokens, Token{STRING_LIT, string(runes[start:i]), line, startCol})
 
@@ -227,8 +227,13 @@ func skipUntilNewline(runes []rune, i, col int) (int, int) {
 	return i, col
 }
 
-func skipUntilDoubleQuote(runes []rune, i, line, col int) (int, int, int) {
-	for i < len(runes) && runes[i] != '"' {
+func skipUntilQuote(runes []rune, i, line, col int, single bool) (int, int, int) {
+	quote := '"'
+	if single {
+		quote = '\''
+	}
+
+	for i < len(runes) && runes[i] != quote {
 		if runes[i] == '\\' && i+1 < len(runes) {
 			i += 2
 			col += 2
@@ -326,9 +331,9 @@ func singleCharTokenKind(r rune) TokenKind {
 	case ')':
 		return CLOSE_PAREN
 	case '[':
-		return OPEN_BRACKET
+		return OPEN_SQUARE
 	case ']':
-		return CLOSE_BRACKET
+		return CLOSE_SQUARE
 	case ',':
 		return COMMA
 	case ':':

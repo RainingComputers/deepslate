@@ -43,8 +43,8 @@ const (
 	DOT
 	OPEN_PAREN
 	CLOSE_PAREN
-	OPEN_BRACKET
-	CLOSE_BRACKET
+	OPEN_SQUARE
+	CLOSE_SQUARE
 	EQUAL
 	DOUBLE_EQUAL
 	NOT_EQUAL
@@ -154,9 +154,9 @@ func tokenKindString(kind TokenKind) string {
 		return "("
 	case CLOSE_PAREN:
 		return ")"
-	case OPEN_BRACKET:
+	case OPEN_SQUARE:
 		return "["
-	case CLOSE_BRACKET:
+	case CLOSE_SQUARE:
 		return "]"
 	case EQUAL:
 		return "="

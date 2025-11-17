@@ -82,154 +82,6 @@ func TestFuncDecl(t *testing.T) {
 	})
 }
 
-func TestTypes(t *testing.T) {
-	tests := []parseTestCase{
-		{
-			name: "list type",
-			input: `async def foo(items: list[int]) -> list[str]:
-    x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "foo",
-						Params: []py.ParamNode{
-							{
-								Name: "items",
-								Type: &py.ListTypeNode{
-									Elem: &py.BasicTypeNode{Name: "int"},
-								},
-							},
-						},
-						Result: &py.ListTypeNode{
-							Elem: &py.BasicTypeNode{Name: "str"},
-						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "tuple type",
-			input: `async def foo() -> tuple[int, str]:
-    x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "foo",
-						Result: &py.TupleTypeNode{
-							Types: []py.TypeNode{
-								&py.BasicTypeNode{Name: "int"},
-								&py.BasicTypeNode{Name: "str"},
-							},
-						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "queue type",
-			input: `async def foo() -> Queue[int]:
-    x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "foo",
-						Result: &py.QueueTypeNode{
-							Elem: &py.BasicTypeNode{Name: "int"},
-						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "tuple as parameter type",
-			input: `async def foo(coords: tuple[int, int]) -> int:
-    x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "foo",
-						Params: []py.ParamNode{
-							{
-								Name: "coords",
-								Type: &py.TupleTypeNode{
-									Types: []py.TypeNode{
-										&py.BasicTypeNode{Name: "int"},
-										&py.BasicTypeNode{Name: "int"},
-									},
-								},
-							},
-						},
-						Result: &py.BasicTypeNode{Name: "int"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "user-defined type",
-			input: `async def process(data: MyCustomType) -> ResultType:
-    x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "process",
-						Params: []py.ParamNode{
-							{
-								Name: "data",
-								Type: &py.UserTypeNode{Name: "MyCustomType"},
-							},
-						},
-						Result: &py.UserTypeNode{Name: "ResultType"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, nil, nil)
-	})
-}
-
 func TestStatements(t *testing.T) {
 	wrapStmt := func(input string) string {
 		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
@@ -517,6 +369,176 @@ func TestStatements(t *testing.T) {
 	})
 }
 
+func TestAsyncAwait(t *testing.T) {
+	wrapStmt := func(input string) string {
+		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
+	}
+
+	unwrapStmt := func(prog *py.ProgramNode) interface{} {
+		return prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+	}
+
+	wrapExpr := func(input string) string {
+		return "async def test():\n    x = " + input
+	}
+
+	unwrapExpr := func(prog *py.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+		return stmts[0].(*py.AssignStmtNode).Rhs
+	}
+
+	stmtTests := []parseTestCase{
+		{
+			name:  "create task",
+			input: "dpslio.create_task(worker())",
+			want: []py.StmtNode{
+				&py.CreateTaskStmtNode{
+					Call: py.CallExprNode{Fun: "worker", Args: nil},
+				},
+			},
+		},
+		{
+			name:  "queue put",
+			input: "await q.put(5)",
+			want: []py.StmtNode{
+				&py.QueuePutStmtNode{
+					Queue: "q",
+					Value: &py.BasicLitNode{Kind: py.LIT_INT, Value: "5"},
+				},
+			},
+		},
+	}
+
+	exprTests := []parseTestCase{
+		{
+			name:  "await call expression",
+			input: "await foo()",
+			want: &py.AwaitExprNode{
+				X: &py.CallExprNode{
+					Fun:  "foo",
+					Args: nil,
+				},
+			},
+		},
+	}
+
+	runTestTable(t, stmtTests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapStmt, unwrapStmt)
+	})
+
+	runTestTable(t, exprTests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
+}
+
+func TestQueueOperations(t *testing.T) {
+	wrapExpr := func(input string) string {
+		return "async def test():\n    x = " + input
+	}
+
+	unwrapExpr := func(prog *py.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+		return stmts[0].(*py.AssignStmtNode).Rhs
+	}
+
+	tests := []parseTestCase{
+		{
+			name:  "queue creation",
+			input: "dpslio.Queue[int]()",
+			want: &py.QueueExprNode{
+				Type: &py.BasicTypeNode{Name: "int"},
+			},
+		},
+		{
+			name:  "queue creation with size",
+			input: "dpslio.Queue[str](10)",
+			want: &py.QueueExprNode{
+				Type: &py.BasicTypeNode{Name: "str"},
+				Size: &py.BasicLitNode{Kind: py.LIT_INT, Value: "10"},
+			},
+		},
+		{
+			name:  "queue get",
+			input: "await q.get()",
+			want: &py.QueueGetNode{
+				Queue: "q",
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
+}
+
+func TestJsonOperations(t *testing.T) {
+	wrapExpr := func(input string) string {
+		return "async def test():\n    x = " + input
+	}
+
+	unwrapExpr := func(prog *py.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+		return stmts[0].(*py.AssignStmtNode).Rhs
+	}
+
+	tests := []parseTestCase{
+		{
+			name:  "json marshal",
+			input: "json_marshal(data)",
+			want: &py.JsonMarshalNode{
+				Value: &py.IdentNode{Name: "data"},
+			},
+		},
+		{
+			name:  "json unmarshal",
+			input: "json_unmarshal(data, int)",
+			want: &py.JsonUnmarshalNode{
+				TargetType: &py.BasicTypeNode{Name: "int"},
+				Data:       &py.IdentNode{Name: "data"},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
+}
+
+func TestComments(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "function with comments",
+			input: `async def foo():
+    # This is a comment
+    x = 1  # inline comment
+    # Another comment
+    return x`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+								&py.ReturnStmtNode{
+									Result: &py.IdentNode{Name: "x"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+}
+
 func TestExpressions(t *testing.T) {
 	wrapExpr := func(input string) string {
 		return "async def test():\n    x = " + input
@@ -684,65 +706,151 @@ func TestExpressions(t *testing.T) {
 	})
 }
 
-func TestAsyncAwait(t *testing.T) {
-	wrapStmt := func(input string) string {
-		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
-	}
-
-	unwrapStmt := func(prog *py.ProgramNode) interface{} {
-		return prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-	}
-
-	wrapExpr := func(input string) string {
-		return "async def test():\n    x = " + input
-	}
-
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
-	}
-
-	stmtTests := []parseTestCase{
+func TestTypes(t *testing.T) {
+	tests := []parseTestCase{
 		{
-			name:  "create task",
-			input: "dpslio.create_task(worker())",
-			want: []py.StmtNode{
-				&py.CreateTaskStmtNode{
-					Call: py.CallExprNode{Fun: "worker", Args: nil},
+			name: "list type",
+			input: `async def foo(items: list[int]) -> list[str]:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Params: []py.ParamNode{
+							{
+								Name: "items",
+								Type: &py.ListTypeNode{
+									Elem: &py.BasicTypeNode{Name: "int"},
+								},
+							},
+						},
+						Result: &py.ListTypeNode{
+							Elem: &py.BasicTypeNode{Name: "str"},
+						},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 		{
-			name:  "queue put",
-			input: "await q.put(5)",
-			want: []py.StmtNode{
-				&py.QueuePutStmtNode{
-					Queue: "q",
-					Value: &py.BasicLitNode{Kind: py.LIT_INT, Value: "5"},
+			name: "tuple type",
+			input: `async def foo() -> tuple[int, str]:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Result: &py.TupleTypeNode{
+							Types: []py.TypeNode{
+								&py.BasicTypeNode{Name: "int"},
+								&py.BasicTypeNode{Name: "str"},
+							},
+						},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
-	}
-
-	exprTests := []parseTestCase{
 		{
-			name:  "await call expression",
-			input: "await foo()",
-			want: &py.AwaitExprNode{
-				X: &py.CallExprNode{
-					Fun:  "foo",
-					Args: nil,
+			name: "queue type",
+			input: `async def foo() -> Queue[int]:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Result: &py.QueueTypeNode{
+							Elem: &py.BasicTypeNode{Name: "int"},
+						},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "tuple as parameter type",
+			input: `async def foo(coords: tuple[int, int]) -> int:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "foo",
+						Params: []py.ParamNode{
+							{
+								Name: "coords",
+								Type: &py.TupleTypeNode{
+									Types: []py.TypeNode{
+										&py.BasicTypeNode{Name: "int"},
+										&py.BasicTypeNode{Name: "int"},
+									},
+								},
+							},
+						},
+						Result: &py.BasicTypeNode{Name: "int"},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "user-defined type",
+			input: `async def process(data: MyCustomType) -> ResultType:
+    x = 1`,
+			want: &py.ProgramNode{
+				Decls: []py.DeclNode{
+					&py.FuncDeclNode{
+						Name: "process",
+						Params: []py.ParamNode{
+							{
+								Name: "data",
+								Type: &py.UserTypeNode{Name: "MyCustomType"},
+							},
+						},
+						Result: &py.UserTypeNode{Name: "ResultType"},
+						Body: py.BlockNode{
+							Stmts: []py.StmtNode{
+								&py.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
 	}
 
-	runTestTable(t, stmtTests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, wrapStmt, unwrapStmt)
-	})
-
-	runTestTable(t, exprTests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
 	})
 }
 
@@ -821,79 +929,6 @@ func TestMatch(t *testing.T) {
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, nil, nil)
-	})
-}
-
-func TestQueueOperations(t *testing.T) {
-	wrapExpr := func(input string) string {
-		return "async def test():\n    x = " + input
-	}
-
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
-	}
-
-	tests := []parseTestCase{
-		{
-			name:  "queue creation",
-			input: "dpslio.Queue[int]()",
-			want: &py.QueueExprNode{
-				Type: &py.BasicTypeNode{Name: "int"},
-			},
-		},
-		{
-			name:  "queue creation with size",
-			input: "dpslio.Queue[str](10)",
-			want: &py.QueueExprNode{
-				Type: &py.BasicTypeNode{Name: "str"},
-				Size: &py.BasicLitNode{Kind: py.LIT_INT, Value: "10"},
-			},
-		},
-		{
-			name:  "queue get",
-			input: "await q.get()",
-			want: &py.QueueGetNode{
-				Queue: "q",
-			},
-		},
-	}
-
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, wrapExpr, unwrapExpr)
-	})
-}
-
-func TestJsonOperations(t *testing.T) {
-	wrapExpr := func(input string) string {
-		return "async def test():\n    x = " + input
-	}
-
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
-	}
-
-	tests := []parseTestCase{
-		{
-			name:  "json marshal",
-			input: "json_marshal(data)",
-			want: &py.JsonMarshalNode{
-				Value: &py.IdentNode{Name: "data"},
-			},
-		},
-		{
-			name:  "json unmarshal",
-			input: "json_unmarshal(data, int)",
-			want: &py.JsonUnmarshalNode{
-				TargetType: &py.BasicTypeNode{Name: "int"},
-				Data:       &py.IdentNode{Name: "data"},
-			},
-		},
-	}
-
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, wrapExpr, unwrapExpr)
 	})
 }
 
@@ -1042,41 +1077,6 @@ func TestParseErrors(t *testing.T) {
 			input:      "async def foo():\n    x = dpslio.Queue(int)",
 			wantErr:    true,
 			wantErrMsg: "expected '['",
-		},
-	}
-
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, nil, nil)
-	})
-}
-
-func TestComments(t *testing.T) {
-	tests := []parseTestCase{
-		{
-			name: "function with comments",
-			input: `async def foo():
-    # This is a comment
-    x = 1  # inline comment
-    # Another comment
-    return x`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
-						Name: "foo",
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-								},
-								&py.ReturnStmtNode{
-									Result: &py.IdentNode{Name: "x"},
-								},
-							},
-						},
-					},
-				},
-			},
 		},
 	}
 

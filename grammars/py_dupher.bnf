@@ -13,7 +13,7 @@
 <param_list> ::= <param> | <param> "," <param_list>
 <param> ::= <ident> ":" <type>
 
-<block> ::= ":" NEWLINE INDENT <stmts> DEDENT
+<block> ::= ":" INDENT <stmts> DEDENT
 <stmts> ::= <stmt> <stmts> | <empty>
 
 <stmt> ::= <var_decl> | <expr> | <create_task_stmt> | <queue_put_stmt> | <assign_stmt> | <assign_tuple_stmt> | <if_stmt> | <for_stmt> | <while_stmt> | <match_stmt> | <return_stmt> | <return_tuple_stmt>
@@ -26,14 +26,14 @@
 <if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "elif" <if_stmt> | "if" <expr> <block> "else" <block>
 <for_stmt> ::= "for" <ident> "in" <expr> <block> | "for" <ident> "," <ident> "in" "enumerate" "(" <expr> ")" <block>
 <while_stmt> ::= "while" <expr> <block>
-<match_stmt> ::= "match" <expr> ":" NEWLINE INDENT <cases> DEDENT
+<match_stmt> ::= "match" <expr> ":" INDENT <cases> DEDENT
 <return_stmt> ::= "return" | "return" <expr>
 <return_tuple_stmt> ::= "return" <expr_list>
 
 <ident_list> ::= <ident> "," <ident> | <ident> "," <ident_list>
 
 <cases> ::= <case> <cases> | <empty>
-<case> ::= "case" <expr> ":" NEWLINE INDENT <stmts> DEDENT | "case" "_" ":" NEWLINE INDENT <stmts> DEDENT
+<case> ::= "case" <expr> ":" INDENT <stmts> DEDENT | "case" "_" ":" INDENT <stmts> DEDENT
 
 <expr> ::= <or_expr>
 

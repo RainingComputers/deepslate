@@ -122,7 +122,133 @@ func (p *Parser) parseDecls() ([]DeclNode, error) {
 }
 
 func (p *Parser) parseDecl() (DeclNode, error) {
-	return p.parseFuncDecl()
+	switch p.peek() {
+	case ASYNC:
+		return p.parseFuncDecl()
+	default:
+		return nil, p.error(fmt.Sprintf("expected 'async' got '%s'", p.token.Text))
+	}
+}
+
+func (p *Parser) parseType() (TypeNode, error) {
+	switch p.peek() {
+	case INT, BOOL, STR, FLOAT, BYTES:
+		return p.parseBasicType()
+	case LIST:
+		return p.parseListType()
+	case TUPLE:
+		return p.parseTupleType()
+	case QUEUE:
+		return p.parseQueueType()
+	case IDENT:
+		return p.parseUserType()
+	default:
+		return nil, p.error(fmt.Sprintf("expected type got '%s'", p.token.Text))
+	}
+}
+
+func (p *Parser) parseBasicType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	name := p.token.Text
+	p.next()
+
+	return &BasicTypeNode{Name: name, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseListType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	p.next()
+
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	elem, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ListTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseTupleType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	p.next()
+
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	types, err := p.parseTypeList()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	return &TupleTypeNode{Types: types, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseQueueType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	p.next()
+
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	elem, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	return &QueueTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseUserType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	name := p.token.Text
+	p.next()
+
+	return &UserTypeNode{Name: name, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseTypeList() ([]TypeNode, error) {
+	var types []TypeNode
+
+	typ, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	types = append(types, typ)
+
+	for p.consume(COMMA) {
+		typ, err := p.parseType()
+		if err != nil {
+			return nil, err
+		}
+
+		types = append(types, typ)
+	}
+
+	return types, nil
 }
 
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
@@ -239,104 +365,6 @@ func (p *Parser) parseParam() (ParamNode, error) {
 	}, nil
 }
 
-func (p *Parser) parseType() (TypeNode, error) {
-	pos, line, col := p.loc()
-
-	switch p.peek() {
-	case INT, BOOL, STR, FLOAT, BYTES:
-		name := p.token.Text
-		p.next()
-		return &BasicTypeNode{Name: name, Position: pos, Line: line, Col: col}, nil
-
-	case LIST:
-		p.next()
-		err := p.expect(OPEN_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		elem, err := p.parseType()
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(CLOSE_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		return &ListTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
-
-	case TUPLE:
-		p.next()
-		err := p.expect(OPEN_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		types, err := p.parseTypeList()
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(CLOSE_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		return &TupleTypeNode{Types: types, Position: pos, Line: line, Col: col}, nil
-
-	case QUEUE:
-		p.next()
-		err := p.expect(OPEN_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		elem, err := p.parseType()
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(CLOSE_BRACKET)
-		if err != nil {
-			return nil, err
-		}
-
-		return &QueueTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
-
-	case IDENT:
-		name := p.token.Text
-		p.next()
-		return &UserTypeNode{Name: name, Position: pos, Line: line, Col: col}, nil
-
-	default:
-		return nil, p.error("expected type")
-	}
-}
-
-func (p *Parser) parseTypeList() ([]TypeNode, error) {
-	var types []TypeNode
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	types = append(types, typ)
-
-	for p.consume(COMMA) {
-		typ, err := p.parseType()
-		if err != nil {
-			return nil, err
-		}
-
-		types = append(types, typ)
-	}
-
-	return types, nil
-}
-
 func (p *Parser) parseBlock() (BlockNode, error) {
 	pos, line, col := p.loc()
 
@@ -379,8 +407,6 @@ func (p *Parser) parseStmts() ([]StmtNode, error) {
 }
 
 func (p *Parser) parseStmt() (StmtNode, error) {
-	pos, line, col := p.loc()
-
 	switch p.peek() {
 	case IF:
 		return p.parseIfStmt()
@@ -401,203 +427,22 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == PUT {
 			return p.parseQueuePutStmt()
 		}
+
 		return p.parseExprStmt()
 	case IDENT:
-		if p.peekAhead(1) == COLON {
+		switch p.peekAhead(1) {
+		case COLON:
 			return p.parseVarDecl()
+		case EQUAL:
+			return p.parseAssignStmt()
+		case COMMA:
+			return p.parseAssignTupleStmt()
+		default:
+			return p.parseExprStmt()
 		}
-		if p.peekAhead(1) == EQUAL {
-			name := p.token.Text
-			p.next()
-			p.next()
-
-			rhs, err := p.parseExpr()
-			if err != nil {
-				return nil, err
-			}
-
-			return &AssignStmtNode{
-				Lhs:      name,
-				Rhs:      rhs,
-				Position: pos,
-				Line:     line,
-				Col:      col,
-			}, nil
-		}
-		if p.peekAhead(1) == COMMA {
-			names, err := p.parseIdentList()
-			if err != nil {
-				return nil, err
-			}
-
-			err = p.expect(EQUAL)
-			if err != nil {
-				return nil, err
-			}
-
-			rhs, err := p.parseExpr()
-			if err != nil {
-				return nil, err
-			}
-
-			return &AssignTupleStmtNode{
-				Lhs:      names,
-				Rhs:      rhs,
-				Position: pos,
-				Line:     line,
-				Col:      col,
-			}, nil
-		}
-		return p.parseExprStmt()
 	default:
 		return p.parseExprStmt()
 	}
-}
-
-func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
-	pos, line, col := p.loc()
-
-	name, err := p.parseIdent()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(COLON)
-	if err != nil {
-		return nil, err
-	}
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	var init ExprNode
-	if p.consume(EQUAL) {
-		init, err = p.parseExpr()
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return &VarDeclNode{
-		Name:     name.Name,
-		Type:     typ,
-		Init:     init,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseCreateTaskStmt() (*CreateTaskStmtNode, error) {
-	pos, line, col := p.loc()
-
-	err := p.expect(DPSLIO)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CREATE_TASK)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	call, err := p.parseCallExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	callNode, ok := call.(*CallExprNode)
-	if !ok {
-		return nil, p.error("expected call expression")
-	}
-
-	return &CreateTaskStmtNode{
-		Call:     *callNode,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseQueuePutStmt() (*QueuePutStmtNode, error) {
-	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
-
-	queueName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(PUT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	value, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	return &QueuePutStmtNode{
-		Queue:    queueName,
-		Value:    value,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseExprStmt() (*ExprStmtNode, error) {
-	pos, line, col := p.loc()
-
-	expr, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	return &ExprStmtNode{
-		X:        expr,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
 }
 
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
@@ -630,6 +475,7 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		elseBlock = &block
 	}
 
@@ -663,6 +509,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		value = &val.Name
 	}
 
@@ -885,6 +732,200 @@ func (p *Parser) parseReturnStmt() (StmtNode, error) {
 	}, nil
 }
 
+func (p *Parser) parseCreateTaskStmt() (*CreateTaskStmtNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(DPSLIO)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(DOT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CREATE_TASK)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	call, err := p.parseCallExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	callNode, ok := call.(*CallExprNode)
+	if !ok {
+		return nil, p.error("expected call expression")
+	}
+
+	return &CreateTaskStmtNode{
+		Call:     *callNode,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseQueuePutStmt() (*QueuePutStmtNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(AWAIT)
+	if err != nil {
+		return nil, err
+	}
+
+	queueName := p.token.Text
+	err = p.expect(IDENT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(DOT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(PUT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	value, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &QueuePutStmtNode{
+		Queue:    queueName,
+		Value:    value,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseExprStmt() (*ExprStmtNode, error) {
+	pos, line, col := p.loc()
+
+	expr, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	return &ExprStmtNode{
+		X:        expr,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
+	pos, line, col := p.loc()
+
+	name, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(COLON)
+	if err != nil {
+		return nil, err
+	}
+
+	typ, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	var init ExprNode
+	if p.consume(EQUAL) {
+		init, err = p.parseExpr()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return &VarDeclNode{
+		Name:     name.Name,
+		Type:     typ,
+		Init:     init,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseAssignStmt() (*AssignStmtNode, error) {
+	pos, line, col := p.loc()
+
+	name := p.token.Text
+	p.next()
+	p.next()
+
+	rhs, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	return &AssignStmtNode{
+		Lhs:      name,
+		Rhs:      rhs,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseAssignTupleStmt() (*AssignTupleStmtNode, error) {
+	pos, line, col := p.loc()
+
+	names, err := p.parseIdentList()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(EQUAL)
+	if err != nil {
+		return nil, err
+	}
+
+	rhs, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	return &AssignTupleStmtNode{
+		Lhs:      names,
+		Rhs:      rhs,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
 func (p *Parser) parseIdentList() ([]string, error) {
 	var names []string
 
@@ -908,165 +949,29 @@ func (p *Parser) parseIdentList() ([]string, error) {
 }
 
 func (p *Parser) parseExpr() (ExprNode, error) {
-	return p.parseOrExpr()
+	return p.parseBinaryExpr(0)
 }
 
-func (p *Parser) parseOrExpr() (ExprNode, error) {
-	left, err := p.parseAndExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for p.peek() == OR {
-		op := p.token.Text
-		p.next()
-
-		right, err := p.parseAndExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		leftPos, leftLine, leftCol := left.Loc()
-		left = &BinaryExprNode{
-			X:        left,
-			Op:       op,
-			Y:        right,
-			Position: leftPos,
-			Line:     leftLine,
-			Col:      leftCol,
-		}
-	}
-
-	return left, nil
-}
-
-func (p *Parser) parseAndExpr() (ExprNode, error) {
-	left, err := p.parseEqExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for p.peek() == AND {
-		op := p.token.Text
-		p.next()
-
-		right, err := p.parseEqExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		leftPos, leftLine, leftCol := left.Loc()
-		left = &BinaryExprNode{
-			X:        left,
-			Op:       op,
-			Y:        right,
-			Position: leftPos,
-			Line:     leftLine,
-			Col:      leftCol,
-		}
-	}
-
-	return left, nil
-}
-
-func (p *Parser) parseEqExpr() (ExprNode, error) {
-	left, err := p.parseRelExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for p.peek() == DOUBLE_EQUAL || p.peek() == NOT_EQUAL {
-		op := p.token.Text
-		p.next()
-
-		right, err := p.parseRelExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		leftPos, leftLine, leftCol := left.Loc()
-		left = &BinaryExprNode{
-			X:        left,
-			Op:       op,
-			Y:        right,
-			Position: leftPos,
-			Line:     leftLine,
-			Col:      leftCol,
-		}
-	}
-
-	return left, nil
-}
-
-func (p *Parser) parseRelExpr() (ExprNode, error) {
-	left, err := p.parseAddExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for p.peek() == LESS_THAN || p.peek() == GREATER_THAN {
-		op := p.token.Text
-		p.next()
-
-		right, err := p.parseAddExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		leftPos, leftLine, leftCol := left.Loc()
-		left = &BinaryExprNode{
-			X:        left,
-			Op:       op,
-			Y:        right,
-			Position: leftPos,
-			Line:     leftLine,
-			Col:      leftCol,
-		}
-	}
-
-	return left, nil
-}
-
-func (p *Parser) parseAddExpr() (ExprNode, error) {
-	left, err := p.parseMulExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	for p.peek() == PLUS || p.peek() == MINUS {
-		op := p.token.Text
-		p.next()
-
-		right, err := p.parseMulExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		leftPos, leftLine, leftCol := left.Loc()
-		left = &BinaryExprNode{
-			X:        left,
-			Op:       op,
-			Y:        right,
-			Position: leftPos,
-			Line:     leftLine,
-			Col:      leftCol,
-		}
-	}
-
-	return left, nil
-}
-
-func (p *Parser) parseMulExpr() (ExprNode, error) {
+func (p *Parser) parseBinaryExpr(prec int) (ExprNode, error) {
 	left, err := p.parseUnaryExpr()
 	if err != nil {
 		return nil, err
 	}
 
-	for p.peek() == ASTERISK || p.peek() == FORWARD_SLASH || p.peek() == PERCENT {
-		op := p.token.Text
-		p.next()
+	for {
+		opKind := p.peek()
+		if !p.isBinaryOp(opKind) {
+			break
+		}
 
-		right, err := p.parseUnaryExpr()
+		opPrec := p.precedence(opKind)
+		if opPrec < prec {
+			break
+		}
+
+		opText := p.token.Text
+		p.next()
+		right, err := p.parseBinaryExpr(opPrec + 1)
 		if err != nil {
 			return nil, err
 		}
@@ -1074,7 +979,7 @@ func (p *Parser) parseMulExpr() (ExprNode, error) {
 		leftPos, leftLine, leftCol := left.Loc()
 		left = &BinaryExprNode{
 			X:        left,
-			Op:       op,
+			Op:       opText,
 			Y:        right,
 			Position: leftPos,
 			Line:     leftLine,
@@ -1110,51 +1015,11 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 }
 
 func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
-	pos, line, col := p.loc()
-
 	switch p.peek() {
 	case IDENT:
 		return p.parseIdentOrCall()
-	case INT_LIT:
-		value := p.token.Text
-		p.next()
-		return &BasicLitNode{
-			Kind:     LIT_INT,
-			Value:    value,
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
-	case FLOAT_LIT:
-		value := p.token.Text
-		p.next()
-		return &BasicLitNode{
-			Kind:     LIT_FLOAT,
-			Value:    value,
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
-	case STRING_LIT:
-		value := p.token.Text
-		p.next()
-		return &BasicLitNode{
-			Kind:     LIT_STRING,
-			Value:    value,
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
-	case TRUE, FALSE:
-		value := p.token.Text
-		p.next()
-		return &BasicLitNode{
-			Kind:     LIT_BOOL,
-			Value:    value,
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
+	case INT_LIT, FLOAT_LIT, STRING_LIT, TRUE, FALSE:
+		return p.parseLiteral()
 	case OPEN_PAREN:
 		p.next()
 		expr, err := p.parseExpr()
@@ -1168,7 +1033,7 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		}
 
 		return expr, nil
-	case OPEN_BRACKET:
+	case OPEN_SQUARE:
 		return p.parseListLiteral()
 	case AWAIT:
 		return p.parseAwaitExpr()
@@ -1180,6 +1045,59 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		return p.parseJsonUnmarshal()
 	default:
 		return nil, p.error(fmt.Sprintf("unexpected token '%s'", p.token.Text))
+	}
+}
+
+func (p *Parser) parseLiteral() (ExprNode, error) {
+	pos, line, col := p.loc()
+
+	switch p.peek() {
+	case INT_LIT:
+		value := p.token.Text
+		p.next()
+		return &BasicLitNode{
+			Kind:     LIT_INT,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
+
+	case FLOAT_LIT:
+		value := p.token.Text
+		p.next()
+		return &BasicLitNode{
+			Kind:     LIT_FLOAT,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
+
+	case STRING_LIT:
+		value := p.token.Text
+		p.next()
+		return &BasicLitNode{
+			Kind:     LIT_STRING,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
+
+	case TRUE, FALSE:
+		value := p.token.Text
+		p.next()
+		return &BasicLitNode{
+			Kind:     LIT_BOOL,
+			Value:    value,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}, nil
+
+	default:
+		return nil, p.error(fmt.Sprintf("expected literal got '%s'", p.token.Text))
 	}
 }
 
@@ -1307,7 +1225,7 @@ func (p *Parser) parseQueueExpr() (ExprNode, error) {
 		return nil, err
 	}
 
-	err = p.expect(OPEN_BRACKET)
+	err = p.expect(OPEN_SQUARE)
 	if err != nil {
 		return nil, err
 	}
@@ -1317,7 +1235,7 @@ func (p *Parser) parseQueueExpr() (ExprNode, error) {
 		return nil, err
 	}
 
-	err = p.expect(CLOSE_BRACKET)
+	err = p.expect(CLOSE_SQUARE)
 	if err != nil {
 		return nil, err
 	}
@@ -1425,20 +1343,20 @@ func (p *Parser) parseJsonUnmarshal() (ExprNode, error) {
 func (p *Parser) parseListLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
 
-	err := p.expect(OPEN_BRACKET)
+	err := p.expect(OPEN_SQUARE)
 	if err != nil {
 		return nil, err
 	}
 
 	var elems []ExprNode
-	if p.peek() != CLOSE_BRACKET {
+	if p.peek() != CLOSE_SQUARE {
 		elems, err = p.parseExprList()
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	err = p.expect(CLOSE_BRACKET)
+	err = p.expect(CLOSE_SQUARE)
 	if err != nil {
 		return nil, err
 	}
@@ -1483,9 +1401,8 @@ func (p *Parser) parseExprList() ([]ExprNode, error) {
 
 func (p *Parser) parseIdent() (*IdentNode, error) {
 	pos, line, col := p.loc()
-
 	if p.peek() != IDENT {
-		return nil, p.error("expected identifier")
+		return nil, p.error(fmt.Sprintf("expected identifier got '%s'", p.token.Text))
 	}
 
 	name := p.token.Text
@@ -1497,4 +1414,34 @@ func (p *Parser) parseIdent() (*IdentNode, error) {
 		Line:     line,
 		Col:      col,
 	}, nil
+}
+
+func (p *Parser) isBinaryOp(op TokenKind) bool {
+	return op == PLUS || op == MINUS || op == ASTERISK || op == FORWARD_SLASH ||
+		op == PERCENT ||
+		op == DOUBLE_EQUAL ||
+		op == NOT_EQUAL ||
+		op == LESS_THAN ||
+		op == GREATER_THAN ||
+		op == AND ||
+		op == OR
+}
+
+func (p *Parser) precedence(op TokenKind) int {
+	switch op {
+	case OR:
+		return 1
+	case AND:
+		return 2
+	case DOUBLE_EQUAL, NOT_EQUAL:
+		return 3
+	case LESS_THAN, GREATER_THAN:
+		return 4
+	case PLUS, MINUS:
+		return 5
+	case ASTERISK, FORWARD_SLASH, PERCENT:
+		return 6
+	default:
+		return 0
+	}
 }
