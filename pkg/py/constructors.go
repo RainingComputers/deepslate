@@ -3,21 +3,9 @@ package py
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	dupher "github.com/RainingComputers/dupher/pkg"
 )
-
-func toSnakeCase(s string) string {
-	var result strings.Builder
-	for i, r := range s {
-		if i > 0 && unicode.IsUpper(r) {
-			result.WriteRune('_')
-		}
-		result.WriteRune(unicode.ToLower(r))
-	}
-	return result.String()
-}
 
 func indent(depth int) string {
 	return strings.Repeat("    ", depth)
@@ -34,7 +22,7 @@ func bodyWrap(stmts []string, depth int, label string) string {
 	for _, stmt := range stmts {
 		res += stmt + ",\n"
 	}
-	res += indent(depth) + ")"
+	res += indent(depth-1) + ")"
 
 	return res
 }
@@ -49,10 +37,6 @@ func retVar(position int, idx int) string {
 
 func listType(elemType string) string {
 	return fmt.Sprintf("list[%s]", elemType)
-}
-
-func queueType(elemType string) string {
-	return fmt.Sprintf("queue[%s]", elemType)
 }
 
 func tupleType(types []string) string {
@@ -108,14 +92,6 @@ func retFunc(varNames []string, retTypes []string) string {
 	)
 }
 
-func package_(name string) string {
-	return ""
-}
-
-func importSpec(spec string) string {
-	return fmt.Sprintf("    %s\n", spec)
-}
-
 func dupherImport() string {
 	return "from deepslate import blocks as ds\n"
 }
@@ -141,20 +117,6 @@ func indentStmt(depth int, stmt string) string {
 	return fmt.Sprintf("%s%s", indent(depth), stmt)
 }
 
-func indentMultilineStmt(depth int, stmt string) string {
-	lines := strings.Split(stmt, "\n")
-	for i, line := range lines {
-		if line != "" {
-			lines[i] = indent(depth) + line
-		}
-	}
-	return strings.Join(lines, "\n")
-}
-
-func elemWithComma(elem string) string {
-	return fmt.Sprintf("%s, ", elem)
-}
-
 func bodyLabelStartWrap(label string) string {
 	return fmt.Sprintf("ds.body_labeled(\"%s\",\n", label)
 }
@@ -169,7 +131,7 @@ func retWrap(stmt string) string {
 
 func ifWrap(cond string, yes string, no string) string {
 	return fmt.Sprintf(
-		"ds.if_block(lambda ctx: %s, %s, %s)",
+		"ds.if_(lambda ctx: %s, %s, %s)",
 		cond,
 		yes,
 		no,
@@ -178,7 +140,7 @@ func ifWrap(cond string, yes string, no string) string {
 
 func funcCall(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("ds.%s(%s)", toSnakeCase(funcName), argsStr)
+	return fmt.Sprintf("ds.%s(%s)", funcName, argsStr)
 }
 
 func getVar(name string, typ string) string {
@@ -227,7 +189,7 @@ func argsList(
 			return nil, nil, err
 		}
 
-		if argType != "nil" && argType != argTypes[i] {
+		if argType != "none" && argType != argTypes[i] {
 			return nil, nil, &dupher.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
@@ -240,7 +202,7 @@ func argsList(
 			}
 		}
 
-		if argType == "nil" && strings.HasPrefix(argTypes[i], "map[") {
+		if argType == "none" && strings.HasPrefix(argTypes[i], "dict[") {
 			argNodeStr = "{}"
 		}
 

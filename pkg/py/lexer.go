@@ -340,8 +340,6 @@ func singleCharTokenKind(r rune) TokenKind {
 		return COLON
 	case '.':
 		return DOT
-	case '_':
-		return UNDERSCORE
 	default:
 		return INVALID
 	}

@@ -688,7 +688,8 @@ func (p *Parser) parseCase() (CaseClauseNode, error) {
 	var pattern ExprNode
 	isDefault := false
 
-	if p.consume(UNDERSCORE) {
+	if p.peek() == IDENT && p.token.Text == "_" {
+		p.next()
 		isDefault = true
 	} else {
 		pattern, err = p.parseExpr()

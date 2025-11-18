@@ -62,7 +62,6 @@ const (
 	CREATE_TASK
 	PUT
 	GET
-	UNDERSCORE
 )
 
 type Token struct {
@@ -192,8 +191,6 @@ func tokenKindString(kind TokenKind) string {
 		return "put"
 	case GET:
 		return "get"
-	case UNDERSCORE:
-		return "_"
 	default:
 		return "UNKNOWN"
 	}
@@ -265,8 +262,6 @@ func keywordTokenKind(word string) TokenKind {
 		return PUT
 	case "get":
 		return GET
-	case "_":
-		return UNDERSCORE
 	default:
 		return IDENT
 	}

@@ -199,7 +199,7 @@ def ret(stmt: Callable[[Context], None]) -> RetBlock:
     return RetBlock(stmt=stmt)
 
 
-def if_block(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
+def if_(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
     return IfBlock(expr=expr, yes=yes, no=no)
 
 
