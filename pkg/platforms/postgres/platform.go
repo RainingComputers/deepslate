@@ -68,6 +68,7 @@ type Postgres struct {
 	interval uint
 	limit    uint
 	timerRes uint
+	traceCh  chan dupher.Trace
 }
 
 func NewPostgres(
@@ -96,6 +97,7 @@ func NewPostgres(
 		interval: interval,
 		limit:    limit,
 		timerRes: timerRes,
+		traceCh:  make(chan dupher.Trace, 1000),
 	}, nil
 }
 
@@ -157,6 +159,8 @@ func (p Postgres) Create(
 
 	errSer := serErr(isolate_err)
 
+	status, _ := getStatus(events, isolate_err)
+
 	var id uint
 	var exists bool
 	err = conn.QueryRow(context.Background(), `
@@ -178,7 +182,7 @@ func (p Postgres) Create(
 		SELECT id, true AS exists FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
 	`, allocid, name, program, pc, tick, await, eventsSer,
-		status(events, isolate_err), errSer, ctxSer).Scan(&id, &exists)
+		status, errSer, ctxSer).Scan(&id, &exists)
 	if err != nil {
 		return 0, false, &dupher.PlatformError{
 			Message: fmt.Sprintf("error creating isolate %d", allocid),
@@ -190,14 +194,16 @@ func (p Postgres) Create(
 }
 
 func (p Postgres) Update(
+	notification dupher.PlatformNotification,
 	pc int,
-	curr_tick int,
 	next_tick int,
 	events []dupher.Event,
 	isolate_err error,
-	id uint,
 	ctx dupher.Context,
 ) error {
+	id := notification.ID
+	curr_tick := notification.Tick
+
 	if next_tick <= curr_tick {
 		return &dupher.PlatformError{
 			Message: fmt.Sprintf("invalid tick progression for isolate %d", id),
@@ -227,6 +233,8 @@ func (p Postgres) Update(
 
 	errSer := serErr(isolate_err)
 
+	status, terminated := getStatus(events, isolate_err)
+
 	result, err := conn.Exec(context.Background(), `
 		UPDATE isolates
 		SET
@@ -246,7 +254,7 @@ func (p Postgres) Update(
 			AND status = 'awaiting'
 			AND false = ANY(lock)
 	`, id, curr_tick, next_tick, pc, await, eventsSer,
-		status(events, isolate_err), errSer, ctxSer)
+		status, errSer, ctxSer)
 	if err != nil {
 		return &dupher.PlatformError{
 			Message: fmt.Sprintf("error updating isolate %d", id),
@@ -260,7 +268,35 @@ func (p Postgres) Update(
 		}
 	}
 
+	emitTrace(p.traceCh, id, pc, terminated, notification)
+
 	return nil
+}
+
+func emitTrace(
+	traceCh chan dupher.Trace,
+	id uint,
+	pc int,
+	terminated bool,
+	notification dupher.PlatformNotification,
+) {
+	key := ""
+
+	if notification.Notify != nil {
+		key = notification.Notify.Key()
+	}
+
+	select {
+	case traceCh <- dupher.Trace{
+		Isolate:    uint64(id),
+		Key:        key,
+		PC:         pc,
+		Arrival:    notification.Arrival,
+		Terminated: terminated,
+	}:
+	default:
+		log.Printf("trace channel full, dropping trace for isolate %d", id)
+	}
 }
 
 func (p Postgres) Get(name string, var_ string) (any, error) {
@@ -329,6 +365,10 @@ func (p Postgres) Listen(
 
 	for range parallelism {
 		go timers(timersStore, timerHandler, shutdownCtx)
+	}
+
+	for range parallelism {
+		go tracer(p.pool, p.traceCh, shutdownCtx)
 	}
 
 	return platformCh, nil
@@ -557,6 +597,42 @@ func subscribe(
 			Tick:    update.tick,
 			Program: update.program,
 			Ctx:     update.ctx,
+			Arrival: uint64(time.Now().UnixMilli()),
+		}
+	}
+}
+
+func tracer(
+	pool *pgxpool.Pool,
+	traceCh chan dupher.Trace,
+	shutdownCtx context.Context,
+) {
+	sendTrace := func(trace dupher.Trace) {
+		conn, err := pool.Acquire(context.Background())
+		if err != nil {
+			log.Printf("error acquiring connection for tracer: %v", err)
+			return
+		}
+		defer conn.Release()
+
+		updated := uint64(time.Now().UnixMilli())
+		_, err = conn.Exec(context.Background(), `
+			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
+			VALUES ($1, $2, $3, $4, $5, $6)
+		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, updated, trace.Terminated)
+
+		if err != nil {
+			log.Printf("error writing trace for isolate %d: %v", trace.Isolate, err)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("tracer goroutine shutting down")
+			return
+		case trace := <-traceCh:
+			sendTrace(trace)
 		}
 	}
 }
@@ -616,6 +692,7 @@ func makeRequest(
 	return true, dupher.HttpListenEventNotify{
 		Targ:     id,
 		Idx:      uint(idx),
+		Url:      event.Url,
 		Response: response,
 		Err:      errMsg,
 	}
@@ -686,6 +763,7 @@ func (p Postgres) receiveRequest(
 		return dupher.HttpListenEventNotify{
 			Targ:     match.target,
 			Idx:      match.index,
+			Url:      key,
 			Response: response,
 			Err:      "",
 		}
@@ -710,6 +788,7 @@ func (p Postgres) handleTimer(
 		return dupher.TimerEventNotify{
 			Targ: match.target,
 			Idx:  match.index,
+			Id:   id,
 		}
 	})
 }
@@ -831,22 +910,23 @@ func notify(
 			Tick:    match.tick,
 			Program: match.program,
 			Ctx:     match.ctx,
+			Arrival: uint64(time.Now().UnixMilli()),
 		}
 	}
 
 	wg.Wait()
 }
 
-func status(await []dupher.Event, isolate_err error) string {
+func getStatus(await []dupher.Event, isolate_err error) (string, bool) {
 	if len(await) > 0 {
-		return "awaiting"
+		return "awaiting", false
 	}
 
 	if isolate_err != nil {
-		return "error"
+		return "error", true
 	}
 
-	return "done"
+	return "done", true
 }
 
 func keys(events []dupher.Event) []string {

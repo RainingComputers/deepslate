@@ -37,16 +37,19 @@ func (e TimerEvent) Key() string       { return e.Id }
 type EventNotify interface {
 	target() uint
 	index() uint
+	Key() string
 }
 type HttpListenEventNotify struct {
 	Targ     uint
 	Idx      uint
+	Url      string
 	Response []byte
 	Err      string
 }
 type TimerEventNotify struct {
 	Targ uint
 	Idx  uint
+	Id   string
 	Err  string
 }
 
@@ -54,6 +57,16 @@ func (e HttpListenEventNotify) target() uint { return e.Targ }
 func (e TimerEventNotify) target() uint      { return e.Targ }
 func (e HttpListenEventNotify) index() uint  { return e.Idx }
 func (e TimerEventNotify) index() uint       { return e.Idx }
+func (e HttpListenEventNotify) Key() string  { return e.Url }
+func (e TimerEventNotify) Key() string       { return e.Id }
+
+type Trace struct {
+	Isolate    uint64
+	Key        string
+	PC         int
+	Arrival    uint64
+	Terminated bool
+}
 
 type StartFunc = func(ctx Context) (Event, error)
 type TriggerFunc = func(ctx Context, notify EventNotify) error

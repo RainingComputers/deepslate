@@ -12,6 +12,7 @@ type PlatformNotification struct {
 	Tick    int
 	Program string
 	Ctx     Context
+	Arrival uint64
 }
 
 type Platform interface {
@@ -27,12 +28,11 @@ type Platform interface {
 		ctx Context,
 	) (uint, bool, error)
 	Update(
+		notification PlatformNotification,
 		pc int,
-		curr_tick int,
 		next_tick int,
 		events []Event,
 		err error,
-		id uint,
 		ctx Context,
 	) error
 	Get(name string, var_ string) (any, error)
@@ -60,12 +60,11 @@ func worker(
 			events, isolateErr := isolate.Run(notification.Notify)
 
 			err := platform.Update(
+				notification,
 				isolate.Pc(),
-				notification.Tick,
 				isolate.Tick(),
 				events,
 				isolateErr,
-				notification.ID,
 				isolate.Context(),
 			)
 			notification.Ack(err)
