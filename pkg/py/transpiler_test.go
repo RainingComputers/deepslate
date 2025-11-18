@@ -7,9 +7,9 @@ import (
 func TestTranspiler(t *testing.T) {
 	tests := []transpileTestCase{
 		{
-			name: "program skeleton",
+			name:  "program skeleton",
 			input: ``,
-			want: ``,
+			want:  ``,
 		},
 		{
 			name: "basic statements",

@@ -48,8 +48,13 @@ CREATE TABLE isolates (
 CREATE INDEX idx_isolates_status ON isolates(status);
 CREATE INDEX idx_isolates_await ON isolates USING GIN(await);
 CREATE INDEX idx_isolates_lock ON isolates USING GIN(lock);
+CREATE INDEX idx_isolates_subscribed ON isolates USING GIN(subscribed);
 
 -- migrate:down
+DROP INDEX idx_isolates_subscribed;
+DROP INDEX idx_isolates_lock;
+DROP INDEX idx_isolates_await;
+DROP INDEX idx_isolates_status;
 DROP TABLE isolates;
 DROP FUNCTION array_make_int;
 DROP FUNCTION array_make_bool;

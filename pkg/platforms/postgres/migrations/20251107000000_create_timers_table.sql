@@ -5,7 +5,8 @@ CREATE TABLE timers (
     fired BOOLEAN NOT NULL DEFAULT false
 );
 
-CREATE INDEX idx_timers_fired_expire ON timers(fired, expire);
+CREATE INDEX idx_timers_active ON timers(expire) WHERE fired = false;
 
 -- migrate:down
+DROP INDEX idx_timers_active;
 DROP TABLE timers;

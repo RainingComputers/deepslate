@@ -52,16 +52,19 @@ func expire(t PostgresTimers) ([]string, error) {
 	currentTime := time.Now().UnixMilli()
 
 	rows, err := conn.Query(context.Background(), `
-		UPDATE timers
-		SET fired = true
-		WHERE id IN (
-			SELECT id FROM timers
+		WITH to_fire AS (
+			SELECT id
+			FROM timers
 			WHERE fired = false
 				AND expire <= $1
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2
 		)
-		RETURNING id
+		UPDATE timers
+		SET fired = true
+		FROM to_fire
+		WHERE timers.id = to_fire.id
+		RETURNING timers.id
 	`, currentTime, t.limit)
 	if err != nil {
 		return nil, err

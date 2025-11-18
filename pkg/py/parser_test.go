@@ -213,7 +213,10 @@ func TestStatements(t *testing.T) {
 									Stmts: []py.StmtNode{
 										&py.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+											Rhs: &py.BasicLitNode{
+												Kind:  py.LIT_INT,
+												Value: "2",
+											},
 										},
 									},
 								},
@@ -253,7 +256,10 @@ func TestStatements(t *testing.T) {
 									Stmts: []py.StmtNode{
 										&py.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+											Rhs: &py.BasicLitNode{
+												Kind:  py.LIT_INT,
+												Value: "2",
+											},
 										},
 									},
 								},
@@ -261,7 +267,10 @@ func TestStatements(t *testing.T) {
 									Stmts: []py.StmtNode{
 										&py.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "3"},
+											Rhs: &py.BasicLitNode{
+												Kind:  py.LIT_INT,
+												Value: "3",
+											},
 										},
 									},
 								},

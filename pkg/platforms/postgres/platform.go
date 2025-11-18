@@ -198,6 +198,12 @@ func (p Postgres) Update(
 	id uint,
 	ctx dupher.Context,
 ) error {
+	if next_tick <= curr_tick {
+		return &dupher.PlatformError{
+			Message: fmt.Sprintf("invalid tick progression for isolate %d", id),
+		}
+	}
+
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
 		return &dupher.PlatformError{
@@ -221,7 +227,7 @@ func (p Postgres) Update(
 
 	errSer := serErr(isolate_err)
 
-	err = conn.QueryRow(context.Background(), `
+	result, err := conn.Exec(context.Background(), `
 		UPDATE isolates
 		SET
 			pc = $4,
@@ -237,16 +243,20 @@ func (p Postgres) Update(
 			updated_at = NOW()
 		WHERE id = $1
 			AND tick = $2
-			AND $3 > $2
 			AND status = 'awaiting'
 			AND false = ANY(lock)
-		RETURNING id;
 	`, id, curr_tick, next_tick, pc, await, eventsSer,
-		status(events, isolate_err), errSer, ctxSer).Scan(&id)
+		status(events, isolate_err), errSer, ctxSer)
 	if err != nil {
 		return &dupher.PlatformError{
 			Message: fmt.Sprintf("error updating isolate %d", id),
 			Err:     err,
+		}
+	}
+
+	if result.RowsAffected() == 0 {
+		return &dupher.PlatformError{
+			Message: fmt.Sprintf("optimistic lock failed for isolate %d", id),
 		}
 	}
 
@@ -507,10 +517,12 @@ func subscribe(
 		subscribed, eventNotify = makeRequest(httpRequestEvent, update.id, update.idx)
 	}
 
-	_, err = conn.Exec(context.Background(), `
+	result, err := conn.Exec(context.Background(), `
 		UPDATE isolates
 		SET subscribed[$2] = $3, lock[$2] = $4
 		WHERE id = $1
+			AND lock[$2] = TRUE
+			AND subscribed[$2] = FALSE
 	`, update.id, update.idx+1, subscribed, lock)
 	if err != nil {
 		log.Printf(
@@ -518,6 +530,15 @@ func subscribe(
 			update.id,
 			update.idx,
 			err,
+		)
+		return
+	}
+
+	if result.RowsAffected() == 0 {
+		log.Printf(
+			"failed to subscribe isolate %d index %d",
+			update.id,
+			update.idx,
 		)
 	}
 
