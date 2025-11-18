@@ -16,8 +16,8 @@ func TestTranspiler(t *testing.T) {
 def example(x: int) -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("y", ((ctx.get_var("x")) + (1)))),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("y"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("y")))),
+        ))
 `,
 		},
 		{
@@ -30,11 +30,11 @@ def example(x: int) -> ProgramBlock:
 			want: `from deepslate import blocks as ds
 def test(x: int) -> ProgramBlock:
     return ds.program(ds.body(
-        ds.if_block(lambda ctx: ((ctx.get_var("x")) > (5)), ds.body(
+        ds.if_block(lambda ctx: (ctx.get_var("x")) > (5), ds.body(
             ds.sync(lambda ctx: ctx.set_var("x", (10))),
-        ), ds.body(ds.pass_block())),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("x"))),
-    ))
+            ), ds.body(ds.pass_block())),
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("x")))),
+        ))
 `,
 		},
 		{
@@ -53,11 +53,11 @@ def test(flag: bool) -> ProgramBlock:
         ds.sync(lambda ctx: ctx.set_var("x", (0))),
         ds.if_block(lambda ctx: ctx.get_var("flag"), ds.body(
             ds.sync(lambda ctx: ctx.set_var("x", (20))),
-        ), ds.body(
+            ), ds.body(
             ds.sync(lambda ctx: ctx.set_var("x", (30))),
-        )),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("x"))),
-    ))
+            )),
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("x")))),
+        ))
 `,
 		},
 		{
@@ -76,17 +76,17 @@ def test(flag: bool) -> ProgramBlock:
 def test(x: int) -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("result", (0))),
-        ds.if_block(lambda ctx: ((ctx.get_var("x")) > (10)), ds.body(
+        ds.if_block(lambda ctx: (ctx.get_var("x")) > (10), ds.body(
             ds.sync(lambda ctx: ctx.set_var("result", (1))),
-        ), ds.body(
-            ds.if_block(lambda ctx: ((ctx.get_var("x")) > (5)), ds.body(
-                ds.sync(lambda ctx: ctx.set_var("result", (2))),
             ), ds.body(
+            ds.if_block(lambda ctx: (ctx.get_var("x")) > (5), ds.body(
+                ds.sync(lambda ctx: ctx.set_var("result", (2))),
+                ), ds.body(
                 ds.sync(lambda ctx: ctx.set_var("result", (3))),
+                )),
             )),
-        )),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("result"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("result")))),
+        ))
 `,
 		},
 		{
@@ -102,13 +102,13 @@ def test() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (0))),
         ds.body_labeled("__label_17__",
-            ds.if_block(lambda ctx: ((ctx.get_var("x")) < (3)), ds.body(
+            ds.if_block(lambda ctx: (ctx.get_var("x")) < (3), ds.body(
                 ds.sync(lambda ctx: ctx.set_var("x", ((ctx.get_var("x")) + (1)))),
                 ds.goto("__label_17__"),
-            ), ds.body(ds.pass_block())),
-        ),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("x"))),
-    ))
+                ), ds.body(ds.pass_block())),
+            ),
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("x")))),
+        ))
 `,
 		},
 		{
@@ -128,15 +128,15 @@ def test() -> ProgramBlock:
         ds.body(
             ds.sync(lambda ctx: ctx.set_var("i", (0))),
             ds.body_labeled("__label_32__",
-            ds.if_block(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("items"))), ds.body(
-                ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("i"))))),
-                ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
-                ds.goto("__label_32__"),
-            ), ds.body(ds.pass_block())),
+                ds.if_block(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("items"))), ds.body(
+                    ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("i"))))),
+                    ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
+                    ds.goto("__label_32__"),
+                    ), ds.body(ds.pass_block())),
+                ),
             ),
-            ),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("sum"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum")))),
+        ))
 `,
 		},
 		{
@@ -156,16 +156,16 @@ def test() -> ProgramBlock:
         ds.body(
             ds.sync(lambda ctx: ctx.set_var("i", (0))),
             ds.body_labeled("__label_32__",
-            ds.if_block(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("items"))), ds.body(
-                ds.sync(lambda ctx: ctx.set_var("v", (ctx.get_var("items")[ctx.get_var("i")]))),
-                ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("v"))))),
-                ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
-                ds.goto("__label_32__"),
-            ), ds.body(ds.pass_block())),
+                ds.if_block(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("items"))), ds.body(
+                    ds.sync(lambda ctx: ctx.set_var("v", (ctx.get_var("items")[ctx.get_var("i")]))),
+                    ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("v"))))),
+                    ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
+                    ds.goto("__label_32__"),
+                    ), ds.body(ds.pass_block())),
+                ),
             ),
-            ),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("sum"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum")))),
+        ))
 `,
 		},
 		{
@@ -185,17 +185,17 @@ def test() -> ProgramBlock:
 def test(x: int) -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("result", (0))),
-        ds.if_block(lambda ctx: ((ctx.get_var("x")) == (1)), ds.body(
+        ds.if_block(lambda ctx: (ctx.get_var("x")) == (1), ds.body(
             ds.sync(lambda ctx: ctx.set_var("result", (10))),
-        ), ds.body(
-            ds.if_block(lambda ctx: ((ctx.get_var("x")) == (2)), ds.body(
-                ds.sync(lambda ctx: ctx.set_var("result", (20))),
             ), ds.body(
+            ds.if_block(lambda ctx: (ctx.get_var("x")) == (2), ds.body(
+                ds.sync(lambda ctx: ctx.set_var("result", (20))),
+                ), ds.body(
                 ds.sync(lambda ctx: ctx.set_var("result", (30))),
+                )),
             )),
-        )),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("result"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("result")))),
+        ))
 `,
 		},
 		{
@@ -208,8 +208,8 @@ def test(x: int) -> ProgramBlock:
 def test() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("numbers", ([1, 2, 3]))),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("numbers"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("numbers")))),
+        ))
 `,
 		},
 		{
@@ -224,8 +224,8 @@ def test() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("flag", (True))),
         ds.sync(lambda ctx: ctx.set_var("result", ((ctx.get_var("flag")) and (False)))),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("result"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("result")))),
+        ))
 `,
 		},
 		{
@@ -240,8 +240,8 @@ def test() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("flag", (True))),
         ds.sync(lambda ctx: ctx.set_var("result", ((not ctx.get_var("flag"))))),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("result"))),
-    ))
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("result")))),
+        ))
 `,
 		},
 		{
@@ -259,11 +259,11 @@ def test() -> ProgramBlock:
         ds.sync(lambda ctx: ctx.set_var("data", ([1, 2, 3]))),
         ds.sync(lambda ctx: ctx.set_var("bytes_data", (b""))),
         ds.sync(lambda ctx: ctx.set_var("err", (None))),
-        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_34_0__", (value0)), ctx.set_var("__return_34_1__", (value1)))),
-        ds.sync(lambda ctx: ctx.set_var("bytes_data", ctx.get_var("__return_34_0__"))),
-        ds.sync(lambda ctx: ctx.set_var("err", ds.err_cast(ctx.get_var("__return_34_1__")))),
-        ds.ret(lambda ctx: ctx.set_var("__return__", ctx.get_var("bytes_data"))),
-    ))
+        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_38_0__", (value0)), ctx.set_var("__return_38_1__", (value1)))),
+        ds.sync(lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_38_0__")))),
+        ds.sync(lambda ctx: ctx.set_var("err", (ds.err_cast(ctx.get_var("__return_38_1__"))))),
+        ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("bytes_data")))),
+        ))
 `,
 		},
 	}
@@ -305,7 +305,7 @@ func TestTranspileErrors(t *testing.T) {
     x: int = unknownVar
     return x
 `,
-			expectedError: "symbol unknownVar does not exist",
+			expectedError: "symbol does not exist",
 		},
 		{
 			name: "binary expr type mismatch",

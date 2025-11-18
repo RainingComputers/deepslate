@@ -12,10 +12,6 @@ type transpileContext struct {
 }
 
 func Transpile(node ProgramNode) (string, error) {
-	ctx := transpileContext{
-		varTypes: make(map[string]string),
-	}
-
 	program := packageDecl(*node.PackageDecl)
 
 	if len(node.Decls) > 0 {
@@ -23,7 +19,7 @@ func Transpile(node ProgramNode) (string, error) {
 	}
 
 	for _, declNode := range node.Decls {
-		declNodeStr, err := decl(&ctx, declNode)
+		declNodeStr, err := decl(declNode)
 		if err != nil {
 			return "", err
 		}
@@ -50,10 +46,10 @@ func imports(node ImportDeclNode) string {
 	return res
 }
 
-func decl(ctx *transpileContext, node DeclNode) (string, error) {
+func decl(node DeclNode) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
-		return funcDecl(ctx, *declNode)
+		return funcDecl(*declNode)
 	default:
 		return "", &TranspileError{
 			Message: "unexpected DeclNode type",
@@ -62,13 +58,12 @@ func decl(ctx *transpileContext, node DeclNode) (string, error) {
 	}
 }
 
-func funcDecl(ctx *transpileContext, node FuncDeclNode) (string, error) {
-	paramsNodeStr, err := params(ctx, node.Params)
-	if err != nil {
-		return "", err
+func funcDecl(node FuncDeclNode) (string, error) {
+	ctx := &transpileContext{
+		varTypes: make(map[string]string),
 	}
 
-	bodyNodeStr, err := block(ctx, node.Body, 2)
+	paramsNodeStr, err := params(ctx, node.Params)
 	if err != nil {
 		return "", err
 	}
@@ -80,6 +75,11 @@ func funcDecl(ctx *transpileContext, node FuncDeclNode) (string, error) {
 		}
 
 		ctx.retType = retType
+	}
+
+	bodyNodeStr, err := block(ctx, node.Body, 2)
+	if err != nil {
+		return "", err
 	}
 
 	return flowFunc(node.Name, paramsNodeStr, bodyNodeStr), nil
@@ -129,7 +129,7 @@ func type_(node TypeNode) (string, error) {
 			types = append(types, typ)
 		}
 
-		return strings.Join(types, ","), nil
+		return tupleType(types), nil
 	case *UserTypeNode:
 		return typeNode.Name, nil
 	case nil:
@@ -162,11 +162,11 @@ func blockWrap(
 	allStmts := make([]string, 0, len(before)+len(stmtStrs)+len(after))
 
 	for _, stmt := range before {
-		allStmts = append(allStmts, indent(depth)+stmt)
+		allStmts = append(allStmts, indentStmt(depth, stmt))
 	}
 	allStmts = append(allStmts, stmtStrs...)
 	for _, stmt := range after {
-		allStmts = append(allStmts, indent(depth)+stmt)
+		allStmts = append(allStmts, indentStmt(depth, stmt))
 	}
 
 	if len(allStmts) == 0 {
@@ -556,7 +556,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
-			noBodyStr = bodyWrap([]string{indent(depth+1) + res}, depth+1, "")
+			noBodyStr = bodyWrap([]string{indentStmt(depth+1, res)}, depth+1, "")
 		}
 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr)
@@ -716,7 +716,10 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *CallExprNode:
 		return callExpr(ctx, *exprNode)
 	case *ChanExprNode:
-		return chanExpr(ctx, *exprNode)
+		return "", "", &TranspileError{
+			Message: "channels not implemented",
+			Node:    node,
+		}
 	case *JsonMarshalNode:
 		return "", "", &TranspileError{
 			Message: "JsonMarshal requires tuple assignment",
@@ -921,10 +924,6 @@ func callExprMaybeTuple(
 	}
 
 	return getVarExprs, retTypes, nil
-}
-
-func chanExpr(ctx *transpileContext, node ChanExprNode) (string, string, error) {
-	return "", "", &TranspileError{Message: "channels not implemented", Node: &node}
 }
 
 func jsonMarshal(

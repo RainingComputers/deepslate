@@ -208,7 +208,6 @@ func (a AssignTupleStmtNode) stmtNode() {}
 type IfStmtNode struct {
 	Cond     ExprNode
 	Then     BlockNode
-	Elif     *IfStmtNode
 	Else     *BlockNode
 	Position int
 	Line     int

@@ -322,14 +322,6 @@ func isIfStmtNodeEqual(a, b *IfStmtNode) bool {
 		return false
 	}
 
-	if (a.Elif == nil) != (b.Elif == nil) {
-		return false
-	}
-
-	if a.Elif != nil && !IsEqualNode(a.Elif, b.Elif) {
-		return false
-	}
-
 	if (a.Else == nil) != (b.Else == nil) {
 		return false
 	}

@@ -201,17 +201,21 @@ func TestStatements(t *testing.T) {
 							},
 						},
 					},
-					Elif: &py.IfStmtNode{
-						Cond: &py.BinaryExprNode{
-							X:  &py.IdentNode{Name: "x"},
-							Op: "<",
-							Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
-						},
-						Then: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "y",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+					Else: &py.BlockNode{
+						Stmts: []py.StmtNode{
+							&py.IfStmtNode{
+								Cond: &py.BinaryExprNode{
+									X:  &py.IdentNode{Name: "x"},
+									Op: "<",
+									Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+								},
+								Then: py.BlockNode{
+									Stmts: []py.StmtNode{
+										&py.AssignStmtNode{
+											Lhs: "y",
+											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+										},
+									},
 								},
 							},
 						},
@@ -237,25 +241,29 @@ func TestStatements(t *testing.T) {
 							},
 						},
 					},
-					Elif: &py.IfStmtNode{
-						Cond: &py.BinaryExprNode{
-							X:  &py.IdentNode{Name: "x"},
-							Op: "<",
-							Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
-						},
-						Then: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "y",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+					Else: &py.BlockNode{
+						Stmts: []py.StmtNode{
+							&py.IfStmtNode{
+								Cond: &py.BinaryExprNode{
+									X:  &py.IdentNode{Name: "x"},
+									Op: "<",
+									Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
 								},
-							},
-						},
-						Else: &py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
-									Lhs: "y",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "3"},
+								Then: py.BlockNode{
+									Stmts: []py.StmtNode{
+										&py.AssignStmtNode{
+											Lhs: "y",
+											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+										},
+									},
+								},
+								Else: &py.BlockNode{
+									Stmts: []py.StmtNode{
+										&py.AssignStmtNode{
+											Lhs: "y",
+											Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "3"},
+										},
+									},
 								},
 							},
 						},

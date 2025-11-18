@@ -144,7 +144,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("expected transpile error but got none")
 	}
 
-	transpileErr, ok := err.(*py.TranspileError)
+	transpileErr, ok := err.(*du.TranspileError)
 	if !ok {
 		t.Fatalf("expected TranspileError but got %T: %v", err, err)
 	}

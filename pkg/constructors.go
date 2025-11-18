@@ -5,10 +5,6 @@ import (
 	"strings"
 )
 
-func indent(depth int) string {
-	return strings.Repeat("\t", depth)
-}
-
 func bodyWrap(stmts []string, depth int, label string) string {
 	var res string
 	if label != "" {
@@ -20,7 +16,7 @@ func bodyWrap(stmts []string, depth int, label string) string {
 	for _, stmt := range stmts {
 		res += stmt + ",\n"
 	}
-	res += indent(depth-1) + ")"
+	res += indentStmt(depth-1, ")")
 
 	return res
 }
@@ -35,6 +31,10 @@ func retVar(position int, idx int) string {
 
 func sliceType(elemType string) string {
 	return fmt.Sprintf("[]%s", elemType)
+}
+
+func tupleType(types []string) string {
+	return strings.Join(types, ",")
 }
 
 func binaryOp(left, op, right string) string {
@@ -116,7 +116,7 @@ func param(name, typ string, hasComma bool) string {
 }
 
 func indentStmt(depth int, stmt string) string {
-	return fmt.Sprintf("%s%s", indent(depth), stmt)
+	return fmt.Sprintf("%s%s", strings.Repeat("\t", depth), stmt)
 }
 
 func elemWithComma(elem string) string {

@@ -448,8 +448,9 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 	pos, line, col := p.loc()
 
-	if !p.consume(IF) && !p.consume(ELIF) {
-		return nil, p.error("expected 'if' or 'elif'")
+	err := p.expect(IF)
+	if err != nil {
+		return nil, err
 	}
 
 	cond, err := p.parseExpr()
@@ -462,32 +463,65 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 		return nil, err
 	}
 
-	var elif *IfStmtNode
-	var elseBlock *BlockNode
-
-	if p.peek() == ELIF {
-		elif, err = p.parseIfStmt()
-		if err != nil {
-			return nil, err
-		}
-	} else if p.consume(ELSE) {
-		block, err := p.parseBlock()
-		if err != nil {
-			return nil, err
-		}
-
-		elseBlock = &block
+	els, err := p.parseElseClause()
+	if err != nil {
+		return nil, err
 	}
 
 	return &IfStmtNode{
 		Cond:     cond,
 		Then:     then,
-		Elif:     elif,
-		Else:     elseBlock,
+		Else:     els,
 		Position: pos,
 		Line:     line,
 		Col:      col,
 	}, nil
+}
+
+func (p *Parser) parseElseClause() (*BlockNode, error) {
+	if p.consume(ELIF) {
+		pos, line, col := p.loc()
+
+		cond, err := p.parseExpr()
+		if err != nil {
+			return nil, err
+		}
+
+		body, err := p.parseBlock()
+		if err != nil {
+			return nil, err
+		}
+
+		elif, err := p.parseElseClause()
+		if err != nil {
+			return nil, err
+		}
+
+		elifStmt := &IfStmtNode{
+			Cond:     cond,
+			Then:     body,
+			Else:     elif,
+			Position: pos,
+			Line:     line,
+			Col:      col,
+		}
+
+		return &BlockNode{
+			Stmts:    []StmtNode{elifStmt},
+			Position: elifStmt.Position,
+			Line:     elifStmt.Line,
+			Col:      elifStmt.Col,
+		}, nil
+	} else if p.consume(ELSE) {
+		els, err := p.parseBlock()
+		if err != nil {
+			return nil, err
+		}
+
+		return &els, nil
+	}
+
+	return nil, nil
 }
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {

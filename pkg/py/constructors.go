@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	dupher "github.com/RainingComputers/dupher/pkg"
 )
 
 func toSnakeCase(s string) string {
@@ -45,24 +47,32 @@ func retVar(position int, idx int) string {
 	return fmt.Sprintf("__return_%d_%d__", position, idx)
 }
 
-func sliceType(elemType string) string {
+func listType(elemType string) string {
 	return fmt.Sprintf("list[%s]", elemType)
 }
 
+func queueType(elemType string) string {
+	return fmt.Sprintf("queue[%s]", elemType)
+}
+
+func tupleType(types []string) string {
+	return fmt.Sprintf("tuple[%s]", strings.Join(types, ","))
+}
+
 func binaryOp(left, op, right string) string {
-	return fmt.Sprintf("((%s) %s (%s))", left, op, right)
+	return fmt.Sprintf("(%s) %s (%s)", left, op, right)
 }
 
 func unaryOp(op, operand string) string {
-	return fmt.Sprintf("((%s%s))", op, operand)
+	return fmt.Sprintf("(%s%s)", op, operand)
 }
 
 func subscript(array, index string) string {
-	return fmt.Sprintf("(%s[%s])", array, index)
+	return fmt.Sprintf("%s[%s]", array, index)
 }
 
 func addOp(operand string) string {
-	return fmt.Sprintf("((%s + 1))", operand)
+	return fmt.Sprintf("(%s + 1)", operand)
 }
 
 func lenCompare(counter, array string) string {
@@ -73,8 +83,8 @@ func stringLit(value string) string {
 	return fmt.Sprintf("\"%s\"", value)
 }
 
-func sliceLitPrefix(elemType string) string {
-	return "["
+func list(elems []string) string {
+	return "[" + strings.Join(elems, ", ") + "]"
 }
 
 func funcLit(returnType, body string) string {
@@ -88,7 +98,7 @@ func retFunc(varNames []string, retTypes []string) string {
 	for i, varName := range varNames {
 		paramName := fmt.Sprintf("value%d", i)
 		params = append(params, paramName)
-		setVars = append(setVars, setVar(varName, fmt.Sprintf("(%s)", paramName)))
+		setVars = append(setVars, setVar(varName, paramName))
 	}
 
 	return fmt.Sprintf(
@@ -112,7 +122,7 @@ func dupherImport() string {
 
 func flowFunc(name, params, body string) string {
 	return fmt.Sprintf(
-		"def %s(%s):\n    return ds.program(%s)\n",
+		"def %s(%s) -> ProgramBlock:\n    return ds.program(%s)\n",
 		name,
 		params,
 		body,
@@ -121,14 +131,24 @@ func flowFunc(name, params, body string) string {
 
 func param(name, typ string, hasComma bool) string {
 	if hasComma {
-		return fmt.Sprintf("%s, ", name)
+		return fmt.Sprintf("%s: %s, ", name, typ)
 	}
 
-	return fmt.Sprintf("%s", name)
+	return fmt.Sprintf("%s: %s", name, typ)
 }
 
 func indentStmt(depth int, stmt string) string {
 	return fmt.Sprintf("%s%s", indent(depth), stmt)
+}
+
+func indentMultilineStmt(depth int, stmt string) string {
+	lines := strings.Split(stmt, "\n")
+	for i, line := range lines {
+		if line != "" {
+			lines[i] = indent(depth) + line
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func elemWithComma(elem string) string {
@@ -170,7 +190,7 @@ func getVar(name string, typ string) string {
 }
 
 func setVar(name string, value string) string {
-	return fmt.Sprintf("ctx.set_var(\"%s\", %s)", name, value)
+	return fmt.Sprintf("ctx.set_var(\"%s\", (%s))", name, value)
 }
 
 func emptyBody() string {
@@ -190,7 +210,7 @@ func argsList(
 	retTypes []string,
 ) ([]string, []string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, nil, &TranspileError{
+		return nil, nil, &dupher.TranspileError{
 			Message: fmt.Sprintf(
 				"%s requires %d argument(s)",
 				funcName,
@@ -208,7 +228,7 @@ func argsList(
 		}
 
 		if argType != "nil" && argType != argTypes[i] {
-			return nil, nil, &TranspileError{
+			return nil, nil, &dupher.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
 					funcName,
