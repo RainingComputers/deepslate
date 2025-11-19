@@ -66,9 +66,10 @@ type testStep struct {
 }
 
 type workerTestCase struct {
-	name   string
-	source string
-	steps  []workerTestStep
+	name       string
+	source     string
+	steps      []workerTestStep
+	wantTraces []du.Trace
 }
 
 func (tc workerTestCase) getName() string {
@@ -382,6 +383,37 @@ func runWorkerTest(
 						wantValue,
 					)
 				}
+			}
+		}
+	}
+
+	if tc.wantTraces != nil {
+		gotTraces, err := getTrace(controlAddr, isolateName)
+		if err != nil {
+			t.Errorf("failed to get traces: %v", err)
+			return
+		}
+
+		if len(gotTraces) != len(tc.wantTraces) {
+			t.Errorf(
+				"trace count mismatch: got %d, want %d",
+				len(gotTraces),
+				len(tc.wantTraces),
+			)
+			return
+		}
+
+		for i, wantTrace := range tc.wantTraces {
+			gotTrace := gotTraces[i]
+			if gotTrace.Key != wantTrace.Key ||
+				gotTrace.PC != wantTrace.PC ||
+				gotTrace.Terminated != wantTrace.Terminated {
+				t.Errorf(
+					"trace %d mismatch:\ngot:  %+v\nwant: %+v",
+					i,
+					gotTrace,
+					wantTrace,
+				)
 			}
 		}
 	}
@@ -796,7 +828,7 @@ func run() error {
 	programs := make(map[string][]du.Instruction)
 	%s
 
-	create, get, shutdown, err := du.SpawnWorkers(
+	create, get, trace, shutdown, err := du.SpawnWorkers(
 		uint(parallelism),
 		platform,
 		programs,
@@ -806,7 +838,7 @@ func run() error {
 	}
 	defer shutdown()
 
-	shutdownCtrl, err := spawnCtrl(httpAddr, create, get)
+	shutdownCtrl, err := spawnCtrl(httpAddr, create, get, trace)
 	if err != nil {
 		return fmt.Errorf(
 			"failed to spawn control server: %%w",
@@ -826,6 +858,7 @@ func spawnCtrl(
 	httpAddr string,
 	create func(string, string) (uint, bool, error),
 	get func(string, string) (any, error),
+	trace func(string) ([]du.Trace, error),
 ) (func(), error) {
 	parts := strings.Split(httpAddr, ":")
 	if len(parts) != 2 {
@@ -897,6 +930,27 @@ func spawnCtrl(
 	)
 
 	mux.HandleFunc(
+		"GET /control/isolates/{name}/traces",
+		func(w http.ResponseWriter, r *http.Request) {
+			isolateName := r.PathValue("name")
+
+			traces, err := trace(isolateName)
+			if err != nil {
+				http.Error(
+					w,
+					err.Error(),
+					http.StatusInternalServerError,
+				)
+				return
+			}
+
+			w.Header().Set("Content-Type", "application/octet-stream")
+			wrapper := struct{ Value []du.Trace }{Value: traces}
+			gob.NewEncoder(w).Encode(&wrapper)
+		},
+	)
+
+	mux.HandleFunc(
 		"GET /health",
 		func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -960,6 +1014,27 @@ func getVar(controlAddr string, isolateName string, varName string) (any, error)
 	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode var response: %w", err)
+	}
+
+	return wrapper.Value, nil
+}
+
+func getTrace(controlAddr string, isolateName string) ([]du.Trace, error) {
+	controlURL := fmt.Sprintf(
+		"http://%s/control/isolates/%s/traces",
+		controlAddr,
+		isolateName,
+	)
+	resp, err := http.Get(controlURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get traces: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var wrapper struct{ Value []du.Trace }
+	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode traces response: %w", err)
 	}
 
 	return wrapper.Value, nil

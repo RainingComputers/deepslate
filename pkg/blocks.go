@@ -65,6 +65,7 @@ type Trace struct {
 	Key        string
 	PC         int
 	Arrival    uint64
+	Updated    uint64
 	Terminated bool
 }
 

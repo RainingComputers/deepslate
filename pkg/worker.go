@@ -35,7 +35,8 @@ type Platform interface {
 		err error,
 		ctx Context,
 	) error
-	Get(name string, var_ string) (any, error)
+	GetVar(name string, var_ string) (any, error)
+	GetTrace(name string) ([]Trace, error)
 	Listen(
 		parallelism uint,
 		shutdownCtx context.Context,
@@ -114,6 +115,7 @@ func SpawnWorkers(
 ) (
 	func(string, string) (uint, bool, error),
 	func(string, string) (any, error),
+	func(string) ([]Trace, error),
 	context.CancelFunc,
 	error,
 ) {
@@ -121,7 +123,7 @@ func SpawnWorkers(
 
 	platformCh, err := platform.Listen(parallelism, shutdownCtx)
 	if err != nil {
-		return nil, nil, shutdown, err
+		return nil, nil, nil, shutdown, err
 	}
 
 	for range parallelism {
@@ -133,8 +135,12 @@ func SpawnWorkers(
 	}
 
 	get := func(name string, var_ string) (any, error) {
-		return platform.Get(name, var_)
+		return platform.GetVar(name, var_)
 	}
 
-	return create, get, shutdown, nil
+	trace := func(name string) ([]Trace, error) {
+		return platform.GetTrace(name)
+	}
+
+	return create, get, trace, shutdown, nil
 }

@@ -299,7 +299,7 @@ func emitTrace(
 	}
 }
 
-func (p Postgres) Get(name string, var_ string) (any, error) {
+func (p Postgres) GetVar(name string, var_ string) (any, error) {
 	conn, err := p.pool.Acquire(context.Background())
 	if err != nil {
 		return nil, &dupher.PlatformError{
@@ -335,6 +335,61 @@ func (p Postgres) Get(name string, var_ string) (any, error) {
 	}
 
 	return value, nil
+}
+
+func (p Postgres) GetTrace(name string) ([]dupher.Trace, error) {
+	conn, err := p.pool.Acquire(context.Background())
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: "error acquiring connection from pool",
+			Err:     err,
+		}
+	}
+	defer conn.Release()
+
+	rows, err := conn.Query(context.Background(), `
+		SELECT t.isolate, t.key, t.pc, t.arrival, t.updated, t.terminated
+		FROM traces t
+		JOIN isolates i ON t.isolate = i.id
+		WHERE i.name = $1
+		ORDER BY t.updated
+	`, name)
+	if err != nil {
+		return nil, &dupher.PlatformError{
+			Message: fmt.Sprintf("error reading traces for isolate %s", name),
+			Err:     err,
+		}
+	}
+	defer rows.Close()
+
+	var traces []dupher.Trace
+	for rows.Next() {
+		var trace dupher.Trace
+		err := rows.Scan(
+			&trace.Isolate,
+			&trace.Key,
+			&trace.PC,
+			&trace.Arrival,
+			&trace.Updated,
+			&trace.Terminated,
+		)
+		if err != nil {
+			return nil, &dupher.PlatformError{
+				Message: fmt.Sprintf("error scanning trace row for isolate %s", name),
+				Err:     err,
+			}
+		}
+		traces = append(traces, trace)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, &dupher.PlatformError{
+			Message: fmt.Sprintf("error iterating traces for isolate %s", name),
+			Err:     err,
+		}
+	}
+
+	return traces, nil
 }
 
 func (p Postgres) Listen(
@@ -598,41 +653,6 @@ func subscribe(
 			Program: update.program,
 			Ctx:     update.ctx,
 			Arrival: uint64(time.Now().UnixMilli()),
-		}
-	}
-}
-
-func tracer(
-	pool *pgxpool.Pool,
-	traceCh chan dupher.Trace,
-	shutdownCtx context.Context,
-) {
-	sendTrace := func(trace dupher.Trace) {
-		conn, err := pool.Acquire(context.Background())
-		if err != nil {
-			log.Printf("error acquiring connection for tracer: %v", err)
-			return
-		}
-		defer conn.Release()
-
-		updated := uint64(time.Now().UnixMilli())
-		_, err = conn.Exec(context.Background(), `
-			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
-			VALUES ($1, $2, $3, $4, $5, $6)
-		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, updated, trace.Terminated)
-
-		if err != nil {
-			log.Printf("error writing trace for isolate %d: %v", trace.Isolate, err)
-		}
-	}
-
-	for {
-		select {
-		case <-shutdownCtx.Done():
-			log.Println("tracer goroutine shutting down")
-			return
-		case trace := <-traceCh:
-			sendTrace(trace)
 		}
 	}
 }
@@ -915,6 +935,41 @@ func notify(
 	}
 
 	wg.Wait()
+}
+
+func tracer(
+	pool *pgxpool.Pool,
+	traceCh chan dupher.Trace,
+	shutdownCtx context.Context,
+) {
+	sendTrace := func(trace dupher.Trace) {
+		conn, err := pool.Acquire(context.Background())
+		if err != nil {
+			log.Printf("error acquiring connection for tracer: %v", err)
+			return
+		}
+		defer conn.Release()
+
+		updated := uint64(time.Now().UnixMilli())
+		_, err = conn.Exec(context.Background(), `
+			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
+			VALUES ($1, $2, $3, $4, $5, $6)
+		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, updated, trace.Terminated)
+
+		if err != nil {
+			log.Printf("error writing trace for isolate %d: %v", trace.Isolate, err)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("tracer goroutine shutting down")
+			return
+		case trace := <-traceCh:
+			sendTrace(trace)
+		}
+	}
 }
 
 func getStatus(await []dupher.Event, isolate_err error) (string, bool) {

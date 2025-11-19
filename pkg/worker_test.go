@@ -5,6 +5,8 @@ import (
 	"math/rand"
 	"testing"
 	"time"
+
+	du "github.com/RainingComputers/dupher/pkg"
 )
 
 func TestWorker(t *testing.T) {
@@ -70,6 +72,23 @@ func Counter() {
 					},
 				},
 			},
+			wantTraces: []du.Trace{
+				{
+					Key:        "/numbers",
+					PC:         4,
+					Terminated: false,
+				},
+				{
+					Key:        "/numbers",
+					PC:         4,
+					Terminated: false,
+				},
+				{
+					Key:        "/numbers",
+					PC:         4,
+					Terminated: false,
+				},
+			},
 		},
 		{
 			name: "sleep_timer",
@@ -104,6 +123,18 @@ func SleepTest() {
 					},
 				},
 			},
+			wantTraces: []du.Trace{
+				{
+					Key:        "1",
+					PC:         4,
+					Terminated: false,
+				},
+				{
+					Key:        "2",
+					PC:         6,
+					Terminated: true,
+				},
+			},
 		},
 		{
 			name: "http_request",
@@ -124,6 +155,13 @@ func HttpRequestTest() {
 					wantVars: map[string]any{
 						"status": "healthy",
 					},
+				},
+			},
+			wantTraces: []du.Trace{
+				{
+					Key:        "http://localhost:18766/health",
+					PC:         9,
+					Terminated: true,
 				},
 			},
 		},
