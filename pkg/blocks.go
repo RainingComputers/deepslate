@@ -8,7 +8,7 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-type Context = platforms.Context
+type Context = *platforms.Context
 
 type StartFunc = func(ctx Context) (platforms.Event, error)
 type TriggerFunc = func(ctx Context, notify platforms.EventNotify) error

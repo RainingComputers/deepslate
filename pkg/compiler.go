@@ -4,9 +4,9 @@ import "github.com/RainingComputers/dupher/pkg/platforms"
 
 type Instruction interface{ isInstr() }
 
-type Step struct{ Stmt func(platforms.Context) }
+type Step struct{ Stmt func(*platforms.Context) }
 type Branch struct {
-	Pred func(platforms.Context) bool
+	Pred func(*platforms.Context) bool
 	No   int
 }
 type Select struct {

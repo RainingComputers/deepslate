@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -406,7 +405,8 @@ func runWorkerTest(
 
 		for i, wantTrace := range tc.wantTraces {
 			gotTrace := gotTraces[i]
-			if gotTrace.Key != wantTrace.Key ||
+			keyMismatch := wantTrace.Key != "" && gotTrace.Key != wantTrace.Key
+			if keyMismatch ||
 				gotTrace.PC != wantTrace.PC ||
 				gotTrace.Terminated != wantTrace.Terminated {
 				t.Errorf(
@@ -1064,30 +1064,6 @@ func createIsolate(
 	time.Sleep(200 * time.Millisecond)
 }
 
-type TestContext struct {
-	Vars map[string]any
-}
-
-func (tc *TestContext) SetVar(name string, value any) {
-	tc.Vars[name] = value
-}
-
-func (tc *TestContext) GetVar(name string) any {
-	return tc.Vars[name]
-}
-
-func (tc *TestContext) CreateChannel(args ...any) string {
-	panic("channels are not implemented")
-}
-
-func (tc *TestContext) GenKey() string {
-	return strconv.FormatInt(time.Now().UnixNano(), 10)
-}
-
-func (tc *TestContext) MillisNow() int64 {
-	return time.Now().UnixMilli()
-}
-
-func NewTestContext() platforms.Context {
-	return &TestContext{Vars: make(map[string]any)}
+func NewTestContext() *platforms.Context {
+	return &platforms.Context{Vars: make(map[string]any)}
 }

@@ -125,12 +125,12 @@ func SleepTest() {
 			},
 			wantTraces: []platforms.Trace{
 				{
-					Key:        "1",
+					Key:        "",
 					PC:         4,
 					Terminated: false,
 				},
 				{
-					Key:        "2",
+					Key:        "",
 					PC:         6,
 					Terminated: true,
 				},

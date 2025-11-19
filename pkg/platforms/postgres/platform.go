@@ -18,39 +18,6 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-type PostgresContext struct {
-	Vars map[string]any
-	pool *pgxpool.Pool
-}
-
-func (pc *PostgresContext) SetVar(name string, value any) {
-	pc.Vars[name] = value
-}
-
-func (pc *PostgresContext) GetVar(name string) any {
-	return pc.Vars[name]
-}
-
-func (pc *PostgresContext) CreateChannel(args ...any) string {
-	panic("channels are not implemented")
-}
-
-func (pc *PostgresContext) GenKey() string {
-	id, err := fetchOneUint(pc.pool, `SELECT nextval('get_key_seq')`)
-	if err != nil {
-		panic(&platforms.PlatformError{
-			Message: "error generating key from sequence",
-			Err:     err,
-		})
-	}
-
-	return fmt.Sprintf("%d", id)
-}
-
-func (pc *PostgresContext) MillisNow() int64 {
-	return time.Now().UnixMilli()
-}
-
 type Postgres struct {
 	pool     *pgxpool.Pool
 	addr     string
@@ -90,7 +57,7 @@ func NewPostgres(
 	}, nil
 }
 
-func (p Postgres) Allocate() (uint, platforms.Context, error) {
+func (p Postgres) Allocate() (uint, *platforms.Context, error) {
 	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
 	if err != nil {
 		return 0, nil, &platforms.PlatformError{
@@ -99,7 +66,7 @@ func (p Postgres) Allocate() (uint, platforms.Context, error) {
 		}
 	}
 
-	ctx := &PostgresContext{Vars: make(map[string]any), pool: p.pool}
+	ctx := &platforms.Context{Vars: make(map[string]any)}
 
 	return id, ctx, nil
 }
@@ -112,7 +79,7 @@ func (p Postgres) Create(
 	name string,
 	program string,
 	allocid uint,
-	ctx platforms.Context,
+	ctx *platforms.Context,
 ) (uint, bool, error) {
 	await := keys(events)
 
@@ -166,7 +133,7 @@ func (p Postgres) Update(
 	next_tick int,
 	events []platforms.Event,
 	isolate_err error,
-	ctx platforms.Context,
+	ctx *platforms.Context,
 ) error {
 	id := notification.ID
 	curr_tick := notification.Tick
@@ -264,7 +231,7 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		}
 	}
 
-	ctx, err := deserCtx(ctxSer, p.pool)
+	ctx, err := deserCtx(ctxSer)
 	if err != nil {
 		return nil, err
 	}
@@ -315,16 +282,14 @@ func (p Postgres) Listen(
 		Handler: mux,
 	}
 
-	timersStore := PostgresTimers{p.pool, p.limit, p.timerRes}
-
 	for range parallelism {
-		go poller(p, shutdownCtx, timersStore, platformCh)
+		go poller(p, shutdownCtx, platformCh)
 	}
 
 	go server(httpServer, platformCh, shutdownCtx)
 
 	for range parallelism {
-		go timers(timersStore, timerHandler, shutdownCtx)
+		go timers(p, timerHandler, shutdownCtx)
 	}
 
 	for range parallelism {
@@ -351,13 +316,12 @@ type pollUpdate struct {
 	pc      int
 	tick    int
 	program string
-	ctx     platforms.Context
+	ctx     *platforms.Context
 }
 
 func poller(
 	p Postgres,
 	shutdownCtx context.Context,
-	timers PostgresTimers,
 	platformCh chan platforms.PlatformNotification,
 ) {
 	main := func() {
@@ -368,7 +332,7 @@ func poller(
 		}
 
 		for _, update := range updates {
-			subscribe(update, p.pool, timers, platformCh)
+			subscribe(update, p.pool, platformCh)
 		}
 	}
 
@@ -445,7 +409,7 @@ func poll(p Postgres) ([]pollUpdate, error) {
 	updates := []pollUpdate{}
 
 	for _, row := range rows {
-		ctx, err := deserCtx(row.CtxSer, p.pool)
+		ctx, err := deserCtx(row.CtxSer)
 		if err != nil {
 			log.Printf("error deserializing context for isolate %d: %v",
 				row.ID, err)
@@ -476,7 +440,6 @@ func poll(p Postgres) ([]pollUpdate, error) {
 func subscribe(
 	upd pollUpdate,
 	pool *pgxpool.Pool,
-	timers PostgresTimers,
 	platformCh chan platforms.PlatformNotification,
 ) {
 	subscribed := true
@@ -488,7 +451,7 @@ func subscribe(
 			timerEvent,
 			upd.id,
 			upd.idx,
-			timers,
+			pool,
 		)
 	}
 
@@ -545,9 +508,13 @@ func createTimer(
 	event platforms.TimerEvent,
 	id uint,
 	idx int,
-	timers PostgresTimers,
+	pool *pgxpool.Pool,
 ) (bool, platforms.EventNotify) {
-	err := timers.Create(event.Id, uint(event.Expire))
+	_, err := update(pool, `
+		INSERT INTO timers (id, expire, fired)
+		VALUES ($1, $2, false)
+	`, event.Id, event.Expire)
+
 	if err != nil {
 		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
 		return false, nil
@@ -618,7 +585,7 @@ type targetMatch struct {
 	pc      int
 	tick    int
 	program string
-	ctx     platforms.Context
+	ctx     *platforms.Context
 }
 
 func server(
@@ -646,6 +613,49 @@ func server(
 	}
 
 	close(platformCh)
+}
+
+func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
+	main := func() {
+		currentTime := time.Now().UnixMilli()
+
+		ids, err := fetchManyString(p.pool, `
+		WITH to_fire AS (
+			SELECT id
+			FROM timers
+			WHERE fired = false
+				AND expire <= $1
+			FOR UPDATE SKIP LOCKED
+			LIMIT $2
+		)
+		UPDATE timers
+		SET fired = true
+		FROM to_fire
+		WHERE timers.id = to_fire.id
+		RETURNING timers.id
+	`, currentTime, p.limit)
+		if err != nil {
+			log.Printf("error expiring timers: %v", err)
+			return
+		}
+
+		for _, id := range ids {
+			handler(id)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("timer poller goroutine shutting down")
+			return
+		default:
+		}
+
+		main()
+
+		time.Sleep(time.Duration(p.timerRes) * time.Millisecond)
+	}
 }
 
 func (p Postgres) receiveRequest(
@@ -734,7 +744,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 	matches := []targetMatch{}
 
 	for _, row := range rows {
-		ctx, err := deserCtx(row.CtxSer, p.pool)
+		ctx, err := deserCtx(row.CtxSer)
 		if err != nil {
 			log.Printf("error deserializing context for isolate %d: %v", row.Target, err)
 			continue
@@ -891,17 +901,10 @@ func deserEvents(eventsSer []byte) ([]platforms.Event, error) {
 	return events, nil
 }
 
-func serCtx(ctx platforms.Context) ([]byte, error) {
-	pgCtx, ok := ctx.(*PostgresContext)
-	if !ok {
-		return nil, &platforms.PlatformError{
-			Message: "context is not a PostgresContext",
-		}
-	}
-
+func serCtx(ctx *platforms.Context) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(pgCtx.Vars)
+	err := enc.Encode(ctx.Vars)
 	if err != nil {
 		return nil, &platforms.PlatformError{
 			Message: "error encoding context",
@@ -912,7 +915,7 @@ func serCtx(ctx platforms.Context) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func deserCtx(ctxSer []byte, pool *pgxpool.Pool) (platforms.Context, error) {
+func deserCtx(ctxSer []byte) (*platforms.Context, error) {
 	vars := make(map[string]any)
 	if len(ctxSer) > 0 {
 		buf := bytes.NewReader(ctxSer)
@@ -926,7 +929,7 @@ func deserCtx(ctxSer []byte, pool *pgxpool.Pool) (platforms.Context, error) {
 		}
 	}
 
-	return &PostgresContext{Vars: vars, pool: pool}, nil
+	return &platforms.Context{Vars: vars}, nil
 }
 
 func serErr(err error) string {

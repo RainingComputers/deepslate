@@ -1,13 +1,30 @@
 package platforms
 
-import "context"
+import (
+	"context"
+	"time"
 
-type Context interface {
-	SetVar(name string, value any)
-	GetVar(name string) any
-	CreateChannel(args ...any) string
-	GenKey() string
-	MillisNow() int64
+	"github.com/google/uuid"
+)
+
+type Context struct {
+	Vars map[string]any
+}
+
+func (c *Context) SetVar(name string, value any) {
+	c.Vars[name] = value
+}
+
+func (c *Context) GetVar(name string) any {
+	return c.Vars[name]
+}
+
+func (c *Context) GenKey() string {
+	return uuid.Must(uuid.NewV7()).String()
+}
+
+func (c *Context) MillisNow() int64 {
+	return time.Now().UnixMilli()
 }
 
 type Event interface{ Key() string }
@@ -77,12 +94,12 @@ type PlatformNotification struct {
 	PC      int
 	Tick    int
 	Program string
-	Ctx     Context
+	Ctx     *Context
 	Arrival uint64
 }
 
 type Platform interface {
-	Allocate() (uint, Context, error)
+	Allocate() (uint, *Context, error)
 	Create(
 		pc int,
 		tick int,
@@ -91,7 +108,7 @@ type Platform interface {
 		name string,
 		program string,
 		allocid uint,
-		ctx Context,
+		ctx *Context,
 	) (uint, bool, error)
 	Update(
 		notification PlatformNotification,
@@ -99,7 +116,7 @@ type Platform interface {
 		next_tick int,
 		events []Event,
 		err error,
-		ctx Context,
+		ctx *Context,
 	) error
 	GetVar(name string, var_ string) (any, error)
 	GetTrace(name string) ([]Trace, error)

@@ -7,14 +7,14 @@ import (
 )
 
 type Isolate struct {
-	context      platforms.Context
+	context      *platforms.Context
 	pc           int
 	tick         int
 	instructions []Instruction
 }
 
 func NewIsolate(
-	ctx platforms.Context,
+	ctx *platforms.Context,
 	instructions []Instruction,
 	pc int,
 	tick int,
@@ -35,7 +35,7 @@ func (i *Isolate) Tick() int {
 	return i.tick
 }
 
-func (i *Isolate) Context() platforms.Context {
+func (i *Isolate) Context() *platforms.Context {
 	return i.context
 }
 
