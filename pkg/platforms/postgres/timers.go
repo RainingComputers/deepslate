@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	dupher "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
 type HandleFunc func(id string)
@@ -19,39 +19,24 @@ type PostgresTimers struct {
 }
 
 func (t PostgresTimers) Create(id string, expire uint) error {
-	conn, err := t.pool.Acquire(context.Background())
-	if err != nil {
-		return &dupher.PlatformError{
-			Message: "error acquiring connection from pool",
-			Err:     err,
-		}
-	}
-	defer conn.Release()
-
-	_, err = conn.Exec(context.Background(), `
+	_, err := update(t.pool, `
 		INSERT INTO timers (id, expire, fired)
 		VALUES ($1, $2, false)
 	`, id, expire)
 	if err != nil {
-		return &dupher.PlatformError{
+		return &platforms.PlatformError{
 			Message: "error creating timer",
 			Err:     err,
 		}
 	}
-
 	return nil
 }
 
-func expire(t PostgresTimers) ([]string, error) {
-	conn, err := t.pool.Acquire(context.Background())
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Release()
+func timers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Context) {
+	main := func() {
+		currentTime := time.Now().UnixMilli()
 
-	currentTime := time.Now().UnixMilli()
-
-	rows, err := conn.Query(context.Background(), `
+		ids, err := fetchManyString(t.pool, `
 		WITH to_fire AS (
 			SELECT id
 			FROM timers
@@ -66,32 +51,6 @@ func expire(t PostgresTimers) ([]string, error) {
 		WHERE timers.id = to_fire.id
 		RETURNING timers.id
 	`, currentTime, t.limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			log.Printf("error scanning timer row: %v", err)
-			continue
-		}
-
-		ids = append(ids, id)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return ids, nil
-}
-
-func timers(t PostgresTimers, handler HandleFunc, shutdownCtx context.Context) {
-	main := func() {
-		ids, err := expire(t)
 		if err != nil {
 			log.Printf("error expiring timers: %v", err)
 			return

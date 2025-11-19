@@ -2,50 +2,13 @@ package dupher
 
 import (
 	"context"
+
+	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-type PlatformNotification struct {
-	Ack     func(err error)
-	Notify  EventNotify
-	ID      uint
-	PC      int
-	Tick    int
-	Program string
-	Ctx     Context
-	Arrival uint64
-}
-
-type Platform interface {
-	Allocate() (uint, Context, error)
-	Create(
-		pc int,
-		tick int,
-		events []Event,
-		err error,
-		name string,
-		program string,
-		allocid uint,
-		ctx Context,
-	) (uint, bool, error)
-	Update(
-		notification PlatformNotification,
-		pc int,
-		next_tick int,
-		events []Event,
-		err error,
-		ctx Context,
-	) error
-	GetVar(name string, var_ string) (any, error)
-	GetTrace(name string) ([]Trace, error)
-	Listen(
-		parallelism uint,
-		shutdownCtx context.Context,
-	) (chan PlatformNotification, error)
-}
-
 func worker(
-	platformCh chan PlatformNotification,
-	platform Platform,
+	platformCh chan platforms.PlatformNotification,
+	platform platforms.Platform,
 	programs map[string][]Instruction,
 	shutdownCtx context.Context,
 ) {
@@ -80,7 +43,7 @@ func worker(
 func create(
 	name string,
 	program string,
-	platform Platform,
+	platform platforms.Platform,
 	programs map[string][]Instruction,
 ) (uint, bool, error) {
 	allocid, ctx, err := platform.Allocate()
@@ -110,12 +73,12 @@ func create(
 
 func SpawnWorkers(
 	parallelism uint,
-	platform Platform,
+	platform platforms.Platform,
 	programs map[string][]Instruction,
 ) (
 	func(string, string) (uint, bool, error),
 	func(string, string) (any, error),
-	func(string) ([]Trace, error),
+	func(string) ([]platforms.Trace, error),
 	context.CancelFunc,
 	error,
 ) {
@@ -138,7 +101,7 @@ func SpawnWorkers(
 		return platform.GetVar(name, var_)
 	}
 
-	trace := func(name string) ([]Trace, error) {
+	trace := func(name string) ([]platforms.Trace, error) {
 		return platform.GetTrace(name)
 	}
 

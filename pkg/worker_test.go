@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	du "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
 func TestWorker(t *testing.T) {
@@ -72,7 +72,7 @@ func Counter() {
 					},
 				},
 			},
-			wantTraces: []du.Trace{
+			wantTraces: []platforms.Trace{
 				{
 					Key:        "/numbers",
 					PC:         4,
@@ -123,7 +123,7 @@ func SleepTest() {
 					},
 				},
 			},
-			wantTraces: []du.Trace{
+			wantTraces: []platforms.Trace{
 				{
 					Key:        "1",
 					PC:         4,
@@ -157,7 +157,7 @@ func HttpRequestTest() {
 					},
 				},
 			},
-			wantTraces: []du.Trace{
+			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
 					PC:         9,

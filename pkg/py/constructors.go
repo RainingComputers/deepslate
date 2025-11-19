@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	dupher "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg"
 )
 
 func indent(depth int) string {

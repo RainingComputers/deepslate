@@ -3,7 +3,7 @@ package py
 import (
 	"fmt"
 
-	dupher "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg"
 )
 
 type Parser struct {

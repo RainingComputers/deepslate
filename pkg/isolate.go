@@ -1,15 +1,24 @@
 package dupher
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/RainingComputers/dupher/pkg/platforms"
+)
 
 type Isolate struct {
-	context      Context
+	context      platforms.Context
 	pc           int
 	tick         int
 	instructions []Instruction
 }
 
-func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
+func NewIsolate(
+	ctx platforms.Context,
+	instructions []Instruction,
+	pc int,
+	tick int,
+) *Isolate {
 	return &Isolate{
 		context:      ctx,
 		pc:           pc,
@@ -26,11 +35,11 @@ func (i *Isolate) Tick() int {
 	return i.tick
 }
 
-func (i *Isolate) Context() Context {
+func (i *Isolate) Context() platforms.Context {
 	return i.context
 }
 
-func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
+func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {
@@ -39,7 +48,7 @@ func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
 	}
 
 	done := false
-	pending := []Event(nil)
+	pending := []platforms.Event(nil)
 	err := error(nil)
 
 	for {
@@ -55,7 +64,7 @@ func (i *Isolate) Run(notify EventNotify) ([]Event, error) {
 
 }
 
-func (i *Isolate) RunStep(notify EventNotify) (bool, []Event, error) {
+func (i *Isolate) RunStep(notify platforms.EventNotify) (bool, []platforms.Event, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {
@@ -66,7 +75,7 @@ func (i *Isolate) RunStep(notify EventNotify) (bool, []Event, error) {
 	return i.step()
 }
 
-func (i *Isolate) step() (done bool, pending []Event, err error) {
+func (i *Isolate) step() (done bool, pending []platforms.Event, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &IsolateError{
@@ -81,7 +90,7 @@ func (i *Isolate) step() (done bool, pending []Event, err error) {
 	return
 }
 
-func (i *Isolate) notify(notify EventNotify) (err error) {
+func (i *Isolate) notify(notify platforms.EventNotify) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &IsolateError{
@@ -95,7 +104,7 @@ func (i *Isolate) notify(notify EventNotify) (err error) {
 	return
 }
 
-func (i *Isolate) stepMaybePanic() (bool, []Event, error) {
+func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
 	if i.pc >= len(i.instructions) {
 		return true, nil, nil
 	}
@@ -121,7 +130,7 @@ func (i *Isolate) stepMaybePanic() (bool, []Event, error) {
 		return done(), nil, nil
 
 	case Select:
-		events := []Event{}
+		events := []platforms.Event{}
 
 		for _, start := range instr.Start {
 			event, err := start(i.context)
@@ -154,7 +163,7 @@ func (i *Isolate) stepMaybePanic() (bool, []Event, error) {
 	}
 }
 
-func (i *Isolate) notifyMaybePanic(notify EventNotify) error {
+func (i *Isolate) notifyMaybePanic(notify platforms.EventNotify) error {
 	if i.pc >= len(i.instructions) {
 		return &IsolateError{
 			Message: "isolate is done",
@@ -168,7 +177,7 @@ func (i *Isolate) notifyMaybePanic(notify EventNotify) error {
 		}
 	}
 
-	err := sel.Trigger[notify.index()](i.context, notify)
+	err := sel.Trigger[notify.Index()](i.context, notify)
 	if err != nil {
 		return &IsolateError{
 			Message: fmt.Sprintf("unable to resolve notify: %s", err),

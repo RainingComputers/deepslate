@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	py "github.com/RainingComputers/dupher/pkg/py"
+	"github.com/RainingComputers/dupher/pkg/py"
 )
 
 func TestFuncDecl(t *testing.T) {

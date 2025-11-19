@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	du "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg"
 	"github.com/RainingComputers/dupher/pkg/py"
 )
 
@@ -69,7 +69,7 @@ func runParserTest(
 			return
 		}
 
-		parseErr, ok := err.(*du.ParseError)
+		parseErr, ok := err.(*dupher.ParseError)
 		if !ok {
 			t.Errorf("expected ParseError, got %T", err)
 			return
@@ -144,7 +144,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("expected transpile error but got none")
 	}
 
-	transpileErr, ok := err.(*du.TranspileError)
+	transpileErr, ok := err.(*dupher.TranspileError)
 	if !ok {
 		t.Fatalf("expected TranspileError but got %T: %v", err, err)
 	}

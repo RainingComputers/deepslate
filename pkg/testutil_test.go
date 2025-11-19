@@ -15,8 +15,9 @@ import (
 	"time"
 	"unicode"
 
-	du "github.com/RainingComputers/dupher/pkg"
-	tc "github.com/testcontainers/testcontainers-go"
+	"github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -45,18 +46,18 @@ type transpileErrorTestCase struct {
 
 type compilerTestCase struct {
 	name       string
-	prog       du.ProgramBlock
-	wantInstrs []du.Instruction
+	prog       dupher.ProgramBlock
+	wantInstrs []dupher.Instruction
 }
 
 type isolateTestCase struct {
 	name  string
-	prog  du.ProgramBlock
+	prog  dupher.ProgramBlock
 	steps []testStep
 }
 
 type testStep struct {
-	notify     du.EventNotify
+	notify     platforms.EventNotify
 	wantDone   bool
 	wantPC     int
 	wantEvents int
@@ -69,7 +70,7 @@ type workerTestCase struct {
 	name       string
 	source     string
 	steps      []workerTestStep
-	wantTraces []du.Trace
+	wantTraces []platforms.Trace
 }
 
 func (tc workerTestCase) getName() string {
@@ -110,15 +111,15 @@ func runParserTest(
 	t *testing.T,
 	tt parseTestCase,
 	wrap func(string) string,
-	unwrap func(*du.ProgramNode) any,
+	unwrap func(*dupher.ProgramNode) any,
 ) {
 	input := tt.input
 	if wrap != nil {
 		input = wrap(tt.input)
 	}
 
-	tokens := du.Tokenize(input)
-	got, err := du.Parse(tokens, input)
+	tokens := dupher.Tokenize(input)
+	got, err := dupher.Parse(tokens, input)
 
 	if tt.wantErr || tt.wantErrMsg != "" {
 		if err == nil {
@@ -126,7 +127,7 @@ func runParserTest(
 			return
 		}
 
-		parseErr, ok := err.(*du.ParseError)
+		parseErr, ok := err.(*dupher.ParseError)
 		if !ok {
 			t.Errorf("expected ParseError, got %T", err)
 			return
@@ -172,13 +173,13 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
 	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
 
-	tokens := du.Tokenize(tt.input)
-	got_ast, err := du.Parse(tokens, tt.input)
+	tokens := dupher.Tokenize(tt.input)
+	got_ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
 
-	got, err := du.Transpile(*got_ast)
+	got, err := dupher.Transpile(*got_ast)
 	if err != nil {
 		t.Fatalf("transpile error = %v", err)
 	}
@@ -189,18 +190,18 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 }
 
 func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
-	tokens := du.Tokenize(tt.input)
-	ast, err := du.Parse(tokens, tt.input)
+	tokens := dupher.Tokenize(tt.input)
+	ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
 
-	_, err = du.Transpile(*ast)
+	_, err = dupher.Transpile(*ast)
 	if err == nil {
 		t.Fatalf("expected transpile error but got none")
 	}
 
-	transpileErr, ok := err.(*du.TranspileError)
+	transpileErr, ok := err.(*dupher.TranspileError)
 	if !ok {
 		t.Fatalf("expected TranspileError but got %T: %v", err, err)
 	}
@@ -215,7 +216,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 }
 
 func runCompilerTest(t *testing.T, tt compilerTestCase) {
-	gotInstrs := du.Compile(tt.prog)
+	gotInstrs := dupher.Compile(tt.prog)
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
 		t.Errorf(
@@ -240,8 +241,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			)
 		}
 
-		if jumpInstr, ok := gotInstrs[i].(du.Jump); ok {
-			wantJump := tt.wantInstrs[i].(du.Jump)
+		if jumpInstr, ok := gotInstrs[i].(dupher.Jump); ok {
+			wantJump := tt.wantInstrs[i].(dupher.Jump)
 			if jumpInstr.Loc != wantJump.Loc {
 				t.Errorf(
 					"instruction %d jump location mismatch: got %d, want %d",
@@ -252,8 +253,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			}
 		}
 
-		if branchInstr, ok := gotInstrs[i].(du.Branch); ok {
-			wantBranch := tt.wantInstrs[i].(du.Branch)
+		if branchInstr, ok := gotInstrs[i].(dupher.Branch); ok {
+			wantBranch := tt.wantInstrs[i].(dupher.Branch)
 			if branchInstr.No != wantBranch.No {
 				t.Errorf(
 					"instruction %d branch no mismatch: got %d, want %d",
@@ -268,8 +269,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 
 func runIsolateTest(t *testing.T, tt isolateTestCase) {
 	ctx := NewTestContext()
-	instr := du.Compile(tt.prog)
-	iso := du.NewIsolate(ctx, instr, 0, 0)
+	instr := dupher.Compile(tt.prog)
+	iso := dupher.NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
 		done, events, err := iso.RunStep(step.notify)
@@ -483,19 +484,19 @@ func stubOutput() string {
 	return "\n" + content + "\nfunc main() {}\n\n"
 }
 
-func getInstrType(instr du.Instruction) string {
+func getInstrType(instr dupher.Instruction) string {
 	switch instr.(type) {
-	case du.Step:
+	case dupher.Step:
 		return "Step"
-	case du.Branch:
+	case dupher.Branch:
 		return "Branch"
-	case du.Select:
+	case dupher.Select:
 		return "Select"
-	case du.Exit:
+	case dupher.Exit:
 		return "Exit"
-	case du.Jump:
+	case dupher.Jump:
 		return "Jump"
-	case du.Nop:
+	case dupher.Nop:
 		return "Nop"
 	default:
 		return "Unknown"
@@ -512,19 +513,19 @@ func isEqualWant(a, b any) bool {
 	}
 
 	switch av := a.(type) {
-	case du.Node:
-		if bv, ok := b.(du.Node); ok {
-			return du.IsEqualNode(av, bv)
+	case dupher.Node:
+		if bv, ok := b.(dupher.Node); ok {
+			return dupher.IsEqualNode(av, bv)
 		}
 
-	case []du.StmtNode:
-		if bv, ok := b.([]du.StmtNode); ok {
+	case []dupher.StmtNode:
+		if bv, ok := b.([]dupher.StmtNode); ok {
 			if len(av) != len(bv) {
 				return false
 			}
 
 			for i := range av {
-				if !du.IsEqualNode(av[i], bv[i]) {
+				if !dupher.IsEqualNode(av[i], bv[i]) {
 					return false
 				}
 			}
@@ -547,14 +548,14 @@ func spawnBinary(
 
 	tmpDir, err := os.MkdirTemp("", "dupher-worker-test-*")
 	if err != nil {
-		tc.TerminateContainer(pg)
+		testcontainers.TerminateContainer(pg)
 		return nil, "", "", nil, err
 	}
 
 	path, nameMap, err := buildBinary(tests, tmpDir)
 	if err != nil {
 		os.RemoveAll(tmpDir)
-		tc.TerminateContainer(pg)
+		testcontainers.TerminateContainer(pg)
 		return nil, "", "", nil, err
 	}
 
@@ -567,7 +568,7 @@ func spawnBinary(
 	err = cmd.Start()
 	if err != nil {
 		os.RemoveAll(tmpDir)
-		tc.TerminateContainer(pg)
+		testcontainers.TerminateContainer(pg)
 		return nil, "", "", nil, err
 	}
 
@@ -577,7 +578,7 @@ func spawnBinary(
 		cmd.Process.Signal(syscall.SIGINT)
 		cmd.Wait()
 		os.RemoveAll(tmpDir)
-		tc.TerminateContainer(pg)
+		testcontainers.TerminateContainer(pg)
 	}
 
 	return nameMap, httpAddr, controlAddr, cleanup, nil
@@ -589,7 +590,7 @@ func startPostgres(ctx context.Context) (*postgres.PostgresContainer, string, er
 		postgres.WithDatabase("testdb"),
 		postgres.WithUsername("postgres"),
 		postgres.WithPassword("testpass"),
-		tc.WithWaitStrategy(
+		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).
 				WithStartupTimeout(60*time.Second)),
@@ -671,9 +672,9 @@ func buildBinary(
 }
 
 func transpileFlow(source string) (string, string, error) {
-	tokens := du.Tokenize(source)
+	tokens := dupher.Tokenize(source)
 
-	ast, err := du.Parse(tokens, source)
+	ast, err := dupher.Parse(tokens, source)
 	if err != nil {
 		return "", "", fmt.Errorf("parse error: %w", err)
 	}
@@ -687,12 +688,12 @@ func transpileFlow(source string) (string, string, error) {
 		)
 	}
 
-	transpiled, err := du.Transpile(*ast)
+	transpiled, err := dupher.Transpile(*ast)
 	if err != nil {
 		return "", "", fmt.Errorf("transpile error: %w", err)
 	}
 
-	funcDecl, ok := ast.Decls[0].(*du.FuncDeclNode)
+	funcDecl, ok := ast.Decls[0].(*dupher.FuncDeclNode)
 	if !ok {
 		return "", "", fmt.Errorf("expected function declaration")
 	}
@@ -791,6 +792,7 @@ import (
 	"time"
 
 	du "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms"
 	"github.com/RainingComputers/dupher/pkg/platforms/postgres"
 )
 
@@ -858,7 +860,7 @@ func spawnCtrl(
 	httpAddr string,
 	create func(string, string) (uint, bool, error),
 	get func(string, string) (any, error),
-	trace func(string) ([]du.Trace, error),
+	trace func(string) ([]platforms.Trace, error),
 ) (func(), error) {
 	parts := strings.Split(httpAddr, ":")
 	if len(parts) != 2 {
@@ -945,7 +947,7 @@ func spawnCtrl(
 			}
 
 			w.Header().Set("Content-Type", "application/octet-stream")
-			wrapper := struct{ Value []du.Trace }{Value: traces}
+			wrapper := struct{ Value []platforms.Trace }{Value: traces}
 			gob.NewEncoder(w).Encode(&wrapper)
 		},
 	)
@@ -1019,7 +1021,7 @@ func getVar(controlAddr string, isolateName string, varName string) (any, error)
 	return wrapper.Value, nil
 }
 
-func getTrace(controlAddr string, isolateName string) ([]du.Trace, error) {
+func getTrace(controlAddr string, isolateName string) ([]platforms.Trace, error) {
 	controlURL := fmt.Sprintf(
 		"http://%s/control/isolates/%s/traces",
 		controlAddr,
@@ -1031,7 +1033,7 @@ func getTrace(controlAddr string, isolateName string) ([]du.Trace, error) {
 	}
 	defer resp.Body.Close()
 
-	var wrapper struct{ Value []du.Trace }
+	var wrapper struct{ Value []platforms.Trace }
 	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode traces response: %w", err)
@@ -1086,6 +1088,6 @@ func (tc *TestContext) MillisNow() int64 {
 	return time.Now().UnixMilli()
 }
 
-func NewTestContext() du.Context {
+func NewTestContext() platforms.Context {
 	return &TestContext{Vars: make(map[string]any)}
 }

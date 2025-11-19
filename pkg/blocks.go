@@ -4,73 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-type Context interface {
-	SetVar(name string, value any)
-	GetVar(name string) any
-	CreateChannel(args ...any) string
-	GenKey() string
-	MillisNow() int64
-}
+type Context = platforms.Context
 
-type Event interface{ Key() string }
-type HttpRequestEvent struct {
-	Method  string
-	Url     string
-	Headers map[string]string
-	Data    []byte
-}
-type HttpListenEvent struct {
-	Method string
-	Url    string
-}
-type TimerEvent struct {
-	Id     string
-	Expire uint64
-}
-
-func (e HttpRequestEvent) Key() string { return e.Url }
-func (e HttpListenEvent) Key() string  { return e.Url }
-func (e TimerEvent) Key() string       { return e.Id }
-
-type EventNotify interface {
-	target() uint
-	index() uint
-	Key() string
-}
-type HttpListenEventNotify struct {
-	Targ     uint
-	Idx      uint
-	Url      string
-	Response []byte
-	Err      string
-}
-type TimerEventNotify struct {
-	Targ uint
-	Idx  uint
-	Id   string
-	Err  string
-}
-
-func (e HttpListenEventNotify) target() uint { return e.Targ }
-func (e TimerEventNotify) target() uint      { return e.Targ }
-func (e HttpListenEventNotify) index() uint  { return e.Idx }
-func (e TimerEventNotify) index() uint       { return e.Idx }
-func (e HttpListenEventNotify) Key() string  { return e.Url }
-func (e TimerEventNotify) Key() string       { return e.Id }
-
-type Trace struct {
-	Isolate    uint64
-	Key        string
-	PC         int
-	Arrival    uint64
-	Updated    uint64
-	Terminated bool
-}
-
-type StartFunc = func(ctx Context) (Event, error)
-type TriggerFunc = func(ctx Context, notify EventNotify) error
+type StartFunc = func(ctx Context) (platforms.Event, error)
+type TriggerFunc = func(ctx Context, notify platforms.EventNotify) error
 type Future struct {
 	start   StartFunc
 	trigger TriggerFunc
@@ -145,13 +86,13 @@ func HttpListen(
 	url func(Context) string,
 	ret func(Context, []byte, error),
 ) AwaitBlock {
-	return Await(func(ctx Context) (Event, error) {
-		return HttpListenEvent{
+	return Await(func(ctx Context) (platforms.Event, error) {
+		return platforms.HttpListenEvent{
 			Method: method(ctx),
 			Url:    url(ctx),
 		}, nil
-	}, func(ctx Context, notify EventNotify) error {
-		httpNotify, ok := notify.(HttpListenEventNotify)
+	}, func(ctx Context, notify platforms.EventNotify) error {
+		httpNotify, ok := notify.(platforms.HttpListenEventNotify)
 		if !ok {
 			return errors.New("invalid event notify type for HttpListenEvent")
 		}
@@ -173,15 +114,15 @@ func HttpRequest(
 	data func(Context) []byte,
 	ret func(Context, []byte, error),
 ) AwaitBlock {
-	return Await(func(ctx Context) (Event, error) {
-		return HttpRequestEvent{
+	return Await(func(ctx Context) (platforms.Event, error) {
+		return platforms.HttpRequestEvent{
 			Method:  method(ctx),
 			Url:     url(ctx),
 			Headers: headers(ctx),
 			Data:    data(ctx),
 		}, nil
-	}, func(ctx Context, notify EventNotify) error {
-		httpNotify, ok := notify.(HttpListenEventNotify)
+	}, func(ctx Context, notify platforms.EventNotify) error {
+		httpNotify, ok := notify.(platforms.HttpListenEventNotify)
 		if !ok {
 			return errors.New("invalid event notify type for HttpRequestEvent")
 		}
@@ -198,15 +139,15 @@ func HttpRequest(
 
 func Sleep(duration func(Context) time.Duration) AwaitBlock {
 	return Await(
-		func(ctx Context) (Event, error) {
+		func(ctx Context) (platforms.Event, error) {
 			dur := duration(ctx)
 			expire := dur.Milliseconds() + ctx.MillisNow()
 			key := ctx.GenKey()
 
-			return TimerEvent{Id: key, Expire: uint64(expire)}, nil
+			return platforms.TimerEvent{Id: key, Expire: uint64(expire)}, nil
 		},
-		func(ctx Context, notify EventNotify) error {
-			_, ok := notify.(TimerEventNotify)
+		func(ctx Context, notify platforms.EventNotify) error {
+			_, ok := notify.(platforms.TimerEventNotify)
 			if !ok {
 				return errors.New("invalid event notify type for TimerEvent")
 			}

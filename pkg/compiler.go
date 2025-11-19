@@ -1,10 +1,12 @@
 package dupher
 
+import "github.com/RainingComputers/dupher/pkg/platforms"
+
 type Instruction interface{ isInstr() }
 
-type Step struct{ Stmt func(Context) }
+type Step struct{ Stmt func(platforms.Context) }
 type Branch struct {
-	Pred func(Context) bool
+	Pred func(platforms.Context) bool
 	No   int
 }
 type Select struct {

@@ -3,251 +3,268 @@ package dupher_test
 import (
 	"testing"
 
-	du "github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
 func TestCompiler(t *testing.T) {
 	tests := []compilerTestCase{
 		{
 			name:       "empty program",
-			prog:       du.Program(du.Body()),
-			wantInstrs: []du.Instruction{},
+			prog:       dupher.Program(dupher.Body()),
+			wantInstrs: []dupher.Instruction{},
 		},
 		{
 			name: "multiple sync blocks",
-			prog: du.Program(du.Body(
-				du.Sync(func(ctx du.Context) {}),
-				du.Sync(func(ctx du.Context) {}),
-				du.Sync(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.Sync(func(ctx platforms.Context) {}),
+				dupher.Sync(func(ctx platforms.Context) {}),
+				dupher.Sync(func(ctx platforms.Context) {}),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Step{Stmt: func(ctx du.Context) {}},
+			wantInstrs: []dupher.Instruction{
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
 			},
 		},
 		{
 			name: "ret block",
-			prog: du.Program(du.Body(
-				du.Ret(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.Ret(func(ctx platforms.Context) {}),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Exit{},
+			wantInstrs: []dupher.Instruction{
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Exit{},
 			},
 		},
 		{
 			name: "pass block",
-			prog: du.Program(du.Body(
-				du.Pass(),
+			prog: dupher.Program(dupher.Body(
+				dupher.Pass(),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Nop{},
+			wantInstrs: []dupher.Instruction{
+				dupher.Nop{},
 			},
 		},
 		{
 			name: "if block without else",
-			prog: du.Program(du.Body(
-				du.If(func(ctx du.Context) bool { return true }, du.Body(
-					du.Sync(func(ctx du.Context) {}),
-				), du.Body(du.Pass())),
+			prog: dupher.Program(dupher.Body(
+				dupher.If(func(ctx platforms.Context) bool { return true }, dupher.Body(
+					dupher.Sync(func(ctx platforms.Context) {}),
+				), dupher.Body(dupher.Pass())),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 3},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 4},
-				du.Nop{},
+			wantInstrs: []dupher.Instruction{
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
+					No:   3,
+				},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 4},
+				dupher.Nop{},
 			},
 		},
 		{
 			name: "if block with else",
-			prog: du.Program(du.Body(
-				du.If(func(ctx du.Context) bool { return true }, du.Body(
-					du.Sync(func(ctx du.Context) {}),
-				), du.Body(
-					du.Sync(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.If(func(ctx platforms.Context) bool { return true }, dupher.Body(
+					dupher.Sync(func(ctx platforms.Context) {}),
+				), dupher.Body(
+					dupher.Sync(func(ctx platforms.Context) {}),
 				)),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 3},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 4},
-				du.Step{Stmt: func(ctx du.Context) {}},
+			wantInstrs: []dupher.Instruction{
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
+					No:   3,
+				},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 4},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
 			},
 		},
 		{
 			name: "nested if blocks",
-			prog: du.Program(du.Body(
-				du.If(func(ctx du.Context) bool { return true }, du.Body(
-					du.If(func(ctx du.Context) bool { return false }, du.Body(
-						du.Sync(func(ctx du.Context) {}),
-					), du.Body(
-						du.Sync(func(ctx du.Context) {}),
-					)),
-				), du.Body(du.Pass())),
+			prog: dupher.Program(dupher.Body(
+				dupher.If(func(ctx platforms.Context) bool { return true }, dupher.Body(
+					dupher.If(
+						func(ctx platforms.Context) bool { return false },
+						dupher.Body(
+							dupher.Sync(func(ctx platforms.Context) {}),
+						),
+						dupher.Body(
+							dupher.Sync(func(ctx platforms.Context) {}),
+						),
+					),
+				), dupher.Body(dupher.Pass())),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Branch{Pred: func(ctx du.Context) bool { return true }, No: 6},
-				du.Branch{Pred: func(ctx du.Context) bool { return false }, No: 4},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 5},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 7},
-				du.Nop{},
+			wantInstrs: []dupher.Instruction{
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
+					No:   6,
+				},
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return false },
+					No:   4,
+				},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 5},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 7},
+				dupher.Nop{},
 			},
 		},
 		{
 			name: "await block",
-			prog: du.Program(du.Body(
-				du.Await(
-					func(ctx du.Context) (du.Event, error) { return nil, nil },
-					func(ctx du.Context, notify du.EventNotify) error { return nil },
+			prog: dupher.Program(dupher.Body(
+				dupher.Await(
+					func(ctx platforms.Context) (platforms.Event, error) { return nil, nil },
+					func(ctx platforms.Context, notify platforms.EventNotify) error { return nil },
 				),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Select{
-					Start: []du.StartFunc{
-						func(ctx du.Context) (du.Event, error) { return nil, nil },
+			wantInstrs: []dupher.Instruction{
+				dupher.Select{
+					Start: []dupher.StartFunc{
+						func(ctx platforms.Context) (platforms.Event, error) { return nil, nil },
 					},
-					Trigger: []du.TriggerFunc{
-						func(ctx du.Context, notify du.EventNotify) error { return nil },
+					Trigger: []dupher.TriggerFunc{
+						func(ctx platforms.Context, notify platforms.EventNotify) error { return nil },
 					},
 				},
 			},
 		},
 		{
 			name: "labeled block with goto",
-			prog: du.Program(du.Body(
-				du.BodyLabeled("loop",
-					du.Sync(func(ctx du.Context) {}),
-					du.Goto("loop"),
+			prog: dupher.Program(dupher.Body(
+				dupher.BodyLabeled("loop",
+					dupher.Sync(func(ctx platforms.Context) {}),
+					dupher.Goto("loop"),
 				),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 0},
+			wantInstrs: []dupher.Instruction{
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "labeled block with forward goto",
-			prog: du.Program(du.Body(
-				du.Goto("end"),
-				du.Sync(func(ctx du.Context) {}),
-				du.BodyLabeled("end",
-					du.Sync(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.Goto("end"),
+				dupher.Sync(func(ctx platforms.Context) {}),
+				dupher.BodyLabeled("end",
+					dupher.Sync(func(ctx platforms.Context) {}),
 				),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Jump{Loc: 2},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Step{Stmt: func(ctx du.Context) {}},
+			wantInstrs: []dupher.Instruction{
+				dupher.Jump{Loc: 2},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
 			},
 		},
 		{
 			name: "multiple labels",
-			prog: du.Program(du.Body(
-				du.BodyLabeled("start",
-					du.Sync(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.BodyLabeled("start",
+					dupher.Sync(func(ctx platforms.Context) {}),
 				),
-				du.BodyLabeled("middle",
-					du.Sync(func(ctx du.Context) {}),
+				dupher.BodyLabeled("middle",
+					dupher.Sync(func(ctx platforms.Context) {}),
 				),
-				du.BodyLabeled("end",
-					du.Sync(func(ctx du.Context) {}),
+				dupher.BodyLabeled("end",
+					dupher.Sync(func(ctx platforms.Context) {}),
 				),
-				du.Goto("start"),
+				dupher.Goto("start"),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 0},
+			wantInstrs: []dupher.Instruction{
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "nested if with goto and labels",
-			prog: du.Program(du.Body(
-				du.BodyLabeled("start",
-					du.Sync(func(ctx du.Context) {}),
+			prog: dupher.Program(dupher.Body(
+				dupher.BodyLabeled("start",
+					dupher.Sync(func(ctx platforms.Context) {}),
 				),
-				du.If(
-					func(ctx du.Context) bool { return true },
-					du.Body(
-						du.If(
-							func(ctx du.Context) bool { return true },
-							du.Body(
-								du.Sync(func(ctx du.Context) {}),
-								du.Goto("increment"),
+				dupher.If(
+					func(ctx platforms.Context) bool { return true },
+					dupher.Body(
+						dupher.If(
+							func(ctx platforms.Context) bool { return true },
+							dupher.Body(
+								dupher.Sync(func(ctx platforms.Context) {}),
+								dupher.Goto("increment"),
 							),
-							du.Body(
-								du.If(
-									func(ctx du.Context) bool { return true },
-									du.Body(
-										du.Sync(
-											func(ctx du.Context) {},
+							dupher.Body(
+								dupher.If(
+									func(ctx platforms.Context) bool { return true },
+									dupher.Body(
+										dupher.Sync(
+											func(ctx platforms.Context) {},
 										),
-										du.Goto("increment"),
+										dupher.Goto("increment"),
 									),
-									du.Body(
-										du.Sync(
-											func(ctx du.Context) {},
+									dupher.Body(
+										dupher.Sync(
+											func(ctx platforms.Context) {},
 										),
-										du.Goto("increment"),
+										dupher.Goto("increment"),
 									),
 								),
 							),
 						),
 					),
-					du.Body(
-						du.Goto("end"),
+					dupher.Body(
+						dupher.Goto("end"),
 					),
 				),
-				du.BodyLabeled(
+				dupher.BodyLabeled(
 					"increment",
-					du.Sync(
-						func(ctx du.Context) {},
+					dupher.Sync(
+						func(ctx platforms.Context) {},
 					),
-					du.Goto("start"),
+					dupher.Goto("start"),
 				),
-				du.BodyLabeled(
+				dupher.BodyLabeled(
 					"end",
-					du.Ret(
-						func(ctx du.Context) {},
+					dupher.Ret(
+						func(ctx platforms.Context) {},
 					),
 				),
 			)),
-			wantInstrs: []du.Instruction{
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Branch{
-					Pred: func(ctx du.Context) bool { return true },
+			wantInstrs: []dupher.Instruction{
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
 					No:   13,
 				},
-				du.Branch{
-					Pred: func(ctx du.Context) bool { return true },
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
 					No:   6,
 				},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 14},
-				du.Jump{Loc: 12},
-				du.Branch{
-					Pred: func(ctx du.Context) bool { return true },
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 14},
+				dupher.Jump{Loc: 12},
+				dupher.Branch{
+					Pred: func(ctx platforms.Context) bool { return true },
 					No:   10,
 				},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 14},
-				du.Jump{Loc: 12},
-				du.Step{Stmt: func(ctx du.Context) {}},
-				du.Jump{Loc: 14},
-				du.Jump{Loc: 14},
-				du.Jump{Loc: 16},
-				du.Step{
-					Stmt: func(ctx du.Context) {},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 14},
+				dupher.Jump{Loc: 12},
+				dupher.Step{Stmt: func(ctx platforms.Context) {}},
+				dupher.Jump{Loc: 14},
+				dupher.Jump{Loc: 14},
+				dupher.Jump{Loc: 16},
+				dupher.Step{
+					Stmt: func(ctx platforms.Context) {},
 				},
-				du.Jump{Loc: 0},
-				du.Step{
-					Stmt: func(ctx du.Context) {},
+				dupher.Jump{Loc: 0},
+				dupher.Step{
+					Stmt: func(ctx platforms.Context) {},
 				},
-				du.Exit{},
+				dupher.Exit{},
 			},
 		},
 	}
