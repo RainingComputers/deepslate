@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/gob"
 
+	"github.com/vmihailenco/msgpack/v5"
+
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
@@ -26,9 +28,9 @@ func SerEvents(events []platforms.Event) ([]byte, error) {
 		return []byte{}, nil
 	}
 
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(events)
+	unions := interEvents(events)
+
+	data, err := msgpack.Marshal(unions)
 	if err != nil {
 		return nil, &platforms.PlatformError{
 			Message: "unable to serialize events",
@@ -36,7 +38,7 @@ func SerEvents(events []platforms.Event) ([]byte, error) {
 		}
 	}
 
-	return buf.Bytes(), nil
+	return data, nil
 }
 
 func SerErr(err error) string {
@@ -45,10 +47,4 @@ func SerErr(err error) string {
 	}
 
 	return ""
-}
-
-func init() {
-	gob.Register(platforms.HttpRequestEvent{})
-	gob.Register(platforms.HttpListenEvent{})
-	gob.Register(platforms.TimerEvent{})
 }
