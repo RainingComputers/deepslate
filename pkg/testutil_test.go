@@ -1064,6 +1064,6 @@ func createIsolate(
 	time.Sleep(200 * time.Millisecond)
 }
 
-func NewTestContext() *platforms.Context {
-	return &platforms.Context{Vars: make(map[string]any)}
+func NewTestContext() dupher.Context {
+	return dupher.Context{Vars: make(map[string]any)}
 }

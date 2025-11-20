@@ -5,6 +5,7 @@
         "dbconn",
         "dbmate",
         "dburl",
+        "denorm",
         "deser",
         "Dupher",
         "Elif",

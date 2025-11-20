@@ -9,7 +9,7 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-func SerCtx(ctx *platforms.Context) ([]byte, error) {
+func SerCtx(ctx platforms.NormContext) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	err := enc.Encode(ctx.Vars)

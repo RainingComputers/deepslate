@@ -7,20 +7,20 @@ import (
 	"github.com/google/uuid"
 )
 
-type Context struct {
+type NormContext struct {
 	Vars map[string]any
 }
 
-func (c *Context) SetVar(name string, value any) {
+func (c NormContext) SetVar(name string, value any) {
 	c.Vars[name] = value
 }
-func (c *Context) GetVar(name string) any {
+func (c NormContext) GetVar(name string) any {
 	return c.Vars[name]
 }
-func (c *Context) GenKey() string {
+func (c NormContext) GenKey() string {
 	return uuid.Must(uuid.NewV7()).String()
 }
-func (c *Context) MillisNow() int64 {
+func (c NormContext) MillisNow() int64 {
 	return time.Now().UnixMilli()
 }
 
@@ -89,11 +89,11 @@ type PlatformNotification struct {
 	Tick    int
 	Program string
 	Arrival uint64
-	Ctx     *Context
+	Ctx     NormContext
 }
 
 type Platform interface {
-	Allocate() (uint, *Context, error)
+	Allocate() (uint, NormContext, error)
 	Create(
 		pc int,
 		tick int,
@@ -102,7 +102,7 @@ type Platform interface {
 		name string,
 		program string,
 		allocid uint,
-		ctx *Context,
+		ctx NormContext,
 	) (uint, bool, error)
 	Update(
 		notification PlatformNotification,
@@ -110,7 +110,7 @@ type Platform interface {
 		next_tick int,
 		events []Event,
 		err error,
-		ctx *Context,
+		ctx NormContext,
 	) error
 	GetVar(name string, var_ string) (any, error)
 	GetTrace(name string) ([]Trace, error)

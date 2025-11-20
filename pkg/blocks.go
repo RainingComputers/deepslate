@@ -6,9 +6,25 @@ import (
 	"time"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/google/uuid"
 )
 
-type Context = *platforms.Context
+type Context struct {
+	Vars map[string]any
+}
+
+func (c Context) SetVar(name string, value any) {
+	c.Vars[name] = value
+}
+func (c Context) GetVar(name string) any {
+	return c.Vars[name]
+}
+func (c Context) GenKey() string {
+	return uuid.Must(uuid.NewV7()).String()
+}
+func (c Context) MillisNow() int64 {
+	return time.Now().UnixMilli()
+}
 
 type StartFunc = func(ctx Context) (platforms.Event, error)
 type TriggerFunc = func(ctx Context, notify platforms.EventNotify) error

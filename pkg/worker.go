@@ -6,6 +6,14 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
+func normCtx(ctx platforms.NormContext) Context {
+	return Context{Vars: ctx.Vars}
+}
+
+func denormCtx(ctx Context) platforms.NormContext {
+	return platforms.NormContext{Vars: ctx.Vars}
+}
+
 func worker(
 	platformCh chan platforms.PlatformNotification,
 	platform platforms.Platform,
@@ -16,7 +24,7 @@ func worker(
 		select {
 		case notification := <-platformCh:
 			isolate := NewIsolate(
-				notification.Ctx,
+				normCtx(notification.Ctx),
 				programs[notification.Program],
 				notification.PC,
 				notification.Tick,
@@ -29,7 +37,7 @@ func worker(
 				isolate.Tick(),
 				events,
 				isolateErr,
-				isolate.Context(),
+				denormCtx(isolate.Context()),
 			)
 			notification.Ack(err)
 
@@ -51,7 +59,7 @@ func create(
 		return 0, false, err
 	}
 
-	isolate := NewIsolate(ctx, programs[program], 0, 0)
+	isolate := NewIsolate(normCtx(ctx), programs[program], 0, 0)
 	events, err := isolate.Run(nil)
 
 	id, exists, err := platform.Create(
@@ -62,7 +70,7 @@ func create(
 		name,
 		program,
 		allocid,
-		isolate.context,
+		denormCtx(isolate.context),
 	)
 	if err != nil {
 		return 0, false, err

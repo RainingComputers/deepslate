@@ -60,16 +60,16 @@ func NewPostgres(
 	}, nil
 }
 
-func (p Postgres) Allocate() (uint, *platforms.Context, error) {
+func (p Postgres) Allocate() (uint, platforms.NormContext, error) {
 	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
 	if err != nil {
-		return 0, nil, &platforms.PlatformError{
+		return 0, platforms.NormContext{}, &platforms.PlatformError{
 			Message: "unable to allocate isolate ID",
 			Err:     err,
 		}
 	}
 
-	ctx := &platforms.Context{Vars: make(map[string]any)}
+	ctx := platforms.NormContext{Vars: make(map[string]any)}
 
 	return id, ctx, nil
 }
@@ -82,7 +82,7 @@ func (p Postgres) Create(
 	name string,
 	program string,
 	allocid uint,
-	ctx *platforms.Context,
+	ctx platforms.NormContext,
 ) (uint, bool, error) {
 	await := keys(events)
 
@@ -136,7 +136,7 @@ func (p Postgres) Update(
 	next_tick int,
 	events []platforms.Event,
 	isolate_err error,
-	ctx *platforms.Context,
+	ctx platforms.NormContext,
 ) error {
 	id := notification.ID
 	curr_tick := notification.Tick
@@ -353,7 +353,7 @@ type pollUpdate struct {
 	pc      int
 	tick    int
 	program string
-	ctx     *platforms.Context
+	ctx     platforms.NormContext
 }
 
 func poller(
@@ -628,7 +628,7 @@ type targetMatch struct {
 	pc      int
 	tick    int
 	program string
-	ctx     *platforms.Context
+	ctx     platforms.NormContext
 }
 
 func server(

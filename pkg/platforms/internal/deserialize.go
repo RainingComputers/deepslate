@@ -9,21 +9,21 @@ import (
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-func DeserCtx(ctxSer []byte) (*platforms.Context, error) {
+func DeserCtx(ctxSer []byte) (platforms.NormContext, error) {
 	vars := make(map[string]any)
 	if len(ctxSer) > 0 {
 		buf := bytes.NewReader(ctxSer)
 		dec := gob.NewDecoder(buf)
 		err := dec.Decode(&vars)
 		if err != nil {
-			return nil, &platforms.PlatformError{
+			return platforms.NormContext{}, &platforms.PlatformError{
 				Message: "unable to deserialize context",
 				Err:     err,
 			}
 		}
 	}
 
-	return &platforms.Context{Vars: vars}, nil
+	return platforms.NormContext{Vars: vars}, nil
 }
 
 func DeserEvents(eventsSer []byte) ([]platforms.Event, error) {
