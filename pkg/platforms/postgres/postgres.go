@@ -3,8 +3,6 @@ package postgres
 import (
 	"bytes"
 	"context"
-	"encoding/gob"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
+	platform_internal "github.com/RainingComputers/dupher/pkg/platforms/internal"
 )
 
 type Postgres struct {
@@ -57,6 +56,7 @@ func NewPostgres(
 		interval: interval,
 		timerRes: timerRes,
 		limit:    limit,
+		traceCh:  make(chan platforms.Trace, 1000),
 	}, nil
 }
 
@@ -86,17 +86,17 @@ func (p Postgres) Create(
 ) (uint, bool, error) {
 	await := keys(events)
 
-	eventsSer, err := serEvents(events)
+	eventsSer, err := platform_internal.SerEvents(events)
 	if err != nil {
 		return 0, false, err
 	}
 
-	ctxSer, err := serCtx(ctx)
+	ctxSer, err := platform_internal.SerCtx(ctx)
 	if err != nil {
 		return 0, false, err
 	}
 
-	errSer := serErr(isolate_err)
+	errSer := platform_internal.SerErr(isolate_err)
 
 	status, _ := getStatus(events, isolate_err)
 
@@ -149,17 +149,17 @@ func (p Postgres) Update(
 
 	await := keys(events)
 
-	eventsSer, err := serEvents(events)
+	eventsSer, err := platform_internal.SerEvents(events)
 	if err != nil {
 		return err
 	}
 
-	ctxSer, err := serCtx(ctx)
+	ctxSer, err := platform_internal.SerCtx(ctx)
 	if err != nil {
 		return err
 	}
 
-	errSer := serErr(isolate_err)
+	errSer := platform_internal.SerErr(isolate_err)
 
 	status, terminated := getStatus(events, isolate_err)
 
@@ -213,6 +213,7 @@ func emitTrace(
 			"platform: trace channel not initialized so dropping trace for isolate %d",
 			id,
 		)
+		return
 	}
 
 	select {
@@ -248,7 +249,7 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		}
 	}
 
-	ctx, err := deserCtx(ctxSer)
+	ctx, err := platform_internal.DeserCtx(ctxSer)
 	if err != nil {
 		return nil, err
 	}
@@ -305,8 +306,6 @@ func (p Postgres) Listen(
 	shutdownCtx context.Context,
 ) (chan platforms.PlatformNotification, error) {
 	platformCh := make(chan platforms.PlatformNotification, parallelism)
-
-	p.traceCh = make(chan platforms.Trace, parallelism*10)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -376,7 +375,7 @@ func poller(
 	for {
 		select {
 		case <-shutdownCtx.Done():
-			log.Println("platform: poller goroutine shutting down")
+			log.Println("platform: poller shutting down")
 			return
 		default:
 		}
@@ -447,14 +446,14 @@ func poll(p Postgres) ([]pollUpdate, error) {
 	updates := []pollUpdate{}
 
 	for _, row := range rows {
-		ctx, err := deserCtx(row.CtxSer)
+		ctx, err := platform_internal.DeserCtx(row.CtxSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.ID, err)
 			continue
 		}
 
-		events, err := deserEvents(row.EventsSer)
+		events, err := platform_internal.DeserEvents(row.EventsSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize events for isolate %d: %v",
 				row.ID, err)
@@ -506,7 +505,7 @@ func subscribe(
 	`, upd.id, upd.idx+1, subscribed, lock)
 	if err != nil {
 		log.Printf(
-			"platform: error subscribing event for isolate %d index %d: %v",
+			"platform: unable to subscribe to event for isolate %d index %d: %v",
 			upd.id,
 			upd.idx,
 			err,
@@ -645,7 +644,7 @@ func server(
 
 	<-shutdownCtx.Done()
 
-	log.Println("platform: shutting down http server")
+	log.Println("platform: http server shutting down")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -686,7 +685,7 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 	for {
 		select {
 		case <-shutdownCtx.Done():
-			log.Println("platform: shutting down timers")
+			log.Println("platform: timers shutting down")
 			return
 		default:
 		}
@@ -773,22 +772,21 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 			AND isolates.lock[idx] = false
 	`, pgx.RowToStructByName[targetMatchRow], key)
 	if err != nil {
-		log.Printf("platform: unable to fetch isolates awaiting on %s", err)
+		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", key, err)
 		return nil, err
-
 	}
 
 	matches := []targetMatch{}
 
 	for _, row := range rows {
-		ctx, err := deserCtx(row.CtxSer)
+		ctx, err := platform_internal.DeserCtx(row.CtxSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.Target, err)
 			continue
 		}
 
-		events, err := deserEvents(row.EventsSer)
+		events, err := platform_internal.DeserEvents(row.EventsSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize events for isolate %d: %v",
 				row.Target, err)
@@ -906,90 +904,4 @@ func keys(events []platforms.Event) []string {
 	}
 
 	return keys
-}
-
-func serEvents(events []platforms.Event) ([]byte, error) {
-	if len(events) == 0 {
-		return []byte{}, nil
-	}
-
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(events)
-	if err != nil {
-		return nil, &platforms.PlatformError{
-			Message: "unable to serialize events",
-			Err:     err,
-		}
-	}
-
-	return buf.Bytes(), nil
-}
-
-func deserEvents(eventsSer []byte) ([]platforms.Event, error) {
-	var events []platforms.Event
-	if len(eventsSer) > 0 {
-		buf := bytes.NewReader(eventsSer)
-		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&events)
-		if err != nil {
-			return nil, &platforms.PlatformError{
-				Message: "unable to deserialize events",
-				Err:     err,
-			}
-		}
-	}
-
-	if events == nil {
-		events = []platforms.Event{}
-	}
-
-	return events, nil
-}
-
-func serCtx(ctx *platforms.Context) ([]byte, error) {
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(ctx.Vars)
-	if err != nil {
-		return nil, &platforms.PlatformError{
-			Message: "unable to serialize context",
-			Err:     err,
-		}
-	}
-
-	return buf.Bytes(), nil
-}
-
-func deserCtx(ctxSer []byte) (*platforms.Context, error) {
-	vars := make(map[string]any)
-	if len(ctxSer) > 0 {
-		buf := bytes.NewReader(ctxSer)
-		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&vars)
-		if err != nil {
-			return nil, &platforms.PlatformError{
-				Message: "unable to deserialize context",
-				Err:     err,
-			}
-		}
-	}
-
-	return &platforms.Context{Vars: vars}, nil
-}
-
-func serErr(err error) string {
-	if err != nil {
-		return err.Error()
-	}
-
-	return ""
-}
-
-func init() {
-	gob.Register(platforms.HttpRequestEvent{})
-	gob.Register(platforms.HttpListenEvent{})
-	gob.Register(platforms.TimerEvent{})
-	gob.Register(&json.UnmarshalTypeError{})
-	gob.Register(&json.SyntaxError{})
 }

@@ -1,0 +1,46 @@
+package platform_internal
+
+import (
+	"bytes"
+	"encoding/gob"
+
+	"github.com/RainingComputers/dupher/pkg/platforms"
+)
+
+func DeserCtx(ctxSer []byte) (*platforms.Context, error) {
+	vars := make(map[string]any)
+	if len(ctxSer) > 0 {
+		buf := bytes.NewReader(ctxSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&vars)
+		if err != nil {
+			return nil, &platforms.PlatformError{
+				Message: "unable to deserialize context",
+				Err:     err,
+			}
+		}
+	}
+
+	return &platforms.Context{Vars: vars}, nil
+}
+
+func DeserEvents(eventsSer []byte) ([]platforms.Event, error) {
+	var events []platforms.Event
+	if len(eventsSer) > 0 {
+		buf := bytes.NewReader(eventsSer)
+		dec := gob.NewDecoder(buf)
+		err := dec.Decode(&events)
+		if err != nil {
+			return nil, &platforms.PlatformError{
+				Message: "unable to deserialize events",
+				Err:     err,
+			}
+		}
+	}
+
+	if events == nil {
+		events = []platforms.Event{}
+	}
+
+	return events, nil
+}
