@@ -306,6 +306,8 @@ func (p Postgres) Listen(
 ) (chan platforms.PlatformNotification, error) {
 	platformCh := make(chan platforms.PlatformNotification, parallelism)
 
+	p.traceCh = make(chan platforms.Trace, parallelism*10)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		p.receiveRequest(platformCh, w, r)

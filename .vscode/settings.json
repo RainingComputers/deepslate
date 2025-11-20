@@ -16,6 +16,7 @@
         "isready",
         "itype",
         "mypackage",
+        "nextval",
         "pgxpool",
         "Rabbitmq",
         "sslmode",
