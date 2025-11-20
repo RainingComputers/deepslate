@@ -69,7 +69,7 @@ func fetchOneByteSlice(pool *pgxpool.Pool, query string, args ...any) ([]byte, e
 	})
 }
 
-func fetchManyStruct[T any](
+func fetchMany[T any](
 	pool *pgxpool.Pool,
 	query string,
 	rowFunc func(pgx.CollectableRow) (T, error),
@@ -83,31 +83,6 @@ func fetchManyStruct[T any](
 		defer rows.Close()
 
 		return pgx.CollectRows(rows, rowFunc)
-	})
-}
-
-func fetchManyString(pool *pgxpool.Pool, query string, args ...any) ([]string, error) {
-	return withPool(pool, func(conn *pgxpool.Conn) ([]string, error) {
-		rows, err := conn.Query(context.Background(), query, args...)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-
-		var results []string
-		for rows.Next() {
-			var result string
-			if err := rows.Scan(&result); err != nil {
-				return nil, err
-			}
-			results = append(results, result)
-		}
-
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-
-		return results, nil
 	})
 }
 

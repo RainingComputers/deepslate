@@ -14,15 +14,12 @@ type Context struct {
 func (c *Context) SetVar(name string, value any) {
 	c.Vars[name] = value
 }
-
 func (c *Context) GetVar(name string) any {
 	return c.Vars[name]
 }
-
 func (c *Context) GenKey() string {
 	return uuid.Must(uuid.NewV7()).String()
 }
-
 func (c *Context) MillisNow() int64 {
 	return time.Now().UnixMilli()
 }
@@ -35,12 +32,10 @@ type HttpRequestEvent struct {
 	Headers map[string]string
 	Data    []byte
 }
-
 type HttpListenEvent struct {
 	Method string
 	Url    string
 }
-
 type TimerEvent struct {
 	Id     string
 	Expire uint64
@@ -63,7 +58,6 @@ type HttpListenEventNotify struct {
 	Response []byte
 	Err      string
 }
-
 type TimerEventNotify struct {
 	Targ uint
 	Idx  uint
@@ -94,8 +88,8 @@ type PlatformNotification struct {
 	PC      int
 	Tick    int
 	Program string
-	Ctx     *Context
 	Arrival uint64
+	Ctx     *Context
 }
 
 type Platform interface {

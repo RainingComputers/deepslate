@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/RainingComputers/dupher/pkg"
+	dupher "github.com/RainingComputers/dupher/pkg"
 	"github.com/RainingComputers/dupher/pkg/platforms"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -817,8 +817,8 @@ func run() error {
 		dburl,
 		httpAddr,
 		100,
-		5,
 		100,
+		5,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to create platform: %%w", err)

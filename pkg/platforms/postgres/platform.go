@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/gob"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,8 +23,8 @@ type Postgres struct {
 	pool     *pgxpool.Pool
 	addr     string
 	interval uint
-	limit    uint
 	timerRes uint
+	limit    uint
 	traceCh  chan platforms.Trace
 }
 
@@ -31,29 +32,31 @@ func NewPostgres(
 	dburl string,
 	addr string,
 	interval uint,
-	limit uint,
 	timerRes uint,
+	limit uint,
 ) (platforms.Platform, error) {
 	pool, err := pgxpool.New(context.Background(), dburl)
 	if err != nil {
 		return Postgres{}, &platforms.PlatformError{
-			Message: "error connecting to database",
+			Message: "unable to connect to database",
 			Err:     err,
 		}
 	}
 
 	err = runMigrations(dburl)
 	if err != nil {
-		return Postgres{}, err
+		return Postgres{}, &platforms.PlatformError{
+			Message: "unable to run migrations",
+			Err:     err,
+		}
 	}
 
 	return Postgres{
 		pool:     pool,
 		addr:     addr,
 		interval: interval,
-		limit:    limit,
 		timerRes: timerRes,
-		traceCh:  make(chan platforms.Trace, 1000),
+		limit:    limit,
 	}, nil
 }
 
@@ -61,7 +64,7 @@ func (p Postgres) Allocate() (uint, *platforms.Context, error) {
 	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
 	if err != nil {
 		return 0, nil, &platforms.PlatformError{
-			Message: "error generating new isolate ID",
+			Message: "unable to allocate isolate ID",
 			Err:     err,
 		}
 	}
@@ -119,7 +122,7 @@ func (p Postgres) Create(
 		status, errSer, ctxSer)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
-			Message: fmt.Sprintf("error creating isolate %d", allocid),
+			Message: fmt.Sprintf("unable to create isolate %d", allocid),
 			Err:     err,
 		}
 	}
@@ -140,7 +143,7 @@ func (p Postgres) Update(
 
 	if next_tick <= curr_tick {
 		return &platforms.PlatformError{
-			Message: fmt.Sprintf("invalid tick progression for isolate %d", id),
+			Message: fmt.Sprintf("tick went backwards for isolate %d", id),
 		}
 	}
 
@@ -182,14 +185,14 @@ func (p Postgres) Update(
 		status, errSer, ctxSer)
 	if err != nil {
 		return &platforms.PlatformError{
-			Message: fmt.Sprintf("error updating isolate %d", id),
+			Message: fmt.Sprintf("unable to update isolate %d", id),
 			Err:     err,
 		}
 	}
 
 	if count == 0 {
 		return &platforms.PlatformError{
-			Message: fmt.Sprintf("optimistic lock failed for isolate %d", id),
+			Message: fmt.Sprintf("update returned zero rows for isolate %d", id),
 		}
 	}
 
@@ -205,6 +208,13 @@ func emitTrace(
 	terminated bool,
 	notification platforms.PlatformNotification,
 ) {
+	if traceCh == nil {
+		log.Printf(
+			"platform: trace channel not initialized so dropping trace for isolate %d",
+			id,
+		)
+	}
+
 	select {
 	case traceCh <- platforms.Trace{
 		Isolate:    uint64(id),
@@ -214,7 +224,7 @@ func emitTrace(
 		Terminated: terminated,
 	}:
 	default:
-		log.Printf("trace channel full, dropping trace for isolate %d", id)
+		log.Printf("platform: trace channel full so dropping trace for isolate %d", id)
 	}
 }
 
@@ -225,8 +235,15 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		WHERE name = $1
 	`, name)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, &platforms.PlatformIsolateDoesNotExistError{
+				Name: name,
+				Err:  err,
+			}
+		}
+
 		return nil, &platforms.PlatformError{
-			Message: fmt.Sprintf("error reading isolate %s", name),
+			Message: fmt.Sprintf("unable to read isolate %s", name),
 			Err:     err,
 		}
 	}
@@ -238,8 +255,9 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 
 	value := ctx.GetVar(var_)
 	if value == nil {
-		return nil, &platforms.PlatformError{
-			Message: fmt.Sprintf("variable %s not found in isolate %s", var_, name),
+		return nil, &platforms.PlatformVarDoesNotExistError{
+			IsolateName: name,
+			VarName:     var_,
 		}
 	}
 
@@ -247,16 +265,34 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 }
 
 func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
-	traces, err := fetchManyStruct(p.pool, `
-		SELECT t.isolate, t.key, t.pc, t.arrival, t.updated, t.terminated
-		FROM traces t
-		JOIN isolates i ON t.isolate = i.id
-		WHERE i.name = $1
-		ORDER BY t.updated
-	`, pgx.RowToStructByName[platforms.Trace], name)
+	id, err := fetchOneUint(p.pool, `
+		SELECT id
+		FROM isolates
+		WHERE name = $1
+	`, name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, &platforms.PlatformIsolateDoesNotExistError{
+				Name: name,
+				Err:  err,
+			}
+		}
+
+		return nil, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to check if isolate %s exists", name),
+			Err:     err,
+		}
+	}
+
+	traces, err := fetchMany(p.pool, `
+		SELECT isolate, key, pc, arrival, updated, terminated
+		FROM traces
+		WHERE isolate = $1
+		ORDER BY updated
+	`, pgx.RowToStructByName[platforms.Trace], id)
 	if err != nil {
 		return nil, &platforms.PlatformError{
-			Message: fmt.Sprintf("error reading traces for isolate %s", name),
+			Message: fmt.Sprintf("unable to fetch trace for isolate %s", name),
 			Err:     err,
 		}
 	}
@@ -286,7 +322,7 @@ func (p Postgres) Listen(
 		go poller(p, shutdownCtx, platformCh)
 	}
 
-	go server(httpServer, platformCh, shutdownCtx)
+	go server(httpServer, shutdownCtx)
 
 	for range parallelism {
 		go timers(p, timerHandler, shutdownCtx)
@@ -327,7 +363,6 @@ func poller(
 	main := func() {
 		updates, err := poll(p)
 		if err != nil {
-			log.Printf("error polling isolates: %v", err)
 			return
 		}
 
@@ -339,7 +374,7 @@ func poller(
 	for {
 		select {
 		case <-shutdownCtx.Done():
-			log.Println("poller goroutine shutting down")
+			log.Println("platform: poller goroutine shutting down")
 			return
 		default:
 		}
@@ -351,7 +386,7 @@ func poller(
 }
 
 func poll(p Postgres) ([]pollUpdate, error) {
-	rows, err := fetchManyStruct(p.pool, `
+	rows, err := fetchMany(p.pool, `
 		WITH updated AS (
 			UPDATE isolates
 			SET
@@ -403,6 +438,7 @@ func poll(p Postgres) ([]pollUpdate, error) {
 		WHERE NOT updated.subscribed[idx]
 	`, pgx.RowToStructByName[pollUpdateRow], p.limit)
 	if err != nil {
+		log.Printf("platform: unable to poll for events: %v", err)
 		return nil, err
 	}
 
@@ -411,14 +447,14 @@ func poll(p Postgres) ([]pollUpdate, error) {
 	for _, row := range rows {
 		ctx, err := deserCtx(row.CtxSer)
 		if err != nil {
-			log.Printf("error deserializing context for isolate %d: %v",
+			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.ID, err)
 			continue
 		}
 
 		events, err := deserEvents(row.EventsSer)
 		if err != nil {
-			log.Printf("error deserializing events for isolate %d: %v",
+			log.Printf("platform: unable to deserialize events for isolate %d: %v",
 				row.ID, err)
 			continue
 		}
@@ -468,7 +504,7 @@ func subscribe(
 	`, upd.id, upd.idx+1, subscribed, lock)
 	if err != nil {
 		log.Printf(
-			"error subscribing event for isolate %d index %d: %v",
+			"platform: error subscribing event for isolate %d index %d: %v",
 			upd.id,
 			upd.idx,
 			err,
@@ -478,7 +514,7 @@ func subscribe(
 
 	if count == 0 {
 		log.Printf(
-			"failed to subscribe isolate %d index %d",
+			"platform: subscribe returned zero rows for isolate %d event index %d",
 			upd.id,
 			upd.idx,
 		)
@@ -487,7 +523,7 @@ func subscribe(
 	if eventNotify != nil {
 		ack := func(err error) {
 			if err != nil {
-				log.Printf("worker error: %v", err)
+				log.Printf("worker: %v", err)
 			}
 		}
 
@@ -498,8 +534,8 @@ func subscribe(
 			PC:      upd.pc,
 			Tick:    upd.tick,
 			Program: upd.program,
-			Ctx:     upd.ctx,
 			Arrival: uint64(time.Now().UnixMilli()),
+			Ctx:     upd.ctx,
 		}
 	}
 }
@@ -516,7 +552,12 @@ func createTimer(
 	`, event.Id, event.Expire)
 
 	if err != nil {
-		log.Printf("error creating timer for isolate %d index %d: %v", id, idx, err)
+		log.Printf(
+			"platform: unable to create timer for isolate %d event index %d: %v",
+			id,
+			idx,
+			err,
+		)
 		return false, nil
 	}
 
@@ -531,7 +572,8 @@ func makeRequest(
 	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
 	if err != nil {
 		log.Printf(
-			"error creating http request for isolate %d index %d: %v",
+			"platform: unable to make request for url %s isolate %d event index %d: %v",
+			event.Url,
 			id,
 			idx,
 			err,
@@ -590,36 +632,31 @@ type targetMatch struct {
 
 func server(
 	httpServer *http.Server,
-	platformCh chan platforms.PlatformNotification,
 	shutdownCtx context.Context,
 ) {
 	go func() {
-		log.Printf("starting server on %s", httpServer.Addr)
+		log.Printf("platform: starting http server on %s", httpServer.Addr)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Printf("server error: %v", err)
+			log.Printf("platform: http server error: %v", err)
 		}
 	}()
 
 	<-shutdownCtx.Done()
 
-	log.Println("shutting down server")
+	log.Println("platform: shutting down http server")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	if err := httpServer.Shutdown(ctx); err != nil {
-		log.Printf("server shutdown failed: %v", err)
-	} else {
-		log.Println("server stopped")
+		log.Printf("platform: unable to shutdown http server: %v", err)
 	}
-
-	close(platformCh)
 }
 
 func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 	main := func() {
 		currentTime := time.Now().UnixMilli()
 
-		ids, err := fetchManyString(p.pool, `
+		ids, err := fetchMany(p.pool, `
 		WITH to_fire AS (
 			SELECT id
 			FROM timers
@@ -633,9 +670,9 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 		FROM to_fire
 		WHERE timers.id = to_fire.id
 		RETURNING timers.id
-	`, currentTime, p.limit)
+	`, pgx.RowTo[string], currentTime, p.limit)
 		if err != nil {
-			log.Printf("error expiring timers: %v", err)
+			log.Printf("platform: unable to expire timer: %v", err)
 			return
 		}
 
@@ -647,7 +684,7 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 	for {
 		select {
 		case <-shutdownCtx.Done():
-			log.Println("timer poller goroutine shutting down")
+			log.Println("platform: shutting down timers")
 			return
 		default:
 		}
@@ -665,7 +702,7 @@ func (p Postgres) receiveRequest(
 ) {
 	response, err := io.ReadAll(r.Body)
 	if err != nil {
-		log.Printf("request read error: %v", err)
+		log.Printf("platform: unable to read incoming request: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -678,7 +715,6 @@ func (p Postgres) receiveRequest(
 
 	matches, err := p.target(key)
 	if err != nil {
-		log.Printf("target error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -704,7 +740,7 @@ func (p Postgres) handleTimer(
 
 	matches, err := p.target(key)
 	if err != nil {
-		log.Printf("target error: %v", err)
+		log.Printf("platform: unable to get matches for expiring timer: %v", err)
 		return
 	}
 
@@ -718,7 +754,7 @@ func (p Postgres) handleTimer(
 }
 
 func (p Postgres) target(key string) ([]targetMatch, error) {
-	rows, err := fetchManyStruct(p.pool, `
+	rows, err := fetchMany(p.pool, `
 		SELECT
 			isolates.id,
 			idx - 1 AS idx,
@@ -735,10 +771,9 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 			AND isolates.lock[idx] = false
 	`, pgx.RowToStructByName[targetMatchRow], key)
 	if err != nil {
-		return nil, &platforms.PlatformError{
-			Message: "error querying awaiting isolates",
-			Err:     err,
-		}
+		log.Printf("platform: unable to fetch isolates awaiting on %s", err)
+		return nil, err
+
 	}
 
 	matches := []targetMatch{}
@@ -746,13 +781,15 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 	for _, row := range rows {
 		ctx, err := deserCtx(row.CtxSer)
 		if err != nil {
-			log.Printf("error deserializing context for isolate %d: %v", row.Target, err)
+			log.Printf("platform: unable to deserialize context for isolate %d: %v",
+				row.Target, err)
 			continue
 		}
 
 		events, err := deserEvents(row.EventsSer)
 		if err != nil {
-			log.Printf("error decoding events array for isolate %d: %v", row.Target, err)
+			log.Printf("platform: unable to deserialize events for isolate %d: %v",
+				row.Target, err)
 			continue
 		}
 
@@ -788,7 +825,7 @@ func notify(
 		ack := func(err error) {
 			defer wg.Done()
 			if err != nil {
-				log.Printf("worker error: %v", err)
+				log.Printf("worker: %v", err)
 			}
 		}
 
@@ -820,19 +857,26 @@ func tracer(
 		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, updated, trace.Terminated)
 
 		if err != nil {
-			log.Printf("error writing trace for isolate %d: %v", trace.Isolate, err)
+			log.Printf(
+				"platform: unable to write trace for isolate %d: %v",
+				trace.Isolate,
+				err,
+			)
 			return
 		}
 
 		if count == 0 {
-			log.Printf("failed to insert trace for isolate %d", trace.Isolate)
+			log.Printf(
+				"platform: writing trace returned zero rows for isolate %d",
+				trace.Isolate,
+			)
 		}
 	}
 
 	for {
 		select {
 		case <-shutdownCtx.Done():
-			log.Println("tracer goroutine shutting down")
+			log.Println("platform: tracer shutting down")
 			return
 
 		case trace := <-traceCh:
@@ -872,7 +916,7 @@ func serEvents(events []platforms.Event) ([]byte, error) {
 	err := enc.Encode(events)
 	if err != nil {
 		return nil, &platforms.PlatformError{
-			Message: "error encoding events",
+			Message: "unable to serialize events",
 			Err:     err,
 		}
 	}
@@ -888,7 +932,7 @@ func deserEvents(eventsSer []byte) ([]platforms.Event, error) {
 		err := dec.Decode(&events)
 		if err != nil {
 			return nil, &platforms.PlatformError{
-				Message: "error decoding events",
+				Message: "unable to deserialize events",
 				Err:     err,
 			}
 		}
@@ -907,7 +951,7 @@ func serCtx(ctx *platforms.Context) ([]byte, error) {
 	err := enc.Encode(ctx.Vars)
 	if err != nil {
 		return nil, &platforms.PlatformError{
-			Message: "error encoding context",
+			Message: "unable to serialize context",
 			Err:     err,
 		}
 	}
@@ -923,7 +967,7 @@ func deserCtx(ctxSer []byte) (*platforms.Context, error) {
 		err := dec.Decode(&vars)
 		if err != nil {
 			return nil, &platforms.PlatformError{
-				Message: "error decoding context",
+				Message: "unable to deserialize context",
 				Err:     err,
 			}
 		}

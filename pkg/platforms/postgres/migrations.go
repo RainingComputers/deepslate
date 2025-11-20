@@ -6,8 +6,6 @@ import (
 
 	"github.com/amacneil/dbmate/v2/pkg/dbmate"
 	_ "github.com/amacneil/dbmate/v2/pkg/driver/postgres"
-
-	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
 //go:embed *.sql
@@ -16,7 +14,7 @@ var migrationsFS embed.FS
 func runMigrations(dburl string) error {
 	u, err := url.Parse(dburl)
 	if err != nil {
-		return &platforms.PlatformError{Message: "error parsing database URL", Err: err}
+		return err
 	}
 
 	db := dbmate.New(u)
@@ -25,7 +23,7 @@ func runMigrations(dburl string) error {
 
 	err = db.CreateAndMigrate()
 	if err != nil {
-		return &platforms.PlatformError{Message: "error running migrations", Err: err}
+		return err
 	}
 
 	return nil
