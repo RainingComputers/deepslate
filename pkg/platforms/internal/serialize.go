@@ -48,3 +48,24 @@ func SerErr(err error) string {
 
 	return ""
 }
+
+func GetStatus(await []platforms.Event, isolate_err error) (string, bool) {
+	if len(await) > 0 {
+		return "awaiting", false
+	}
+
+	if isolate_err != nil {
+		return "error", true
+	}
+
+	return "done", true
+}
+
+func Keys(events []platforms.Event) []string {
+	keys := make([]string, len(events))
+	for i, event := range events {
+		keys[i] = event.Key()
+	}
+
+	return keys
+}

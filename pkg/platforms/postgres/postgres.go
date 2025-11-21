@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
 	platform_internal "github.com/RainingComputers/dupher/pkg/platforms/internal"
@@ -56,7 +57,7 @@ func NewPostgres(
 		interval: interval,
 		timerRes: timerRes,
 		limit:    limit,
-		traceCh:  make(chan platforms.Trace, 1000),
+		traceCh:  make(chan platforms.Trace, 1024),
 	}, nil
 }
 
@@ -84,7 +85,7 @@ func (p Postgres) Create(
 	allocid uint,
 	ctx platforms.Context,
 ) (uint, bool, error) {
-	await := keys(events)
+	await := platform_internal.Keys(events)
 
 	eventsSer, err := platform_internal.SerEvents(events)
 	if err != nil {
@@ -147,7 +148,7 @@ func (p Postgres) Update(
 		}
 	}
 
-	await := keys(events)
+	await := platform_internal.Keys(events)
 
 	eventsSer, err := platform_internal.SerEvents(events)
 	if err != nil {
@@ -310,29 +311,25 @@ func (p Postgres) Listen(
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		p.handleRequest(platformCh, w, r)
+		p.serveRequest(platformCh, w, r)
 	})
+	timerHandler := func(id string) { p.serveTimer(platformCh, id) }
+	responseHandler := func(url string, response []byte, responseErr string) {
+		p.serveResponse(platformCh, url, response, responseErr)
+	}
 
-	timerHandler := func(id string) { p.handleTimer(platformCh, id) }
+	for range parallelism {
+		go poller(p, shutdownCtx)
+		go timers(p, timerHandler, shutdownCtx)
+		go requests(p, responseHandler, shutdownCtx)
+		go tracer(p.pool, p.traceCh, shutdownCtx)
+	}
 
 	httpServer := &http.Server{
 		Addr:    p.addr,
 		Handler: mux,
 	}
-
-	for range parallelism {
-		go poller(p, shutdownCtx, platformCh)
-	}
-
 	go server(httpServer, shutdownCtx)
-
-	for range parallelism {
-		go timers(p, timerHandler, shutdownCtx)
-	}
-
-	for range parallelism {
-		go tracer(p.pool, p.traceCh, shutdownCtx)
-	}
 
 	return platformCh, nil
 }
@@ -347,7 +344,7 @@ type pollUpdateRow struct {
 	CtxSer    []byte `db:"context"`
 }
 
-type pollUpdate struct {
+type pollResult struct {
 	id      uint
 	idx     int
 	event   platforms.Event
@@ -357,11 +354,7 @@ type pollUpdate struct {
 	ctx     platforms.Context
 }
 
-func poller(
-	p Postgres,
-	shutdownCtx context.Context,
-	platformCh chan platforms.PlatformNotification,
-) {
+func poller(p Postgres, shutdownCtx context.Context) {
 	main := func() {
 		updates, err := poll(p)
 		if err != nil {
@@ -369,7 +362,7 @@ func poller(
 		}
 
 		for _, update := range updates {
-			go subscribe(update, p.pool, platformCh)
+			go subscribe(update, p.pool)
 		}
 	}
 
@@ -387,7 +380,7 @@ func poller(
 	}
 }
 
-func poll(p Postgres) ([]pollUpdate, error) {
+func poll(p Postgres) ([]pollResult, error) {
 	rows, err := fetchMany(p.pool, `
 		WITH updated AS (
 			UPDATE isolates
@@ -444,7 +437,7 @@ func poll(p Postgres) ([]pollUpdate, error) {
 		return nil, err
 	}
 
-	updates := []pollUpdate{}
+	updates := []pollResult{}
 
 	for _, row := range rows {
 		ctx, err := platform_internal.DeserCtx(row.CtxSer)
@@ -461,7 +454,7 @@ func poll(p Postgres) ([]pollUpdate, error) {
 			continue
 		}
 
-		updates = append(updates, pollUpdate{
+		updates = append(updates, pollResult{
 			id:      row.ID,
 			idx:     row.Idx,
 			event:   events[row.Idx],
@@ -476,16 +469,14 @@ func poll(p Postgres) ([]pollUpdate, error) {
 }
 
 func subscribe(
-	upd pollUpdate,
+	upd pollResult,
 	pool *pgxpool.Pool,
-	platformCh chan platforms.PlatformNotification,
 ) {
 	subscribed := true
 	lock := false
-	var notify platforms.EventNotify
 
 	if timerEvent, ok := upd.event.(platforms.TimerEvent); ok {
-		subscribed, notify = createTimer(
+		subscribed = createTimer(
 			timerEvent,
 			upd.id,
 			upd.idx,
@@ -494,7 +485,7 @@ func subscribe(
 	}
 
 	if httpRequestEvent, ok := upd.event.(platforms.HttpRequestEvent); ok {
-		subscribed, notify = makeRequest(httpRequestEvent, upd.id, upd.idx)
+		subscribed = createRequest(httpRequestEvent, upd.id, upd.idx, pool)
 	}
 
 	count, err := update(pool, `
@@ -523,38 +514,6 @@ func subscribe(
 		return
 	}
 
-	if notify != nil {
-		notifySync(upd, platformCh, notify)
-	}
-}
-
-func notifySync(
-	upd pollUpdate,
-	platformCh chan platforms.PlatformNotification,
-	notify platforms.EventNotify,
-) {
-	var wg sync.WaitGroup
-	wg.Add(1)
-
-	ack := func(err error) {
-		defer wg.Done()
-		if err != nil {
-			log.Printf("worker: %v", err)
-		}
-	}
-
-	platformCh <- platforms.PlatformNotification{
-		Ack:     ack,
-		Notify:  notify,
-		ID:      upd.id,
-		PC:      upd.pc,
-		Tick:    upd.tick,
-		Program: upd.program,
-		Arrival: uint64(time.Now().UTC().UnixMilli()),
-		Ctx:     upd.ctx,
-	}
-
-	wg.Wait()
 }
 
 func createTimer(
@@ -562,7 +521,7 @@ func createTimer(
 	id uint,
 	idx int,
 	pool *pgxpool.Pool,
-) (bool, platforms.EventNotify) {
+) bool {
 	_, err := update(pool, `
 		INSERT INTO timers (id, expire, fired)
 		VALUES ($1, $2, false)
@@ -575,76 +534,45 @@ func createTimer(
 			idx,
 			err,
 		)
-		return false, nil
+		return false
 	}
 
-	return true, nil
+	return true
 }
 
-func makeRequest(
+func createRequest(
 	event platforms.HttpRequestEvent,
 	id uint,
 	idx int,
-) (bool, platforms.EventNotify) {
-	req, err := http.NewRequest(event.Method, event.Url, bytes.NewReader(event.Data))
+	pool *pgxpool.Pool,
+) bool {
+	requestSer, err := msgpack.Marshal(event)
 	if err != nil {
 		log.Printf(
-			"platform: unable to make request for url %s isolate %d event index %d: %v",
-			event.Url,
+			"platform: unable to serialize request for isolate %d event index %d: %v",
 			id,
 			idx,
 			err,
 		)
-
-		return false, nil
+		return false
 	}
 
-	for key, value := range event.Headers {
-		req.Header.Set(key, value)
-	}
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-
-	var response []byte
-	var errMsg string
+	_, err = update(pool, `
+		INSERT INTO requests (url, request, received)
+		VALUES ($1, $2, false)
+	`, event.Url, requestSer)
 
 	if err != nil {
-		errMsg = err.Error()
-	} else {
-		defer resp.Body.Close()
-		response, err = io.ReadAll(resp.Body)
-		if err != nil {
-			errMsg = err.Error()
-		}
+		log.Printf(
+			"platform: unable to create request for isolate %d event index %d: %v",
+			id,
+			idx,
+			err,
+		)
+		return false
 	}
 
-	return true, platforms.HttpListenEventNotify{
-		Targ:     id,
-		Idx:      uint(idx),
-		Url:      event.Url,
-		Response: response,
-		Err:      errMsg,
-	}
-}
-
-type targetMatchRow struct {
-	Target    uint   `db:"id"`
-	Index     int    `db:"idx"`
-	EventsSer []byte `db:"events"`
-	PC        int    `db:"pc"`
-	Tick      int    `db:"tick"`
-	Program   string `db:"program"`
-	CtxSer    []byte `db:"context"`
-}
-
-type targetMatch struct {
-	target  uint
-	index   uint
-	pc      int
-	tick    int
-	program string
-	ctx     platforms.Context
+	return true
 }
 
 func server(
@@ -726,7 +654,175 @@ func handleTimer(pool *pgxpool.Pool, id string, handler func(id string)) {
 	}
 }
 
-func (p Postgres) handleRequest(
+type requestRow struct {
+	ID          int64  `db:"id"`
+	Url         string `db:"url"`
+	RequestSer  []byte `db:"request"`
+	ResponseSer []byte `db:"response"`
+}
+
+type pendingResp struct {
+	Response []byte
+	Err      string
+}
+
+func requests(
+	p Postgres,
+	handler func(url string, response []byte, responseErr string),
+	shutdownCtx context.Context,
+) {
+	main := func() {
+		requests, err := fetchMany(p.pool, `
+		WITH to_process AS (
+			SELECT id
+			FROM requests
+			WHERE received = false
+				AND lock = false
+			FOR UPDATE SKIP LOCKED
+			LIMIT $1
+		)
+		UPDATE requests
+		SET lock = true
+		FROM to_process
+		WHERE requests.id = to_process.id
+		RETURNING requests.id, requests.url, requests.request, requests.response
+	`, pgx.RowToStructByName[requestRow], p.limit)
+		if err != nil {
+			log.Printf("platform: unable to process request: %v", err)
+			return
+		}
+
+		for _, req := range requests {
+			go handleRequest(p.pool, req, handler)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("platform: requests shutting down")
+			return
+		default:
+		}
+
+		main()
+
+		time.Sleep(time.Duration(p.interval) * time.Millisecond)
+	}
+}
+
+func handleRequest(
+	pool *pgxpool.Pool,
+	row requestRow,
+	handler func(url string, response []byte, responseErr string),
+) {
+	var response pendingResp
+
+	if row.ResponseSer != nil {
+		err := msgpack.Unmarshal(row.ResponseSer, &response)
+		if err != nil {
+			log.Printf(
+				"platform: unable to deserialize response for request %d: %v",
+				row.ID,
+				err,
+			)
+			return
+		}
+	} else {
+		var request platforms.HttpRequestEvent
+		err := msgpack.Unmarshal(row.RequestSer, &request)
+		if err != nil {
+			log.Printf("platform: unable to deserialize request %d: %v", row.ID, err)
+			return
+		}
+
+		response = makeRequest(request.Url, request.Method, request.Headers, request.Data)
+
+		responseSer, err := msgpack.Marshal(response)
+		if err != nil {
+			log.Printf("platform: unable to serialize response for request %d: %v", row.ID, err)
+			return
+		}
+
+		_, err = update(pool, `
+			UPDATE requests
+			SET response = $2
+			WHERE id = $1
+		`, row.ID, responseSer)
+		if err != nil {
+			log.Printf("platform: unable to store response for request %d: %v", row.ID, err)
+		}
+	}
+
+	handler(row.Url, response.Response, response.Err)
+
+	_, err := pool.Exec(context.Background(), `
+		UPDATE requests
+		SET lock = false, received = true
+		WHERE id = $1
+	`, row.ID)
+	if err != nil {
+		log.Printf("platform: unable to release request lock: %v", err)
+	}
+}
+
+func makeRequest(
+	url string,
+	method string,
+	headers map[string]string,
+	data []byte,
+) pendingResp {
+	req, err := http.NewRequest(method, url, bytes.NewReader(data))
+	if err != nil {
+		log.Printf(
+			"platform: unable to make request for url %s: %v",
+			url,
+			err,
+		)
+
+		return pendingResp{Err: err.Error()}
+	}
+
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+
+	client := &http.Client{}
+	resp, err := client.Do(req)
+
+	if err != nil {
+		return pendingResp{Err: err.Error()}
+	}
+
+	defer resp.Body.Close()
+	response, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return pendingResp{Err: err.Error()}
+	}
+
+	return pendingResp{Response: response}
+}
+
+type targetMatchRow struct {
+	Target    uint   `db:"id"`
+	Index     int    `db:"idx"`
+	EventsSer []byte `db:"events"`
+	PC        int    `db:"pc"`
+	Tick      int    `db:"tick"`
+	Program   string `db:"program"`
+	CtxSer    []byte `db:"context"`
+}
+
+type targetMatch struct {
+	target  uint
+	index   uint
+	pc      int
+	tick    int
+	program string
+	ctx     platforms.Context
+}
+
+func (p Postgres) serveRequest(
 	platformCh chan platforms.PlatformNotification,
 	w http.ResponseWriter,
 	r *http.Request,
@@ -763,7 +859,32 @@ func (p Postgres) handleRequest(
 	w.WriteHeader(http.StatusOK)
 }
 
-func (p Postgres) handleTimer(
+func (p Postgres) serveResponse(
+	platformCh chan platforms.PlatformNotification,
+	url string,
+	response []byte,
+	responseErr string,
+) {
+	key := url
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("platform: unable to get matches for response: %v", err)
+		return
+	}
+
+	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
+		return platforms.HttpListenEventNotify{
+			Targ:     match.target,
+			Idx:      match.index,
+			Url:      key,
+			Response: response,
+			Err:      responseErr,
+		}
+	})
+}
+
+func (p Postgres) serveTimer(
 	platformCh chan platforms.PlatformNotification,
 	id string,
 ) {
