@@ -169,9 +169,8 @@ func uninterContext(nctx NormContext) platforms.Context {
 	for name, value := range nctx.Durations {
 		ctx.Vars[name] = value
 	}
-	for name, data := range nctx.Structs {
-		ctx.VarsSer[name] = data
-	}
+
+	ctx.VarsSer = nctx.Structs
 
 	return ctx
 }

@@ -37,14 +37,9 @@ func (e *PlatformIsolateDoesNotExistError) Unwrap() error {
 }
 
 type PlatformVarDoesNotExistError struct {
-	IsolateName string
-	VarName     string
+	VarName string
 }
 
 func (e *PlatformVarDoesNotExistError) Error() string {
-	return fmt.Sprintf(
-		"platform: variable %s does not exist in isolate %s",
-		e.VarName,
-		e.IsolateName,
-	)
+	return fmt.Sprintf("platform: variable %s does not exist in isolate", e.VarName)
 }

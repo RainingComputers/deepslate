@@ -257,7 +257,6 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 	value, err := platforms.GetVarNoPanic(ctx, var_)
 	if err != nil {
 		if varErr, ok := err.(*platforms.PlatformVarDoesNotExistError); ok {
-			varErr.IsolateName = name
 			return nil, varErr
 		}
 
@@ -498,6 +497,26 @@ func subscribe(
 		subscribed, eventNotify = makeRequest(httpRequestEvent, upd.id, upd.idx)
 	}
 
+	if eventNotify != nil {
+		ack := func(err error) {
+			if err != nil {
+				log.Printf("worker: %v", err)
+			}
+		}
+
+		platformCh <- platforms.PlatformNotification{
+			Ack:     ack,
+			Notify:  eventNotify,
+			ID:      upd.id,
+			PC:      upd.pc,
+			Tick:    upd.tick,
+			Program: upd.program,
+			Arrival: uint64(time.Now().UTC().UnixMilli()),
+			Ctx:     upd.ctx,
+		}
+	}
+
+	// TODO: wait for ack, then update subscribed only if ack successful
 	count, err := update(pool, `
 		UPDATE isolates
 		SET subscribed[$2] = $3, lock[$2] = $4
@@ -523,24 +542,6 @@ func subscribe(
 		)
 	}
 
-	if eventNotify != nil {
-		ack := func(err error) {
-			if err != nil {
-				log.Printf("worker: %v", err)
-			}
-		}
-
-		platformCh <- platforms.PlatformNotification{
-			Ack:     ack,
-			Notify:  eventNotify,
-			ID:      upd.id,
-			PC:      upd.pc,
-			Tick:    upd.tick,
-			Program: upd.program,
-			Arrival: uint64(time.Now().UTC().UnixMilli()),
-			Ctx:     upd.ctx,
-		}
-	}
 }
 
 func createTimer(
@@ -680,6 +681,7 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 		}
 
 		for _, id := range ids {
+			// TODO: timers should only be considers fired if notify succeeds
 			handler(id)
 		}
 	}
@@ -843,6 +845,7 @@ func notify(
 		}
 	}
 
+	// TODO: does this need a timeout?
 	wg.Wait()
 }
 
