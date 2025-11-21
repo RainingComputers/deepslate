@@ -80,7 +80,10 @@ func Tokenize(source string) []Token {
 
 			i, line, col = skipUntilQuote(runes, i, line, col, false)
 
-			tokens = append(tokens, Token{STRING_LIT, string(runes[start:i]), line, startCol})
+			tokens = append(
+				tokens,
+				Token{STRING_LIT, string(runes[start:i]), line, startCol},
+			)
 
 			if i < len(runes) {
 				i++

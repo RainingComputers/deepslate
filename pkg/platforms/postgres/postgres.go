@@ -740,7 +740,11 @@ func handleRequest(
 
 		responseSer, err := msgpack.Marshal(response)
 		if err != nil {
-			log.Printf("platform: unable to serialize response for request %d: %v", row.ID, err)
+			log.Printf(
+				"platform: unable to serialize response for request %d: %v",
+				row.ID,
+				err,
+			)
 			return
 		}
 
@@ -750,7 +754,11 @@ func handleRequest(
 			WHERE id = $1
 		`, row.ID, responseSer)
 		if err != nil {
-			log.Printf("platform: unable to store response for request %d: %v", row.ID, err)
+			log.Printf(
+				"platform: unable to store response for request %d: %v",
+				row.ID,
+				err,
+			)
 		}
 	}
 

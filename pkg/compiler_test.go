@@ -117,17 +117,25 @@ func TestCompiler(t *testing.T) {
 			name: "await block",
 			prog: dupher.Program(dupher.Body(
 				dupher.Await(
-					func(ctx dupher.Context) (platforms.Event, error) { return nil, nil },
-					func(ctx dupher.Context, notify platforms.EventNotify) error { return nil },
+					func(ctx dupher.Context) (platforms.Event, error) {
+						return nil, nil
+					},
+					func(ctx dupher.Context, notify platforms.EventNotify) error {
+						return nil
+					},
 				),
 			)),
 			wantInstrs: []dupher.Instruction{
 				dupher.Select{
 					Start: []dupher.StartFunc{
-						func(ctx dupher.Context) (platforms.Event, error) { return nil, nil },
+						func(ctx dupher.Context) (platforms.Event, error) {
+							return nil, nil
+						},
 					},
 					Trigger: []dupher.TriggerFunc{
-						func(ctx dupher.Context, notify platforms.EventNotify) error { return nil },
+						func(ctx dupher.Context, notify platforms.EventNotify) error {
+							return nil
+						},
 					},
 				},
 			},

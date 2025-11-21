@@ -31,7 +31,9 @@ func TestIsolate(t *testing.T) {
 			prog: dupher.Program(dupher.Body(
 				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", true) }),
 				dupher.If(
-					func(ctx dupher.Context) bool { return dupher.GetVar[bool](ctx, "flag") },
+					func(ctx dupher.Context) bool {
+						return dupher.GetVar[bool](ctx, "flag")
+					},
 					dupher.Body(
 						dupher.Sync(
 							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
@@ -61,7 +63,9 @@ func TestIsolate(t *testing.T) {
 			prog: dupher.Program(dupher.Body(
 				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", false) }),
 				dupher.If(
-					func(ctx dupher.Context) bool { return platforms.GetVar[bool](ctx, "flag") },
+					func(ctx dupher.Context) bool {
+						return platforms.GetVar[bool](ctx, "flag")
+					},
 					dupher.Body(
 						dupher.Sync(
 							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
@@ -238,11 +242,15 @@ func TestIsolate(t *testing.T) {
 		{
 			name: "complex workflow with sleep and goto",
 			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("counter", 0) }),
+				dupher.Sync(
+					func(ctx dupher.Context) { ctx.SetVar("counter", 0) },
+				),
 				dupher.BodyLabeled(
 					"loop",
 					dupher.Sleep(
-						func(ctx dupher.Context) time.Duration { return 100 * time.Millisecond },
+						func(ctx dupher.Context) time.Duration {
+							return 100 * time.Millisecond
+						},
 					),
 					dupher.Sync(func(ctx dupher.Context) {
 						ctx.SetVar("counter", dupher.GetVar[int](ctx, "counter")+1)
