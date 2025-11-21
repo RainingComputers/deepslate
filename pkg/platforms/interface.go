@@ -53,11 +53,11 @@ func (e HttpListenEventNotify) Key() string  { return e.Url }
 func (e TimerEventNotify) Key() string       { return e.Id }
 
 type Trace struct {
-	Isolate    uint64 `db:"isolate"`
+	Isolate    uint   `db:"isolate"`
 	Key        string `db:"key"`
 	PC         int    `db:"pc"`
-	Arrival    uint64 `db:"arrival"`
-	Updated    uint64 `db:"updated"`
+	Arrival    int64  `db:"arrival"`
+	Updated    int64  `db:"updated"`
 	Terminated bool   `db:"terminated"`
 }
 
@@ -68,7 +68,7 @@ type PlatformNotification struct {
 	PC      int
 	Tick    int
 	Program string
-	Arrival uint64
+	Arrival int64
 	Ctx     Context
 }
 

@@ -126,12 +126,12 @@ func SleepTest() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "",
-					PC:         4,
+					PC:         2,
 					Terminated: false,
 				},
 				{
 					Key:        "",
-					PC:         6,
+					PC:         4,
 					Terminated: true,
 				},
 			},
@@ -172,7 +172,7 @@ func HttpRequestTest() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
-					PC:         19,
+					PC:         5,
 					Terminated: true,
 				},
 			},

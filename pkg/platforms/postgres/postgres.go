@@ -164,6 +164,8 @@ func (p Postgres) Update(
 
 	status, terminated := platform_internal.GetStatus(events, isolate_err)
 
+	updated := time.Now().UTC().UnixMilli()
+
 	count, err := update(p.pool, `
 		UPDATE isolates
 		SET
@@ -197,37 +199,9 @@ func (p Postgres) Update(
 		}
 	}
 
-	emitTrace(p.traceCh, id, pc, terminated, notification)
+	emitTrace(p.traceCh, id, terminated, updated, notification)
 
 	return nil
-}
-
-func emitTrace(
-	traceCh chan platforms.Trace,
-	id uint,
-	pc int,
-	terminated bool,
-	notification platforms.PlatformNotification,
-) {
-	if traceCh == nil {
-		log.Printf(
-			"platform: trace channel not initialized so dropping trace for isolate %d",
-			id,
-		)
-		return
-	}
-
-	select {
-	case traceCh <- platforms.Trace{
-		Isolate:    uint64(id),
-		Key:        notification.Notify.Key(),
-		PC:         pc,
-		Arrival:    notification.Arrival,
-		Terminated: terminated,
-	}:
-	default:
-		log.Printf("platform: trace channel full so dropping trace for isolate %d", id)
-	}
 }
 
 func (p Postgres) GetVar(name string, var_ string) (any, error) {
@@ -257,10 +231,6 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 
 	value, err := platforms.GetVarNoPanic(ctx, var_)
 	if err != nil {
-		if varErr, ok := err.(*platforms.PlatformVarDoesNotExistError); ok {
-			return nil, varErr
-		}
-
 		return nil, err
 	}
 
@@ -332,6 +302,189 @@ func (p Postgres) Listen(
 	go server(httpServer, shutdownCtx)
 
 	return platformCh, nil
+}
+
+type targetMatchRow struct {
+	Target    uint   `db:"id"`
+	Index     int    `db:"idx"`
+	EventsSer []byte `db:"events"`
+	PC        int    `db:"pc"`
+	Tick      int    `db:"tick"`
+	Program   string `db:"program"`
+	CtxSer    []byte `db:"context"`
+}
+
+type targetMatch struct {
+	target  uint
+	index   uint
+	pc      int
+	tick    int
+	program string
+	ctx     platforms.Context
+}
+
+func (p Postgres) serveRequest(
+	platformCh chan platforms.PlatformNotification,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response, err := io.ReadAll(r.Body)
+	if err != nil {
+		log.Printf("platform: unable to read incoming request: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	defer r.Body.Close()
+
+	key := r.URL.Path
+	if r.URL.RawQuery != "" {
+		key = key + "?" + r.URL.RawQuery
+	}
+
+	matches, err := p.target(key)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
+		return platforms.HttpListenEventNotify{
+			Targ:     match.target,
+			Idx:      match.index,
+			Url:      key,
+			Response: response,
+			Err:      "",
+		}
+	})
+
+	w.WriteHeader(http.StatusOK)
+}
+
+func (p Postgres) serveResponse(
+	platformCh chan platforms.PlatformNotification,
+	url string,
+	response []byte,
+	responseErr string,
+) {
+	key := url
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("platform: unable to get matches for response: %v", err)
+		return
+	}
+
+	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
+		return platforms.HttpListenEventNotify{
+			Targ:     match.target,
+			Idx:      match.index,
+			Url:      key,
+			Response: response,
+			Err:      responseErr,
+		}
+	})
+}
+
+func (p Postgres) serveTimer(
+	platformCh chan platforms.PlatformNotification,
+	id string,
+) {
+	key := id
+
+	matches, err := p.target(key)
+	if err != nil {
+		log.Printf("platform: unable to get matches for expiring timer: %v", err)
+		return
+	}
+
+	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
+		return platforms.TimerEventNotify{
+			Targ: match.target,
+			Idx:  match.index,
+			Id:   id,
+		}
+	})
+}
+
+func (p Postgres) target(key string) ([]targetMatch, error) {
+	rows, err := fetchMany(p.pool, `
+		SELECT
+			isolates.id,
+			idx - 1 AS idx,
+			isolates.events,
+			isolates.pc,
+			isolates.tick,
+			isolates.program,
+			isolates.context
+		FROM isolates
+		CROSS JOIN LATERAL generate_subscripts(isolates.subscribed, 1) AS idx
+		WHERE status = 'awaiting'
+			AND $1 = ANY(await)
+			AND isolates.subscribed[idx] = true
+			AND isolates.lock[idx] = false
+	`, pgx.RowToStructByName[targetMatchRow], key)
+	if err != nil {
+		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", key, err)
+		return nil, err
+	}
+
+	matches := []targetMatch{}
+
+	for _, row := range rows {
+		ctx, err := platform_internal.DeserCtx(row.CtxSer)
+		if err != nil {
+			log.Printf("platform: unable to deserialize context for isolate %d: %v",
+				row.Target, err)
+			continue
+		}
+
+		matches = append(
+			matches,
+			targetMatch{
+				target:  row.Target,
+				index:   uint(row.Index),
+				pc:      row.PC,
+				tick:    row.Tick,
+				program: row.Program,
+				ctx:     ctx,
+			},
+		)
+	}
+
+	return matches, nil
+}
+
+func notify(
+	matches []targetMatch,
+	platformCh chan platforms.PlatformNotification,
+	createNotify func(targetMatch) platforms.EventNotify,
+) {
+	var wg sync.WaitGroup
+	wg.Add(len(matches))
+
+	for _, match := range matches {
+		notifyEvent := createNotify(match)
+
+		ack := func(err error) {
+			defer wg.Done()
+			if err != nil {
+				log.Printf("worker: %v", err)
+			}
+		}
+
+		platformCh <- platforms.PlatformNotification{
+			Ack:     ack,
+			Notify:  notifyEvent,
+			ID:      match.target,
+			PC:      match.pc,
+			Tick:    match.tick,
+			Program: match.program,
+			Ctx:     match.ctx,
+			Arrival: time.Now().UTC().UnixMilli(),
+		}
+	}
+
+	wg.Wait()
 }
 
 type pollUpdateRow struct {
@@ -473,7 +626,6 @@ func subscribe(
 	pool *pgxpool.Pool,
 ) {
 	subscribed := true
-	lock := false
 
 	if timerEvent, ok := upd.event.(platforms.TimerEvent); ok {
 		subscribed = createTimer(
@@ -490,11 +642,11 @@ func subscribe(
 
 	count, err := update(pool, `
 		UPDATE isolates
-		SET subscribed[$2] = $3, lock[$2] = $4
+		SET subscribed[$2] = $3, lock[$2] = FALSE
 		WHERE id = $1
 			AND lock[$2] = TRUE
 			AND subscribed[$2] = FALSE
-	`, upd.id, upd.idx+1, subscribed, lock)
+	`, upd.id, upd.idx+1, subscribed)
 	if err != nil {
 		log.Printf(
 			"platform: unable to subscribe to event for isolate %d index %d: %v",
@@ -526,7 +678,6 @@ func createTimer(
 		INSERT INTO timers (id, expire, fired)
 		VALUES ($1, $2, false)
 	`, event.Id, event.Expire)
-
 	if err != nil {
 		log.Printf(
 			"platform: unable to create timer for isolate %d event index %d: %v",
@@ -561,7 +712,6 @@ func createRequest(
 		INSERT INTO requests (url, request, received)
 		VALUES ($1, $2, false)
 	`, event.Url, requestSer)
-
 	if err != nil {
 		log.Printf(
 			"platform: unable to create request for isolate %d event index %d: %v",
@@ -811,196 +961,33 @@ func makeRequest(
 	return pendingResp{Response: response}
 }
 
-type targetMatchRow struct {
-	Target    uint   `db:"id"`
-	Index     int    `db:"idx"`
-	EventsSer []byte `db:"events"`
-	PC        int    `db:"pc"`
-	Tick      int    `db:"tick"`
-	Program   string `db:"program"`
-	CtxSer    []byte `db:"context"`
-}
-
-type targetMatch struct {
-	target  uint
-	index   uint
-	pc      int
-	tick    int
-	program string
-	ctx     platforms.Context
-}
-
-func (p Postgres) serveRequest(
-	platformCh chan platforms.PlatformNotification,
-	w http.ResponseWriter,
-	r *http.Request,
+func emitTrace(
+	traceCh chan platforms.Trace,
+	id uint,
+	terminated bool,
+	updated int64,
+	notification platforms.PlatformNotification,
 ) {
-	response, err := io.ReadAll(r.Body)
-	if err != nil {
-		log.Printf("platform: unable to read incoming request: %v", err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	defer r.Body.Close()
-
-	key := r.URL.Path
-	if r.URL.RawQuery != "" {
-		key = key + "?" + r.URL.RawQuery
-	}
-
-	matches, err := p.target(key)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+	if traceCh == nil {
+		log.Printf(
+			"platform: trace channel not initialized so dropping trace for isolate %d",
+			id,
+		)
 		return
 	}
 
-	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
-		return platforms.HttpListenEventNotify{
-			Targ:     match.target,
-			Idx:      match.index,
-			Url:      key,
-			Response: response,
-			Err:      "",
-		}
-	})
-
-	w.WriteHeader(http.StatusOK)
-}
-
-func (p Postgres) serveResponse(
-	platformCh chan platforms.PlatformNotification,
-	url string,
-	response []byte,
-	responseErr string,
-) {
-	key := url
-
-	matches, err := p.target(key)
-	if err != nil {
-		log.Printf("platform: unable to get matches for response: %v", err)
-		return
+	select {
+	case traceCh <- platforms.Trace{
+		Isolate:    id,
+		Key:        notification.Notify.Key(),
+		PC:         notification.PC,
+		Arrival:    notification.Arrival,
+		Updated:    updated,
+		Terminated: terminated,
+	}:
+	default:
+		log.Printf("platform: trace channel full so dropping trace for isolate %d", id)
 	}
-
-	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
-		return platforms.HttpListenEventNotify{
-			Targ:     match.target,
-			Idx:      match.index,
-			Url:      key,
-			Response: response,
-			Err:      responseErr,
-		}
-	})
-}
-
-func (p Postgres) serveTimer(
-	platformCh chan platforms.PlatformNotification,
-	id string,
-) {
-	key := id
-
-	matches, err := p.target(key)
-	if err != nil {
-		log.Printf("platform: unable to get matches for expiring timer: %v", err)
-		return
-	}
-
-	notify(matches, platformCh, func(match targetMatch) platforms.EventNotify {
-		return platforms.TimerEventNotify{
-			Targ: match.target,
-			Idx:  match.index,
-			Id:   id,
-		}
-	})
-}
-
-func (p Postgres) target(key string) ([]targetMatch, error) {
-	rows, err := fetchMany(p.pool, `
-		SELECT
-			isolates.id,
-			idx - 1 AS idx,
-			isolates.events,
-			isolates.pc,
-			isolates.tick,
-			isolates.program,
-			isolates.context
-		FROM isolates
-		CROSS JOIN LATERAL generate_subscripts(isolates.subscribed, 1) AS idx
-		WHERE status = 'awaiting'
-			AND $1 = ANY(await)
-			AND isolates.subscribed[idx] = true
-			AND isolates.lock[idx] = false
-	`, pgx.RowToStructByName[targetMatchRow], key)
-	if err != nil {
-		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", key, err)
-		return nil, err
-	}
-
-	matches := []targetMatch{}
-
-	for _, row := range rows {
-		ctx, err := platform_internal.DeserCtx(row.CtxSer)
-		if err != nil {
-			log.Printf("platform: unable to deserialize context for isolate %d: %v",
-				row.Target, err)
-			continue
-		}
-
-		events, err := platform_internal.DeserEvents(row.EventsSer)
-		if err != nil {
-			log.Printf("platform: unable to deserialize events for isolate %d: %v",
-				row.Target, err)
-			continue
-		}
-
-		if row.Index < len(events) && events[row.Index].Key() == key {
-			matches = append(
-				matches,
-				targetMatch{
-					target:  row.Target,
-					index:   uint(row.Index),
-					pc:      row.PC,
-					tick:    row.Tick,
-					program: row.Program,
-					ctx:     ctx,
-				},
-			)
-		}
-	}
-
-	return matches, nil
-}
-
-func notify(
-	matches []targetMatch,
-	platformCh chan platforms.PlatformNotification,
-	createNotify func(targetMatch) platforms.EventNotify,
-) {
-	var wg sync.WaitGroup
-	wg.Add(len(matches))
-
-	for _, match := range matches {
-		notifyEvent := createNotify(match)
-
-		ack := func(err error) {
-			defer wg.Done()
-			if err != nil {
-				log.Printf("worker: %v", err)
-			}
-		}
-
-		platformCh <- platforms.PlatformNotification{
-			Ack:     ack,
-			Notify:  notifyEvent,
-			ID:      match.target,
-			PC:      match.pc,
-			Tick:    match.tick,
-			Program: match.program,
-			Ctx:     match.ctx,
-			Arrival: uint64(time.Now().UTC().UnixMilli()),
-		}
-	}
-
-	wg.Wait()
 }
 
 func tracer(
@@ -1009,12 +996,10 @@ func tracer(
 	shutdownCtx context.Context,
 ) {
 	sendTrace := func(trace platforms.Trace) {
-		updated := uint64(time.Now().UTC().UnixMilli())
 		count, err := update(pool, `
 			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
 			VALUES ($1, $2, $3, $4, $5, $6)
-		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, updated, trace.Terminated)
-
+		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, trace.Updated, trace.Terminated)
 		if err != nil {
 			log.Printf(
 				"platform: unable to write trace for isolate %d: %v",
