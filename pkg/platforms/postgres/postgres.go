@@ -99,7 +99,7 @@ func (p Postgres) Create(
 
 	errSer := platform_internal.SerErr(isolate_err)
 
-	status, _ := getStatus(events, isolate_err)
+	status, _ := platform_internal.GetStatus(events, isolate_err)
 
 	id, exists, err := fetchOneUintBool(p.pool, `
 		WITH insert_attempt AS (
@@ -162,7 +162,7 @@ func (p Postgres) Update(
 
 	errSer := platform_internal.SerErr(isolate_err)
 
-	status, terminated := getStatus(events, isolate_err)
+	status, terminated := platform_internal.GetStatus(events, isolate_err)
 
 	count, err := update(p.pool, `
 		UPDATE isolates
@@ -1042,25 +1042,4 @@ func tracer(
 			sendTrace(trace)
 		}
 	}
-}
-
-func getStatus(await []platforms.Event, isolate_err error) (string, bool) {
-	if len(await) > 0 {
-		return "awaiting", false
-	}
-
-	if isolate_err != nil {
-		return "error", true
-	}
-
-	return "done", true
-}
-
-func keys(events []platforms.Event) []string {
-	keys := make([]string, len(events))
-	for i, event := range events {
-		keys[i] = event.Key()
-	}
-
-	return keys
 }
