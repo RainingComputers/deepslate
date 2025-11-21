@@ -310,7 +310,7 @@ func (p Postgres) Listen(
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		p.receiveRequest(platformCh, w, r)
+		p.handleRequest(platformCh, w, r)
 	})
 
 	timerHandler := func(id string) { p.handleTimer(platformCh, id) }
@@ -726,7 +726,7 @@ func handleTimer(pool *pgxpool.Pool, id string, handler func(id string)) {
 	}
 }
 
-func (p Postgres) receiveRequest(
+func (p Postgres) handleRequest(
 	platformCh chan platforms.PlatformNotification,
 	w http.ResponseWriter,
 	r *http.Request,
