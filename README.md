@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="logo_dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="logo.svg">
-  <img alt="Deepslate Logo" src="logo.svg" width="192px">
+  <img alt="Deepslate Logo" src="logo.svg" width="128px">
 </picture>
 
 # Deepslate
