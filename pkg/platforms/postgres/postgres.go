@@ -369,7 +369,7 @@ func poller(
 		}
 
 		for _, update := range updates {
-			subscribe(update, p.pool, platformCh)
+			go subscribe(update, p.pool, platformCh)
 		}
 	}
 
@@ -482,10 +482,10 @@ func subscribe(
 ) {
 	subscribed := true
 	lock := false
-	var eventNotify platforms.EventNotify
+	var notify platforms.EventNotify
 
 	if timerEvent, ok := upd.event.(platforms.TimerEvent); ok {
-		subscribed, eventNotify = createTimer(
+		subscribed, notify = createTimer(
 			timerEvent,
 			upd.id,
 			upd.idx,
@@ -494,29 +494,9 @@ func subscribe(
 	}
 
 	if httpRequestEvent, ok := upd.event.(platforms.HttpRequestEvent); ok {
-		subscribed, eventNotify = makeRequest(httpRequestEvent, upd.id, upd.idx)
+		subscribed, notify = makeRequest(httpRequestEvent, upd.id, upd.idx)
 	}
 
-	if eventNotify != nil {
-		ack := func(err error) {
-			if err != nil {
-				log.Printf("worker: %v", err)
-			}
-		}
-
-		platformCh <- platforms.PlatformNotification{
-			Ack:     ack,
-			Notify:  eventNotify,
-			ID:      upd.id,
-			PC:      upd.pc,
-			Tick:    upd.tick,
-			Program: upd.program,
-			Arrival: uint64(time.Now().UTC().UnixMilli()),
-			Ctx:     upd.ctx,
-		}
-	}
-
-	// TODO: wait for ack, then update subscribed only if ack successful
 	count, err := update(pool, `
 		UPDATE isolates
 		SET subscribed[$2] = $3, lock[$2] = $4
@@ -540,8 +520,41 @@ func subscribe(
 			upd.id,
 			upd.idx,
 		)
+		return
 	}
 
+	if notify != nil {
+		notifySync(upd, platformCh, notify)
+	}
+}
+
+func notifySync(
+	upd pollUpdate,
+	platformCh chan platforms.PlatformNotification,
+	notify platforms.EventNotify,
+) {
+	var wg sync.WaitGroup
+	wg.Add(1)
+
+	ack := func(err error) {
+		defer wg.Done()
+		if err != nil {
+			log.Printf("worker: %v", err)
+		}
+	}
+
+	platformCh <- platforms.PlatformNotification{
+		Ack:     ack,
+		Notify:  notify,
+		ID:      upd.id,
+		PC:      upd.pc,
+		Tick:    upd.tick,
+		Program: upd.program,
+		Arrival: uint64(time.Now().UTC().UnixMilli()),
+		Ctx:     upd.ctx,
+	}
+
+	wg.Wait()
 }
 
 func createTimer(
@@ -665,12 +678,13 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 			SELECT id
 			FROM timers
 			WHERE fired = false
+				AND lock = false
 				AND expire <= $1
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2
 		)
 		UPDATE timers
-		SET fired = true
+		SET lock = true
 		FROM to_fire
 		WHERE timers.id = to_fire.id
 		RETURNING timers.id
@@ -681,8 +695,7 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 		}
 
 		for _, id := range ids {
-			// TODO: timers should only be considers fired if notify succeeds
-			handler(id)
+			go handleTimer(p.pool, id, handler)
 		}
 	}
 
@@ -697,6 +710,19 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 		main()
 
 		time.Sleep(time.Duration(p.timerRes) * time.Millisecond)
+	}
+}
+
+func handleTimer(pool *pgxpool.Pool, id string, handler func(id string)) {
+	handler(id)
+
+	_, err := pool.Exec(context.Background(), `
+		UPDATE timers
+		SET lock = false, fired = true
+		WHERE id = $1
+	`, id)
+	if err != nil {
+		log.Printf("platform: unable to release timer lock: %v", err)
 	}
 }
 
@@ -845,7 +871,6 @@ func notify(
 		}
 	}
 
-	// TODO: does this need a timeout?
 	wg.Wait()
 }
 
