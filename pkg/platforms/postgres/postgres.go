@@ -537,7 +537,7 @@ func subscribe(
 			PC:      upd.pc,
 			Tick:    upd.tick,
 			Program: upd.program,
-			Arrival: uint64(time.Now().UnixMilli()),
+			Arrival: uint64(time.Now().UTC().UnixMilli()),
 			Ctx:     upd.ctx,
 		}
 	}
@@ -657,7 +657,7 @@ func server(
 
 func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 	main := func() {
-		currentTime := time.Now().UnixMilli()
+		currentTime := time.Now().UTC().UnixMilli()
 
 		ids, err := fetchMany(p.pool, `
 		WITH to_fire AS (
@@ -839,7 +839,7 @@ func notify(
 			Tick:    match.tick,
 			Program: match.program,
 			Ctx:     match.ctx,
-			Arrival: uint64(time.Now().UnixMilli()),
+			Arrival: uint64(time.Now().UTC().UnixMilli()),
 		}
 	}
 
@@ -852,7 +852,7 @@ func tracer(
 	shutdownCtx context.Context,
 ) {
 	sendTrace := func(trace platforms.Trace) {
-		updated := uint64(time.Now().UnixMilli())
+		updated := uint64(time.Now().UTC().UnixMilli())
 		count, err := update(pool, `
 			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
 			VALUES ($1, $2, $3, $4, $5, $6)

@@ -73,12 +73,8 @@ func ArithmeticExpressions() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (4)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("n", (5)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (false)) }),
-		du.Sync(func(ctx du.Context) {
-			ctx.SetVar("_", (((du.GetVar[int](ctx, "x")) + (du.GetVar[int](ctx, "y")))))
-		}),
-		du.Sync(func(ctx du.Context) {
-			ctx.SetVar("_", (((du.GetVar[int](ctx, "a")) * (du.GetVar[int](ctx, "b")))))
-		}),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((du.GetVar[int](ctx, "x")) + (du.GetVar[int](ctx, "y"))))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((du.GetVar[int](ctx, "a")) * (du.GetVar[int](ctx, "b"))))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((du.GetVar[int](ctx, "n")) % (2)))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ((!(du.GetVar[bool](ctx, "flag"))))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "n"))) }),
@@ -113,13 +109,7 @@ func SliceLiterals() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
-		du.Sync(func(ctx du.Context) {
-			ctx.SetVar("_", ([]int{
-				du.GetVar[int](ctx, "x"),
-				du.GetVar[int](ctx, "y"),
-				42,
-			}))
-		}),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{du.GetVar[int](ctx, "x"), du.GetVar[int](ctx, "y"), 42})) }),
 	))
 }
 `,

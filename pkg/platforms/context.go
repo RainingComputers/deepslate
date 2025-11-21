@@ -18,7 +18,7 @@ func (c Context) GenKey() string {
 }
 
 func (c Context) MillisNow() int64 {
-	return time.Now().UnixMilli()
+	return time.Now().UTC().UnixMilli()
 }
 
 func (c Context) SetVar(name string, value any) {
