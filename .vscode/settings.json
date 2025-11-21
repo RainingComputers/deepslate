@@ -16,7 +16,9 @@
         "isolatename",
         "isready",
         "itype",
+        "msgpack",
         "mypackage",
+        "nctx",
         "nextval",
         "pgxpool",
         "Rabbitmq",
@@ -27,6 +29,7 @@
         "testcontainers",
         "testdb",
         "testpass",
+        "uninter",
         "unmarshal"
     ],
     "python.defaultInterpreterPath": "./.venv/bin/python"

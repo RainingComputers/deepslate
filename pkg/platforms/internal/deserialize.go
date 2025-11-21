@@ -1,29 +1,27 @@
 package platform_internal
 
 import (
-	"bytes"
-	"encoding/gob"
-
 	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-func DeserCtx(ctxSer []byte) (platforms.NormContext, error) {
-	vars := make(map[string]any)
+func DeserCtx(ctxSer []byte) (platforms.Context, error) {
+	var nctx NormContext
+
 	if len(ctxSer) > 0 {
-		buf := bytes.NewReader(ctxSer)
-		dec := gob.NewDecoder(buf)
-		err := dec.Decode(&vars)
+		err := msgpack.Unmarshal(ctxSer, &nctx)
 		if err != nil {
-			return platforms.NormContext{}, &platforms.PlatformError{
+			return platforms.Context{}, &platforms.PlatformError{
 				Message: "unable to deserialize context",
 				Err:     err,
 			}
 		}
 	}
 
-	return platforms.NormContext{Vars: vars}, nil
+	ctx := uninterContext(nctx)
+
+	return ctx, nil
 }
 
 func DeserEvents(eventsSer []byte) ([]platforms.Event, error) {

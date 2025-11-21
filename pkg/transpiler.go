@@ -105,6 +105,10 @@ func params(ctx *transpileContext, node []ParamNode) (string, error) {
 func type_(node TypeNode) (string, error) {
 	switch typeNode := node.(type) {
 	case *BasicTypeNode:
+		if typeNode.Name == "error" {
+			return "*string", nil
+		}
+
 		return typeNode.Name, nil
 	case *ChanTypeNode:
 		return "", &TranspileError{
@@ -292,8 +296,8 @@ func zeroVal(typ string) string {
 		return "\"\""
 	case "bool":
 		return "false"
-	case "error":
-		return "error(nil)"
+	case "*string":
+		return "(*string)(nil)"
 	default:
 		return "nil"
 	}
@@ -813,6 +817,19 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return binaryOp(xStr, node.Op, yStr), "time.Duration", nil
 	}
 
+	isNilComparison := (xType == "nil" && strings.HasPrefix(yType, "*")) ||
+		(yType == "nil" && strings.HasPrefix(xType, "*"))
+
+	if (node.Op == "==" || node.Op == "!=") && isNilComparison {
+		if xType == "nil" {
+			xStr = fmt.Sprintf("(%s)(%s)", yType, xStr)
+		} else {
+			yStr = fmt.Sprintf("(%s)(%s)", xType, yStr)
+		}
+
+		return binaryOp(xStr, node.Op, yStr), "bool", nil
+	}
+
 	if xType != yType {
 		return "", "", &TranspileError{
 			Message: fmt.Sprintf(
@@ -893,9 +910,9 @@ func callExprMaybeTuple(
 	}
 
 	funcRetTypes := map[string][]string{
-		"HttpListen":    {"[]byte", "error"},
-		"HttpRequest":   {"[]byte", "error"},
-		"JsonUnmarshal": {"[]int", "error"},
+		"HttpListen":    {"[]byte", "*string"},
+		"HttpRequest":   {"[]byte", "*string"},
+		"JsonUnmarshal": {"[]int", "*string"},
 	}
 
 	argTypes, ok := funcArgTypes[node.Fun]
@@ -937,7 +954,7 @@ func jsonMarshal(
 
 	valueArg := funcLit("any", valueExpr)
 
-	retTypes := []string{"[]byte", "error"}
+	retTypes := []string{"[]byte", "*string"}
 	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
 
 	args := []string{valueArg, retFunc(retVarNames, retTypes)}
@@ -975,7 +992,7 @@ func jsonUnmarshal(
 
 	dataArg := funcLit("[]byte", dataExpr)
 
-	retTypes := []string{targetType, "error"}
+	retTypes := []string{targetType, "*string"}
 	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
 
 	args := []string{dataArg, retFunc(retVarNames, retTypes)}

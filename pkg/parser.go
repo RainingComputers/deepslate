@@ -356,7 +356,7 @@ func (p *Parser) parseIdentType() (TypeNode, error) {
 	}
 
 	isBasicType := name == "int" || name == "bool" || name == "string" ||
-		name == "float" || name == "float64" || name == "byte"
+		name == "float" || name == "float64" || name == "byte" || name == "error"
 
 	if isBasicType {
 		return &BasicTypeNode{

@@ -10,7 +10,7 @@
 <decls> ::= <decl> <decls> | <empty>
 <decl> ::= <func_decl>
 
-<type> ::= "int" | "bool" | "string" | "float64" | "byte" | "chan" <type> | "[" "]" <type> | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | <ident>
+<type> ::= "int" | "bool" | "string" | "float64" | "byte" | "error" | "chan" <type> | "[" "]" <type> | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | <ident>
 
 <type_tuple> ::= "(" <type_list> ")"
 <type_list> ::= <type> | <type> "," <type_list>

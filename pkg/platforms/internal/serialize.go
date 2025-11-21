@@ -1,18 +1,18 @@
 package platform_internal
 
 import (
-	"bytes"
-	"encoding/gob"
-
 	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
 )
 
-func SerCtx(ctx platforms.NormContext) ([]byte, error) {
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	err := enc.Encode(ctx.Vars)
+func SerCtx(ctx platforms.Context) ([]byte, error) {
+	nctx, err := interContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := msgpack.Marshal(nctx)
 	if err != nil {
 		return nil, &platforms.PlatformError{
 			Message: "unable to serialize context",
@@ -20,7 +20,7 @@ func SerCtx(ctx platforms.NormContext) ([]byte, error) {
 		}
 	}
 
-	return buf.Bytes(), nil
+	return data, nil
 }
 
 func SerEvents(events []platforms.Event) ([]byte, error) {

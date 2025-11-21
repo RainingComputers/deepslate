@@ -60,16 +60,16 @@ func NewPostgres(
 	}, nil
 }
 
-func (p Postgres) Allocate() (uint, platforms.NormContext, error) {
+func (p Postgres) Allocate() (uint, platforms.Context, error) {
 	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
 	if err != nil {
-		return 0, platforms.NormContext{}, &platforms.PlatformError{
+		return 0, platforms.Context{}, &platforms.PlatformError{
 			Message: "unable to allocate isolate ID",
 			Err:     err,
 		}
 	}
 
-	ctx := platforms.NormContext{Vars: make(map[string]any)}
+	ctx := platforms.Context{Vars: make(map[string]any)}
 
 	return id, ctx, nil
 }
@@ -82,7 +82,7 @@ func (p Postgres) Create(
 	name string,
 	program string,
 	allocid uint,
-	ctx platforms.NormContext,
+	ctx platforms.Context,
 ) (uint, bool, error) {
 	await := keys(events)
 
@@ -136,7 +136,7 @@ func (p Postgres) Update(
 	next_tick int,
 	events []platforms.Event,
 	isolate_err error,
-	ctx platforms.NormContext,
+	ctx platforms.Context,
 ) error {
 	id := notification.ID
 	curr_tick := notification.Tick
@@ -254,12 +254,14 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		return nil, err
 	}
 
-	value := ctx.GetVar(var_)
-	if value == nil {
-		return nil, &platforms.PlatformVarDoesNotExistError{
-			IsolateName: name,
-			VarName:     var_,
+	value, err := platforms.GetVarNoPanic(ctx, var_)
+	if err != nil {
+		if varErr, ok := err.(*platforms.PlatformVarDoesNotExistError); ok {
+			varErr.IsolateName = name
+			return nil, varErr
 		}
+
+		return nil, err
 	}
 
 	return value, nil
@@ -353,7 +355,7 @@ type pollUpdate struct {
 	pc      int
 	tick    int
 	program string
-	ctx     platforms.NormContext
+	ctx     platforms.Context
 }
 
 func poller(
@@ -628,7 +630,7 @@ type targetMatch struct {
 	pc      int
 	tick    int
 	program string
-	ctx     platforms.NormContext
+	ctx     platforms.Context
 }
 
 func server(

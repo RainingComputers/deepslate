@@ -144,23 +144,35 @@ func HttpRequestTest() {
 	var responseData []byte
 	var err error
 	var status string = ""
+	var success bool = false
+	var fail bool = false
 
 	responseData, err = HttpRequest("GET", "http://localhost:18766/health", nil, nil)
 	status, err = JsonUnmarshal[string](responseData)
+
+	if err == nil {
+		success = true
+	}
+
+	if err != nil {
+		fail = true
+	}
 }
 `,
 			steps: []workerTestStep{
 				{
 					sleep: 500 * time.Millisecond,
 					wantVars: map[string]any{
-						"status": "healthy",
+						"status":  "healthy",
+						"success": true,
+						"fail":    false,
 					},
 				},
 			},
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
-					PC:         9,
+					PC:         19,
 					Terminated: true,
 				},
 			},

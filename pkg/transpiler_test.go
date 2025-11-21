@@ -34,8 +34,8 @@ func BasicStatements() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (42)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (5)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
-		du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", (ctx.GetVar("y").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
+		du.Ret(func(ctx du.Context) { ctx.SetVar("__return__", (du.GetVar[int](ctx, "y"))) }),
 	))
 }
 `,
@@ -73,11 +73,15 @@ func ArithmeticExpressions() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (4)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("n", (5)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (false)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("x").(int)) + (ctx.GetVar("y").(int))))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("a").(int)) * (ctx.GetVar("b").(int))))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((ctx.GetVar("n").(int)) % (2)))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ((!(ctx.GetVar("flag").(bool))))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("n").(int))) }),
+		du.Sync(func(ctx du.Context) {
+			ctx.SetVar("_", (((du.GetVar[int](ctx, "x")) + (du.GetVar[int](ctx, "y")))))
+		}),
+		du.Sync(func(ctx du.Context) {
+			ctx.SetVar("_", (((du.GetVar[int](ctx, "a")) * (du.GetVar[int](ctx, "b")))))
+		}),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (((du.GetVar[int](ctx, "n")) % (2)))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ((!(du.GetVar[bool](ctx, "flag"))))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "n"))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (42)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ("hello")) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (true)) }),
@@ -109,7 +113,13 @@ func SliceLiterals() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", ([]int{ctx.GetVar("x").(int), ctx.GetVar("y").(int), 42})) }),
+		du.Sync(func(ctx du.Context) {
+			ctx.SetVar("_", ([]int{
+				du.GetVar[int](ctx, "x"),
+				du.GetVar[int](ctx, "y"),
+				42,
+			}))
+		}),
 	))
 }
 `,
@@ -135,15 +145,15 @@ import (
 func EffectFunctions() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (nil)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (error(nil))) }),
-		du.HttpListen(func(ctx du.Context) string { return "GET" }, func(ctx du.Context) string { return "http://example.com" }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_20_0__").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_20_1__")))) }),
-		du.HttpRequest(func(ctx du.Context) string { return "POST" }, func(ctx du.Context) string { return "http://api.com" }, func(ctx du.Context) map[string]string { return nil }, func(ctx du.Context) []byte { return ctx.GetVar("data").([]byte) }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (ctx.GetVar("__return_34_0__").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_34_1__")))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("data").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.ErrCast(ctx.GetVar("err")))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		du.HttpListen(func(ctx du.Context) string { return "GET" }, func(ctx du.Context) string { return "http://example.com" }, func(ctx du.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (du.GetVar[[]byte](ctx, "__return_20_0__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.GetError(ctx, "__return_20_1__"))) }),
+		du.HttpRequest(func(ctx du.Context) string { return "POST" }, func(ctx du.Context) string { return "http://api.com" }, func(ctx du.Context) map[string]string { return nil }, func(ctx du.Context) []byte { return du.GetVar[[]byte](ctx, "data") }, func(ctx du.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("data", (du.GetVar[[]byte](ctx, "__return_34_0__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.GetError(ctx, "__return_34_1__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[[]byte](ctx, "data"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetError(ctx, "err"))) }),
 		du.Sleep(func(ctx du.Context) time.Duration { return ((5) * (time.Second)) }),
 	))
 }
@@ -173,17 +183,17 @@ func JsonOperations() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("data", ([]int{1, 2, 3})) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("bytes", (nil)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (error(nil))) }),
-		du.JsonMarshal(func(ctx du.Context) any { return ctx.GetVar("data").([]int) }, func(ctx du.Context, value0 []byte, value1 error) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("bytes", (ctx.GetVar("__return_36_0__").([]byte))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_36_1__")))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("bytes").([]byte))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		du.JsonMarshal(func(ctx du.Context) any { return du.GetVar[[]int](ctx, "data") }, func(ctx du.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("bytes", (du.GetVar[[]byte](ctx, "__return_36_0__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.GetError(ctx, "__return_36_1__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[[]byte](ctx, "bytes"))) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("numbers", (nil)) }),
-		du.JsonUnmarshal[[]int](func(ctx du.Context) []byte { return ctx.GetVar("bytes").([]byte) }, func(ctx du.Context, value0 []int, value1 error) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("numbers", (ctx.GetVar("__return_52_0__").([]int))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.ErrCast(ctx.GetVar("__return_52_1__")))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("numbers").([]int))) }),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.ErrCast(ctx.GetVar("err")))) }),
+		du.JsonUnmarshal[[]int](func(ctx du.Context) []byte { return du.GetVar[[]byte](ctx, "bytes") }, func(ctx du.Context, value0 []int, value1 *string) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("numbers", (du.GetVar[[]int](ctx, "__return_52_0__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("err", (du.GetError(ctx, "__return_52_1__"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[[]int](ctx, "numbers"))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetError(ctx, "err"))) }),
 	))
 }
 `,
@@ -209,10 +219,10 @@ func IfWithoutElse() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (true)) }),
-		du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+		du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "flag") }, du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
 		), du.Body(du.Pass())),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -240,12 +250,12 @@ func IfWithElse() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("flag", (true)) }),
-		du.If(func(ctx du.Context) bool { return ctx.GetVar("flag").(bool) }, du.Body(
+		du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "flag") }, du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
 		), du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 		)),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -277,16 +287,16 @@ func IfElseIf() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("a", (true)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (false)) }),
-		du.If(func(ctx du.Context) bool { return ctx.GetVar("a").(bool) }, du.Body(
+		du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "a") }, du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
 		), du.Body(
-			du.If(func(ctx du.Context) bool { return ctx.GetVar("b").(bool) }, du.Body(
+			du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "b") }, du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 			), du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -318,14 +328,14 @@ func NestedIf() du.ProgramBlock {
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("a", (true)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("b", (false)) }),
-		du.If(func(ctx du.Context) bool { return ctx.GetVar("a").(bool) }, du.Body(
-			du.If(func(ctx du.Context) bool { return ctx.GetVar("b").(bool) }, du.Body(
+		du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "a") }, du.Body(
+			du.If(func(ctx du.Context) bool { return du.GetVar[bool](ctx, "b") }, du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
 			), du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 			)),
 		), du.Body(du.Pass())),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -354,16 +364,16 @@ import (
 func SwitchStatement() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
-		du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, du.Body(
+		du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "x")) == (1)) }, du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("x", (20)) }),
 		), du.Body(
-			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, du.Body(
+			du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "x")) == (2)) }, du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 			), du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -397,20 +407,20 @@ func NestedSwitch() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (10)) }),
 		du.Sync(func(ctx du.Context) { ctx.SetVar("y", (20)) }),
-		du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (1)) }, du.Body(
-			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("y").(int)) == (10)) }, du.Body(
+		du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "x")) == (1)) }, du.Body(
+			du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "y")) == (10)) }, du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (100)) }),
 			), du.Body(
-				du.If(func(ctx du.Context) bool { return ((ctx.GetVar("y").(int)) == (20)) }, du.Body(
+				du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "y")) == (20)) }, du.Body(
 					du.Sync(func(ctx du.Context) { ctx.SetVar("x", (200)) }),
 				), du.Body(du.Pass())),
 			)),
 		), du.Body(
-			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) == (2)) }, du.Body(
+			du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "x")) == (2)) }, du.Body(
 				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (30)) }),
 			), du.Body(du.Pass())),
 		)),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -435,12 +445,12 @@ func ForWithCondition() du.ProgramBlock {
 	return du.Program(du.Body(
 		du.Sync(func(ctx du.Context) { ctx.SetVar("x", (0)) }),
 		du.BodyLabeled("__label_13__",
-			du.If(func(ctx du.Context) bool { return ((ctx.GetVar("x").(int)) < (3)) }, du.Body(
-				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (((ctx.GetVar("x").(int)) + (1)))) }),
+			du.If(func(ctx du.Context) bool { return ((du.GetVar[int](ctx, "x")) < (3)) }, du.Body(
+				du.Sync(func(ctx du.Context) { ctx.SetVar("x", (((du.GetVar[int](ctx, "x")) + (1)))) }),
 				du.Goto("__label_13__"),
 			), du.Body(du.Pass())),
 		),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("x").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "x"))) }),
 	))
 }
 `,
@@ -469,14 +479,14 @@ func RangeSingleVar() du.ProgramBlock {
 		du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
 			du.BodyLabeled("__label_29__",
-				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("i").(int))))) }),
-					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+				du.If(func(ctx du.Context) bool { return (du.GetVar[int](ctx, "i") < len(du.GetVar[[]int](ctx, "nums"))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((du.GetVar[int](ctx, "sum")) + (du.GetVar[int](ctx, "i"))))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((du.GetVar[int](ctx, "i") + 1))) }),
 					du.Goto("__label_29__"),
 				), du.Body(du.Pass())),
 			),
 		),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "sum"))) }),
 	))
 }
 `,
@@ -506,16 +516,16 @@ func RangeTwoVars() du.ProgramBlock {
 		du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
 			du.BodyLabeled("__label_29__",
-				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("nums").([]int))) }, du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("v", (ctx.GetVar("nums").([]int)[ctx.GetVar("i").(int)])) }),
-					du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
-					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("v").(int))))) }),
-					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+				du.If(func(ctx du.Context) bool { return (du.GetVar[int](ctx, "i") < len(du.GetVar[[]int](ctx, "nums"))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("v", (du.GetVar[[]int](ctx, "nums")[du.GetVar[int](ctx, "i")])) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "i"))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((du.GetVar[int](ctx, "sum")) + (du.GetVar[int](ctx, "v"))))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((du.GetVar[int](ctx, "i") + 1))) }),
 					du.Goto("__label_29__"),
 				), du.Body(du.Pass())),
 			),
 		),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "sum"))) }),
 	))
 }
 `,
@@ -548,27 +558,27 @@ func NestedRangeLoops() du.ProgramBlock {
 		du.Body(
 			du.Sync(func(ctx du.Context) { ctx.SetVar("i", (0)) }),
 			du.BodyLabeled("__label_45__",
-				du.If(func(ctx du.Context) bool { return (ctx.GetVar("i").(int) < len(ctx.GetVar("grid").([][]int))) }, du.Body(
-					du.Sync(func(ctx du.Context) { ctx.SetVar("row", (ctx.GetVar("grid").([][]int)[ctx.GetVar("i").(int)])) }),
+				du.If(func(ctx du.Context) bool { return (du.GetVar[int](ctx, "i") < len(du.GetVar[[][]int](ctx, "grid"))) }, du.Body(
+					du.Sync(func(ctx du.Context) { ctx.SetVar("row", (du.GetVar[[][]int](ctx, "grid")[du.GetVar[int](ctx, "i")])) }),
 					du.Body(
 						du.Sync(func(ctx du.Context) { ctx.SetVar("j", (0)) }),
 						du.BodyLabeled("__label_53__",
-							du.If(func(ctx du.Context) bool { return (ctx.GetVar("j").(int) < len(ctx.GetVar("row").([]int))) }, du.Body(
-								du.Sync(func(ctx du.Context) { ctx.SetVar("val", (ctx.GetVar("row").([]int)[ctx.GetVar("j").(int)])) }),
-								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("i").(int))) }),
-								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("j").(int))) }),
-								du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((ctx.GetVar("sum").(int)) + (ctx.GetVar("val").(int))))) }),
-								du.Sync(func(ctx du.Context) { ctx.SetVar("j", ((ctx.GetVar("j").(int) + 1))) }),
+							du.If(func(ctx du.Context) bool { return (du.GetVar[int](ctx, "j") < len(du.GetVar[[]int](ctx, "row"))) }, du.Body(
+								du.Sync(func(ctx du.Context) { ctx.SetVar("val", (du.GetVar[[]int](ctx, "row")[du.GetVar[int](ctx, "j")])) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "i"))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "j"))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("sum", (((du.GetVar[int](ctx, "sum")) + (du.GetVar[int](ctx, "val"))))) }),
+								du.Sync(func(ctx du.Context) { ctx.SetVar("j", ((du.GetVar[int](ctx, "j") + 1))) }),
 								du.Goto("__label_53__"),
 							), du.Body(du.Pass())),
 						),
 					),
-					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((ctx.GetVar("i").(int) + 1))) }),
+					du.Sync(func(ctx du.Context) { ctx.SetVar("i", ((du.GetVar[int](ctx, "i") + 1))) }),
 					du.Goto("__label_45__"),
 				), du.Body(du.Pass())),
 			),
 		),
-		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (ctx.GetVar("sum").(int))) }),
+		du.Sync(func(ctx du.Context) { ctx.SetVar("_", (du.GetVar[int](ctx, "sum"))) }),
 	))
 }
 `,

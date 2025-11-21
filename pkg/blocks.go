@@ -6,24 +6,15 @@ import (
 	"time"
 
 	"github.com/RainingComputers/dupher/pkg/platforms"
-	"github.com/google/uuid"
 )
 
-type Context struct {
-	Vars map[string]any
-}
+type Context = platforms.Context
 
-func (c Context) SetVar(name string, value any) {
-	c.Vars[name] = value
+func GetVar[T any](c Context, name string) T {
+	return platforms.GetVar[T](c, name)
 }
-func (c Context) GetVar(name string) any {
-	return c.Vars[name]
-}
-func (c Context) GenKey() string {
-	return uuid.Must(uuid.NewV7()).String()
-}
-func (c Context) MillisNow() int64 {
-	return time.Now().UnixMilli()
+func GetError(c Context, name string) *string {
+	return platforms.GetError(c, name)
 }
 
 type StartFunc = func(ctx Context) (platforms.Event, error)
@@ -89,18 +80,10 @@ func Program(body Block) ProgramBlock {
 	return ProgramBlock{body: body}
 }
 
-func ErrCast(v any) error {
-	if v == nil {
-		return nil
-	}
-
-	return v.(error)
-}
-
 func HttpListen(
 	method func(Context) string,
 	url func(Context) string,
-	ret func(Context, []byte, error),
+	ret func(Context, []byte, *string),
 ) AwaitBlock {
 	return Await(func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpListenEvent{
@@ -114,7 +97,7 @@ func HttpListen(
 		}
 
 		if httpNotify.Err != "" {
-			ret(ctx, nil, errors.New(httpNotify.Err))
+			ret(ctx, nil, &httpNotify.Err)
 			return nil
 		}
 
@@ -128,7 +111,7 @@ func HttpRequest(
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
-	ret func(Context, []byte, error),
+	ret func(Context, []byte, *string),
 ) AwaitBlock {
 	return Await(func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpRequestEvent{
@@ -144,7 +127,7 @@ func HttpRequest(
 		}
 
 		if httpNotify.Err != "" {
-			ret(ctx, nil, errors.New(httpNotify.Err))
+			ret(ctx, nil, &httpNotify.Err)
 			return nil
 		}
 
@@ -175,23 +158,37 @@ func Sleep(duration func(Context) time.Duration) AwaitBlock {
 
 func JsonMarshal(
 	value func(Context) any,
-	ret func(Context, []byte, error),
+	ret func(Context, []byte, *string),
 ) SyncBlock {
 	return Sync(func(ctx Context) {
 		v := value(ctx)
 		bytes, err := json.Marshal(v)
-		ret(ctx, bytes, err)
+
+		var errPtr *string
+		if err != nil {
+			errMsg := err.Error()
+			errPtr = &errMsg
+		}
+
+		ret(ctx, bytes, errPtr)
 	})
 }
 
 func JsonUnmarshal[T any](
 	data func(Context) []byte,
-	ret func(Context, T, error),
+	ret func(Context, T, *string),
 ) SyncBlock {
 	return Sync(func(ctx Context) {
 		bytes := data(ctx)
 		var result T
 		err := json.Unmarshal(bytes, &result)
-		ret(ctx, result, err)
+
+		var errPtr *string
+		if err != nil {
+			errMsg := err.Error()
+			errPtr = &errMsg
+		}
+
+		ret(ctx, result, errPtr)
 	})
 }

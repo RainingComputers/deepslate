@@ -150,11 +150,11 @@ func funcCall(funcName string, args []string) string {
 }
 
 func getVar(name string, typ string) string {
-	if typ == "error" {
-		return fmt.Sprintf("du.ErrCast(ctx.GetVar(\"%s\"))", name)
+	if typ == "*string" {
+		return fmt.Sprintf("du.GetError(ctx, \"%s\")", name)
 	}
 
-	return fmt.Sprintf("ctx.GetVar(\"%s\").(%s)", name, typ)
+	return fmt.Sprintf("du.GetVar[%s](ctx, \"%s\")", typ, name)
 }
 
 func setVar(name string, value string) string {

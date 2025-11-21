@@ -1320,7 +1320,7 @@ func TestAllTypes(t *testing.T) {
 			want: &dupher.TupleTypeNode{
 				Types: []dupher.TypeNode{
 					&dupher.SliceTypeNode{Elem: &dupher.BasicTypeNode{Name: "byte"}},
-					&dupher.UserTypeNode{Name: "error"},
+					&dupher.BasicTypeNode{Name: "error"},
 					&dupher.BasicTypeNode{Name: "bool"},
 				},
 			},

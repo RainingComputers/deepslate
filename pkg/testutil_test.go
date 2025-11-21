@@ -322,7 +322,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if step.wantVars != nil {
 			for key, want := range step.wantVars {
-				got := ctx.GetVar(key)
+				got := ctx.Vars[key]
 				if got != want {
 					t.Errorf(
 						"step %d: var %s mismatch: got %v, want %v",

@@ -31,7 +31,7 @@ func TestIsolate(t *testing.T) {
 			prog: dupher.Program(dupher.Body(
 				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", true) }),
 				dupher.If(
-					func(ctx dupher.Context) bool { return ctx.GetVar("flag").(bool) },
+					func(ctx dupher.Context) bool { return dupher.GetVar[bool](ctx, "flag") },
 					dupher.Body(
 						dupher.Sync(
 							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
@@ -61,7 +61,7 @@ func TestIsolate(t *testing.T) {
 			prog: dupher.Program(dupher.Body(
 				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", false) }),
 				dupher.If(
-					func(ctx dupher.Context) bool { return ctx.GetVar("flag").(bool) },
+					func(ctx dupher.Context) bool { return platforms.GetVar[bool](ctx, "flag") },
 					dupher.Body(
 						dupher.Sync(
 							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
@@ -245,7 +245,7 @@ func TestIsolate(t *testing.T) {
 						func(ctx dupher.Context) time.Duration { return 100 * time.Millisecond },
 					),
 					dupher.Sync(func(ctx dupher.Context) {
-						ctx.SetVar("counter", ctx.GetVar("counter").(int)+1)
+						ctx.SetVar("counter", dupher.GetVar[int](ctx, "counter")+1)
 					}),
 					dupher.Goto("loop"),
 				),
