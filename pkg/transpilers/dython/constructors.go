@@ -189,7 +189,7 @@ func argsList(
 			return nil, nil, err
 		}
 
-		if argType != "none" && argType != argTypes[i] {
+		if argType != "None" && argType != argTypes[i] {
 			return nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
@@ -200,10 +200,6 @@ func argsList(
 				),
 				Node: &node,
 			}
-		}
-
-		if argType == "none" && strings.HasPrefix(argTypes[i], "dict[") {
-			argNodeStr = "{}"
 		}
 
 		args = append(args, funcLit(argTypes[i], argNodeStr))

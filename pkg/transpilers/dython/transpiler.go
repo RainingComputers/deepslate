@@ -656,7 +656,7 @@ func exprTuple(ctx *transpileContext, node ExprNode) ([]string, []string, error)
 
 func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
 	if node.Name == "None" {
-		return "None", "none", nil
+		return "None", "None", nil
 	}
 
 	varType, exists := ctx.varTypes[node.Name]
