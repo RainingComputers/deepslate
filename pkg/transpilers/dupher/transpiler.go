@@ -36,18 +36,6 @@ func packageDecl(node PackageDeclNode) string {
 	return package_(node.Name)
 }
 
-func imports(node ImportDeclNode) string {
-	res := "import (\n"
-
-	for _, spec := range node.Specs {
-		res += importSpec(spec)
-	}
-
-	res += ")\n"
-
-	return res
-}
-
 func decl(node DeclNode) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:

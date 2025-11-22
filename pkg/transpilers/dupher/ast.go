@@ -1,8 +1,6 @@
 package dupher
 
-type Node interface {
-	Loc() (int, int, int)
-}
+import "github.com/RainingComputers/deepslate/pkg/transpilers"
 
 type ProgramNode struct {
 	PackageDecl *PackageDeclNode
@@ -40,7 +38,7 @@ func (i ImportDeclNode) Loc() (int, int, int) {
 }
 
 type DeclNode interface {
-	Node
+	transpilers.Node
 	declNode()
 }
 
@@ -60,7 +58,7 @@ func (f FuncDeclNode) Loc() (int, int, int) {
 func (f FuncDeclNode) declNode() {}
 
 type TypeNode interface {
-	Node
+	transpilers.Node
 	typeNode()
 }
 
@@ -148,7 +146,7 @@ func (b BlockNode) Loc() (int, int, int) {
 }
 
 type StmtNode interface {
-	Node
+	transpilers.Node
 	stmtNode()
 }
 
@@ -372,7 +370,7 @@ func (s SelectCaseNode) Loc() (int, int, int) {
 }
 
 type ChanOpNode interface {
-	Node
+	transpilers.Node
 	chanOpNode()
 }
 
@@ -415,7 +413,7 @@ func (c ChanRecvAssignOpNode) Loc() (int, int, int) {
 func (c ChanRecvAssignOpNode) chanOpNode() {}
 
 type ExprNode interface {
-	Node
+	transpilers.Node
 	exprNode()
 }
 

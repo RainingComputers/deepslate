@@ -34,20 +34,20 @@ type transpileErrorTestCase struct {
 }
 
 type testCase interface {
-	parseTestCase | transpileTestCase | transpileErrorTestCase
+	getName() string
 }
+
+func (tc parseTestCase) getName() string          { return tc.name }
+func (tc transpileTestCase) getName() string      { return tc.name }
+func (tc transpileErrorTestCase) getName() string { return tc.name }
 
 func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {
 	for _, tt := range tests {
-		t.Run(any(tt).(interface{ getName() string }).getName(), func(t *testing.T) {
+		t.Run(tt.getName(), func(t *testing.T) {
 			testFunc(t, tt)
 		})
 	}
 }
-
-func (t parseTestCase) getName() string          { return t.name }
-func (t transpileTestCase) getName() string      { return t.name }
-func (t transpileErrorTestCase) getName() string { return t.name }
 
 func runParserTest(
 	t *testing.T,
@@ -71,53 +71,50 @@ func runParserTest(
 
 		parseErr, ok := err.(*transpilers.ParseError)
 		if !ok {
-			t.Errorf("expected ParseError, got %T", err)
+			t.Errorf("expected parse error but got %T", err)
 			return
 		}
 
 		if tt.wantErrMsg != "" &&
 			!strings.Contains(parseErr.Message, tt.wantErrMsg) {
 			t.Errorf(
-				"expected error message to contain %q, got %q",
-				tt.wantErrMsg,
+				"error message = %q, want containing %q",
 				parseErr.Message,
+				tt.wantErrMsg,
 			)
-			return
 		}
 
 		if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
-			t.Errorf("expected error line %d, got %d", tt.wantErrLine, parseErr.Line)
-			return
+			t.Errorf("error line = %d, want %d", parseErr.Line, tt.wantErrLine)
 		}
 
 		if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
-			t.Errorf("expected error column %d, got %d", tt.wantErrCol, parseErr.Column)
-			return
+			t.Errorf("error column = %d, want %d", parseErr.Column, tt.wantErrCol)
 		}
 
 		return
 	}
 
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("parse error = %v", err)
 	}
 
-	if tt.want == nil {
-		// No want specified, just checking for successful parse
-		return
-	}
-
-	var actual any = got
+	var actual any
 	if unwrap != nil {
 		actual = unwrap(got)
+	} else {
+		actual = got
 	}
 
-	if !deepEqual(actual, tt.want) {
+	if tt.want != nil && !isEqualWant(actual, tt.want) {
 		t.Errorf("got %v, want %v", actual, tt.want)
 	}
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
+	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
+	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
+
 	tokens := dupher.Tokenize(tt.input)
 	got_ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
@@ -148,7 +145,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 
 	transpileErr, ok := err.(*transpilers.TranspileError)
 	if !ok {
-		t.Fatalf("expected TranspileError but got %T: %v", err, err)
+		t.Fatalf("expected transpile error but got %T: %v", err, err)
 	}
 
 	if !strings.Contains(transpileErr.Message, tt.expectedError) {
@@ -158,39 +155,6 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 			transpileErr.Message,
 		)
 	}
-}
-
-func deepEqual(a, b any) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch av := a.(type) {
-	case transpilers.Node:
-		if bv, ok := b.(transpilers.Node); ok {
-			return dupher.IsEqualNode(av, bv)
-		}
-
-	case []dupher.StmtNode:
-		if bv, ok := b.([]dupher.StmtNode); ok {
-			if len(av) != len(bv) {
-				return false
-			}
-
-			for i := range av {
-				if !dupher.IsEqualNode(av[i], bv[i]) {
-					return false
-				}
-			}
-
-			return true
-		}
-	}
-	return false
 }
 
 func validateGoSyntax(t *testing.T, code string, testName string) {
@@ -255,4 +219,37 @@ func stubOutput() string {
 	content = strings.Replace(content, "package deepslate", "", 1)
 
 	return "\n" + content + "\nfunc main() {}\n\n"
+}
+
+func isEqualWant(a, b any) bool {
+	if a == nil && b == nil {
+		return true
+	}
+
+	if a == nil || b == nil {
+		return false
+	}
+
+	switch av := a.(type) {
+	case transpilers.Node:
+		if bv, ok := b.(transpilers.Node); ok {
+			return dupher.IsEqualNode(av, bv)
+		}
+
+	case []dupher.StmtNode:
+		if bv, ok := b.([]dupher.StmtNode); ok {
+			if len(av) != len(bv) {
+				return false
+			}
+
+			for i := range av {
+				if !dupher.IsEqualNode(av[i], bv[i]) {
+					return false
+				}
+			}
+
+			return true
+		}
+	}
+	return false
 }

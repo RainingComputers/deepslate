@@ -92,10 +92,6 @@ func package_(name string) string {
 	return fmt.Sprintf("package %s\n", name)
 }
 
-func importSpec(spec string) string {
-	return fmt.Sprintf("\t\"%s\"\n", spec)
-}
-
 func dupherImport() string {
 	return "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n)\n"
 }

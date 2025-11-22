@@ -71,7 +71,7 @@ func runParserTest(
 
 		parseErr, ok := err.(*transpilers.ParseError)
 		if !ok {
-			t.Errorf("expected ParseError, got %T", err)
+			t.Errorf("expected parse error but got %T", err)
 			return
 		}
 
@@ -113,7 +113,7 @@ func runParserTest(
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	if tt.want != "" {
-		validatePythonSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
+		validatePythonSyntax(t, tt.want, tt.name+" want")
 	}
 
 	tokens := py.Tokenize(tt.input)
@@ -146,7 +146,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 
 	transpileErr, ok := err.(*transpilers.TranspileError)
 	if !ok {
-		t.Fatalf("expected TranspileError but got %T: %v", err, err)
+		t.Fatalf("expected transpile error but got %T: %v", err, err)
 	}
 
 	if !strings.Contains(transpileErr.Message, tt.expectedError) {
@@ -171,46 +171,16 @@ func validatePythonSyntax(t *testing.T, code string, testName string) {
 		t.Fatalf("failed to write to temp file for %s: %v", testName, err)
 	}
 
-	tempFile.Close()
-
 	compCmd := exec.Command("python3", "-m", "py_compile", tempFile.Name())
 	compOutput, err := compCmd.CombinedOutput()
 	if err != nil {
-		t.Errorf(
-			"python compilation failed for %s:\n%s",
-			testName,
-			string(compOutput),
-		)
+		t.Errorf("python compilation failed for %s:\n%s", testName, string(compOutput))
 	}
 
 	pycacheDir := filepath.Join(filepath.Dir(tempFile.Name()), "__pycache__")
 	os.RemoveAll(pycacheDir)
 }
 
-func addStub(code string, stub string) string {
-	if strings.Contains(code, "from deepslate") {
-		return strings.Replace(code, "\n", "\n"+stub, 1)
-	} else {
-		return stub + code
-	}
-}
-
-func stubOutput() string {
-	wd, err := os.Getwd()
-	if err != nil {
-		panic(err)
-	}
-	root := filepath.Dir(filepath.Dir(wd))
-
-	blocksPath := filepath.Join(root, "deepslate/blocks.py")
-	data, err := os.ReadFile(blocksPath)
-	if err != nil {
-		return "\nimport sys\nsys.path.insert(0, '" + root + "')\n\n"
-	}
-
-	content := string(data)
-	return "\n" + content + "\n\n"
-}
 
 func isEqualWant(a, b any) bool {
 	if a == nil && b == nil {

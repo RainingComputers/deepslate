@@ -79,7 +79,7 @@ func (p Postgres) Create(
 	pc int,
 	tick int,
 	events []platforms.Event,
-	isolate_err error,
+	isolateErr error,
 	name string,
 	program string,
 	allocid uint,
@@ -97,9 +97,9 @@ func (p Postgres) Create(
 		return 0, false, err
 	}
 
-	errSer := platform_internal.SerErr(isolate_err)
+	errSer := platform_internal.SerErr(isolateErr)
 
-	status, _ := platform_internal.GetStatus(events, isolate_err)
+	status, _ := platform_internal.GetStatus(events, isolateErr)
 
 	id, exists, err := fetchOneUintBool(p.pool, `
 		WITH insert_attempt AS (
@@ -134,15 +134,15 @@ func (p Postgres) Create(
 func (p Postgres) Update(
 	notification platforms.PlatformNotification,
 	pc int,
-	next_tick int,
+	nextTick int,
 	events []platforms.Event,
-	isolate_err error,
+	isolateErr error,
 	ctx platforms.Context,
 ) error {
 	id := notification.ID
-	curr_tick := notification.Tick
+	currTick := notification.Tick
 
-	if next_tick <= curr_tick {
+	if nextTick <= currTick {
 		return &platforms.PlatformError{
 			Message: fmt.Sprintf("tick went backwards for isolate %d", id),
 		}
@@ -160,9 +160,9 @@ func (p Postgres) Update(
 		return err
 	}
 
-	errSer := platform_internal.SerErr(isolate_err)
+	errSer := platform_internal.SerErr(isolateErr)
 
-	status, terminated := platform_internal.GetStatus(events, isolate_err)
+	status, terminated := platform_internal.GetStatus(events, isolateErr)
 
 	updated := time.Now().UTC().UnixMilli()
 
@@ -184,7 +184,7 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND status = 'awaiting'
 			AND false = ANY(lock)
-	`, id, curr_tick, next_tick, pc, await, eventsSer,
+	`, id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer)
 	if err != nil {
 		return &platforms.PlatformError{
@@ -930,7 +930,7 @@ func makeRequest(
 	req, err := http.NewRequest(method, url, bytes.NewReader(data))
 	if err != nil {
 		log.Printf(
-			"platform: unable to make request for url %s: %v",
+			"platform: unable to construct request for url %s: %v",
 			url,
 			err,
 		)
