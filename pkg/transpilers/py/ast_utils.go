@@ -1,6 +1,8 @@
 package py
 
-func IsEqualNode(a, b Node) bool {
+import "github.com/RainingComputers/deepslate/pkg/transpilers"
+
+func IsEqualNode(a, b transpilers.Node) bool {
 	if a == nil && b == nil {
 		return true
 	}

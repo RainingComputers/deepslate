@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 type transpileContext struct {
@@ -37,7 +37,7 @@ func decl(node DeclNode) (string, error) {
 	case *FuncDeclNode:
 		return funcDecl(*declNode)
 	default:
-		return "", &dupher.TranspileError{
+		return "", &transpilers.TranspileError{
 			Message: "unexpected DeclNode type",
 			Node:    node,
 		}
@@ -93,7 +93,7 @@ func type_(node TypeNode) (string, error) {
 	case *BasicTypeNode:
 		return typeNode.Name, nil
 	case *QueueTypeNode:
-		return "", &dupher.TranspileError{
+		return "", &transpilers.TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
@@ -119,7 +119,7 @@ func type_(node TypeNode) (string, error) {
 	case *UserTypeNode:
 		return typeNode.Name, nil
 	default:
-		return "", &dupher.TranspileError{
+		return "", &transpilers.TranspileError{
 			Message: "unexpected TypeNode type",
 			Node:    node,
 		}
@@ -193,12 +193,12 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 		return nil
 	case *CreateTaskStmtNode:
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: "spawning tasks not implemented",
 			Node:    node,
 		}
 	case *QueuePutStmtNode:
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
@@ -219,7 +219,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *ReturnTupleStmtNode:
 		return returnTuple(ctx, *n)
 	default:
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("unexpected statement type: %T", node),
 			Node:    node,
 		}
@@ -245,7 +245,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	}
 
 	if varType != initType {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
 				varType,
@@ -283,7 +283,7 @@ func assign(ctx *transpileContext, node AssignStmtNode) error {
 	}
 
 	if rhsType == "" {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
@@ -302,14 +302,14 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 	}
 
 	if len(rhsType) == 0 {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: "rhs has no value",
 			Node:    &node,
 		}
 	}
 
 	if len(rhsType) != len(node.Lhs) {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"values count %d on lhs does not match values count %d on rhs",
 				len(node.Lhs),
@@ -334,7 +334,7 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 	}
 
 	if ctx.retType != "" && retType != ctx.retType {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
@@ -364,7 +364,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 
 	retType := strings.Join(retTypes, ",")
 	if ctx.retType != "" && retType != ctx.retType {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
@@ -389,7 +389,7 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 	}
 
 	if condType != "bool" {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on expression does not match expected type bool for conditions",
 				condType,
@@ -454,7 +454,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		}
 
 		if caseExprType != tagType {
-			return &dupher.TranspileError{
+			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s for case does not match type %s on match expression",
 					caseExprType,
@@ -498,7 +498,7 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	}
 
 	if !strings.HasPrefix(rangeExprType, "list[") {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("for loop requires list type, got %s", rangeExprType),
 			Node:    &node,
 		}
@@ -565,7 +565,7 @@ func whileStmt(ctx *transpileContext, node WhileStmtNode, depth int) error {
 	}
 
 	if condType != "bool" {
-		return &dupher.TranspileError{
+		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on expression does not match expected type bool for conditions",
 				condType,
@@ -604,34 +604,34 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *CallExprNode:
 		return callExpr(ctx, *n)
 	case *AwaitExprNode:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "await expressions not yet implemented",
 			Node:    node,
 		}
 	case *QueueExprNode:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
 	case *QueueGetNode:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "channels not implemented",
 			Node:    node,
 		}
 	case *JsonMarshalNode:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "json_marshal requires tuple assignment",
 			Node:    node,
 		}
 	case *JsonUnmarshalNode:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "json_unmarshal requires tuple assignment",
 			Node:    node,
 		}
 	case *ListLiteralNode:
 		return listLiteral(ctx, *n)
 	default:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "unexpected ExprNode type",
 			Node:    node,
 		}
@@ -647,7 +647,7 @@ func exprTuple(ctx *transpileContext, node ExprNode) ([]string, []string, error)
 	case *JsonUnmarshalNode:
 		return jsonUnmarshal(ctx, *n)
 	default:
-		return nil, nil, &dupher.TranspileError{
+		return nil, nil, &transpilers.TranspileError{
 			Message: "expected function call or json operation with tuple return type",
 			Node:    node,
 		}
@@ -661,7 +661,7 @@ func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
 
 	varType, exists := ctx.varTypes[node.Name]
 	if !exists {
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "symbol does not exist",
 			Node:    &node,
 		}
@@ -684,7 +684,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 		}
 		return "False", "bool", nil
 	default:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "unexpected literal type",
 			Node:    &node,
 		}
@@ -703,7 +703,7 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 	}
 
 	if xType != yType {
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
 				xType,
@@ -718,7 +718,7 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return binaryOp(xStr, node.Op, yStr), "bool", nil
 	case "and", "or":
 		if xType != "bool" {
-			return "", "", &dupher.TranspileError{
+			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf("operator %s requires bool operands", node.Op),
 				Node:    &node,
 			}
@@ -726,14 +726,14 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return binaryOp(xStr, node.Op, yStr), "bool", nil
 	case "+", "-", "*", "/", "%":
 		if xType != "int" && xType != "float" {
-			return "", "", &dupher.TranspileError{
+			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf("operator %s requires numeric operands", node.Op),
 				Node:    &node,
 			}
 		}
 		return binaryOp(xStr, node.Op, yStr), xType, nil
 	default:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf("unexpected operator: %s", node.Op),
 			Node:    &node,
 		}
@@ -749,7 +749,7 @@ func unaryExpr(ctx *transpileContext, node UnaryExprNode) (string, string, error
 	switch node.Op {
 	case "not":
 		if xType != "bool" {
-			return "", "", &dupher.TranspileError{
+			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf("type %s cannot be used with operator not", xType),
 				Node:    &node,
 			}
@@ -757,14 +757,14 @@ func unaryExpr(ctx *transpileContext, node UnaryExprNode) (string, string, error
 		return unaryOp("not ", xStr), "bool", nil
 	case "-":
 		if xType != "int" && xType != "float" {
-			return "", "", &dupher.TranspileError{
+			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf("type %s cannot be used with operator -", xType),
 				Node:    &node,
 			}
 		}
 		return unaryOp("-", xStr), xType, nil
 	default:
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf("unexpected unary operator: %s", node.Op),
 			Node:    &node,
 		}
@@ -782,7 +782,7 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	}
 
 	if len(exprs) != 1 {
-		return "", "", &dupher.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "expected non tuple value",
 			Node:    &node,
 		}
@@ -810,7 +810,7 @@ func callExprMaybeTuple(
 
 	argTypes, ok := funcArgTypes[node.Fun]
 	if !ok {
-		return nil, nil, &dupher.TranspileError{
+		return nil, nil, &transpilers.TranspileError{
 			Message: "function calls not implemented",
 			Node:    &node,
 		}
@@ -871,7 +871,7 @@ func jsonUnmarshal(
 	}
 
 	if dataType != "bytes" {
-		return nil, nil, &dupher.TranspileError{
+		return nil, nil, &transpilers.TranspileError{
 			Message: fmt.Sprintf("json_unmarshal expects bytes but got %s", dataType),
 			Node:    &node,
 		}
@@ -916,7 +916,7 @@ func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, e
 		if i == 0 {
 			elemType = eType
 		} else if eType != elemType {
-			return "", "", &dupher.TranspileError{
+			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s on element does not match list type %s",
 					eType,

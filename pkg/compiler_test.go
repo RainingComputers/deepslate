@@ -1,139 +1,151 @@
-package dupher_test
+package deepslate_test
 
 import (
 	"testing"
 
-	"github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func TestCompiler(t *testing.T) {
 	tests := []compilerTestCase{
 		{
 			name:       "empty program",
-			prog:       dupher.Program(dupher.Body()),
-			wantInstrs: []dupher.Instruction{},
+			prog:       deepslate.Program(deepslate.Body()),
+			wantInstrs: []deepslate.Instruction{},
 		},
 		{
 			name: "multiple sync blocks",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) {}),
-				dupher.Sync(func(ctx dupher.Context) {}),
-				dupher.Sync(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(func(ctx deepslate.Context) {}),
+				deepslate.Sync(func(ctx deepslate.Context) {}),
+				deepslate.Sync(func(ctx deepslate.Context) {}),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
 			},
 		},
 		{
 			name: "ret block",
-			prog: dupher.Program(dupher.Body(
-				dupher.Ret(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Ret(func(ctx deepslate.Context) {}),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Exit{},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Exit{},
 			},
 		},
 		{
 			name: "pass block",
-			prog: dupher.Program(dupher.Body(
-				dupher.Pass(),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Pass(),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Nop{},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Nop{},
 			},
 		},
 		{
 			name: "if block without else",
-			prog: dupher.Program(dupher.Body(
-				dupher.If(func(ctx dupher.Context) bool { return true }, dupher.Body(
-					dupher.Sync(func(ctx dupher.Context) {}),
-				), dupher.Body(dupher.Pass())),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.If(
+					func(ctx deepslate.Context) bool { return true },
+					deepslate.Body(
+						deepslate.Sync(func(ctx deepslate.Context) {}),
+					),
+					deepslate.Body(deepslate.Pass()),
+				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   3,
 				},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 4},
-				dupher.Nop{},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 4},
+				deepslate.Nop{},
 			},
 		},
 		{
 			name: "if block with else",
-			prog: dupher.Program(dupher.Body(
-				dupher.If(func(ctx dupher.Context) bool { return true }, dupher.Body(
-					dupher.Sync(func(ctx dupher.Context) {}),
-				), dupher.Body(
-					dupher.Sync(func(ctx dupher.Context) {}),
-				)),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.If(
+					func(ctx deepslate.Context) bool { return true },
+					deepslate.Body(
+						deepslate.Sync(func(ctx deepslate.Context) {}),
+					),
+					deepslate.Body(
+						deepslate.Sync(func(ctx deepslate.Context) {}),
+					),
+				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   3,
 				},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 4},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 4},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
 			},
 		},
 		{
 			name: "nested if blocks",
-			prog: dupher.Program(dupher.Body(
-				dupher.If(func(ctx dupher.Context) bool { return true }, dupher.Body(
-					dupher.If(
-						func(ctx dupher.Context) bool { return false },
-						dupher.Body(
-							dupher.Sync(func(ctx dupher.Context) {}),
-						),
-						dupher.Body(
-							dupher.Sync(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.If(
+					func(ctx deepslate.Context) bool { return true },
+					deepslate.Body(
+						deepslate.If(
+							func(ctx deepslate.Context) bool { return false },
+							deepslate.Body(
+								deepslate.Sync(func(ctx deepslate.Context) {}),
+							),
+							deepslate.Body(
+								deepslate.Sync(func(ctx deepslate.Context) {}),
+							),
 						),
 					),
-				), dupher.Body(dupher.Pass())),
+					deepslate.Body(deepslate.Pass()),
+				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   6,
 				},
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return false },
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return false },
 					No:   4,
 				},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 5},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 7},
-				dupher.Nop{},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 5},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 7},
+				deepslate.Nop{},
 			},
 		},
 		{
 			name: "await block",
-			prog: dupher.Program(dupher.Body(
-				dupher.Await(
-					func(ctx dupher.Context) (platforms.Event, error) {
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Await(
+					func(ctx deepslate.Context) (platforms.Event, error) {
 						return nil, nil
 					},
-					func(ctx dupher.Context, notify platforms.EventNotify) error {
+					func(ctx deepslate.Context, notify platforms.EventNotify) error {
 						return nil
 					},
 				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Select{
-					Start: []dupher.StartFunc{
-						func(ctx dupher.Context) (platforms.Event, error) {
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Select{
+					Start: []deepslate.StartFunc{
+						func(ctx deepslate.Context) (platforms.Event, error) {
 							return nil, nil
 						},
 					},
-					Trigger: []dupher.TriggerFunc{
-						func(ctx dupher.Context, notify platforms.EventNotify) error {
+					Trigger: []deepslate.TriggerFunc{
+						func(ctx deepslate.Context, notify platforms.EventNotify) error {
 							return nil
 						},
 					},
@@ -142,137 +154,137 @@ func TestCompiler(t *testing.T) {
 		},
 		{
 			name: "labeled block with goto",
-			prog: dupher.Program(dupher.Body(
-				dupher.BodyLabeled("loop",
-					dupher.Sync(func(ctx dupher.Context) {}),
-					dupher.Goto("loop"),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.BodyLabeled("loop",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
+					deepslate.Goto("loop"),
 				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 0},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "labeled block with forward goto",
-			prog: dupher.Program(dupher.Body(
-				dupher.Goto("end"),
-				dupher.Sync(func(ctx dupher.Context) {}),
-				dupher.BodyLabeled("end",
-					dupher.Sync(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Goto("end"),
+				deepslate.Sync(func(ctx deepslate.Context) {}),
+				deepslate.BodyLabeled("end",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
 				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Jump{Loc: 2},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Jump{Loc: 2},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
 			},
 		},
 		{
 			name: "multiple labels",
-			prog: dupher.Program(dupher.Body(
-				dupher.BodyLabeled("start",
-					dupher.Sync(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.BodyLabeled("start",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
 				),
-				dupher.BodyLabeled("middle",
-					dupher.Sync(func(ctx dupher.Context) {}),
+				deepslate.BodyLabeled("middle",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
 				),
-				dupher.BodyLabeled("end",
-					dupher.Sync(func(ctx dupher.Context) {}),
+				deepslate.BodyLabeled("end",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
 				),
-				dupher.Goto("start"),
+				deepslate.Goto("start"),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 0},
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 0},
 			},
 		},
 		{
 			name: "nested if with goto and labels",
-			prog: dupher.Program(dupher.Body(
-				dupher.BodyLabeled("start",
-					dupher.Sync(func(ctx dupher.Context) {}),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.BodyLabeled("start",
+					deepslate.Sync(func(ctx deepslate.Context) {}),
 				),
-				dupher.If(
-					func(ctx dupher.Context) bool { return true },
-					dupher.Body(
-						dupher.If(
-							func(ctx dupher.Context) bool { return true },
-							dupher.Body(
-								dupher.Sync(func(ctx dupher.Context) {}),
-								dupher.Goto("increment"),
+				deepslate.If(
+					func(ctx deepslate.Context) bool { return true },
+					deepslate.Body(
+						deepslate.If(
+							func(ctx deepslate.Context) bool { return true },
+							deepslate.Body(
+								deepslate.Sync(func(ctx deepslate.Context) {}),
+								deepslate.Goto("increment"),
 							),
-							dupher.Body(
-								dupher.If(
-									func(ctx dupher.Context) bool { return true },
-									dupher.Body(
-										dupher.Sync(
-											func(ctx dupher.Context) {},
+							deepslate.Body(
+								deepslate.If(
+									func(ctx deepslate.Context) bool { return true },
+									deepslate.Body(
+										deepslate.Sync(
+											func(ctx deepslate.Context) {},
 										),
-										dupher.Goto("increment"),
+										deepslate.Goto("increment"),
 									),
-									dupher.Body(
-										dupher.Sync(
-											func(ctx dupher.Context) {},
+									deepslate.Body(
+										deepslate.Sync(
+											func(ctx deepslate.Context) {},
 										),
-										dupher.Goto("increment"),
+										deepslate.Goto("increment"),
 									),
 								),
 							),
 						),
 					),
-					dupher.Body(
-						dupher.Goto("end"),
+					deepslate.Body(
+						deepslate.Goto("end"),
 					),
 				),
-				dupher.BodyLabeled(
+				deepslate.BodyLabeled(
 					"increment",
-					dupher.Sync(
-						func(ctx dupher.Context) {},
+					deepslate.Sync(
+						func(ctx deepslate.Context) {},
 					),
-					dupher.Goto("start"),
+					deepslate.Goto("start"),
 				),
-				dupher.BodyLabeled(
+				deepslate.BodyLabeled(
 					"end",
-					dupher.Ret(
-						func(ctx dupher.Context) {},
+					deepslate.Ret(
+						func(ctx deepslate.Context) {},
 					),
 				),
 			)),
-			wantInstrs: []dupher.Instruction{
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+			wantInstrs: []deepslate.Instruction{
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   13,
 				},
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   6,
 				},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 14},
-				dupher.Jump{Loc: 12},
-				dupher.Branch{
-					Pred: func(ctx dupher.Context) bool { return true },
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 14},
+				deepslate.Jump{Loc: 12},
+				deepslate.Branch{
+					Pred: func(ctx deepslate.Context) bool { return true },
 					No:   10,
 				},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 14},
-				dupher.Jump{Loc: 12},
-				dupher.Step{Stmt: func(ctx dupher.Context) {}},
-				dupher.Jump{Loc: 14},
-				dupher.Jump{Loc: 14},
-				dupher.Jump{Loc: 16},
-				dupher.Step{
-					Stmt: func(ctx dupher.Context) {},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 14},
+				deepslate.Jump{Loc: 12},
+				deepslate.Step{Stmt: func(ctx deepslate.Context) {}},
+				deepslate.Jump{Loc: 14},
+				deepslate.Jump{Loc: 14},
+				deepslate.Jump{Loc: 16},
+				deepslate.Step{
+					Stmt: func(ctx deepslate.Context) {},
 				},
-				dupher.Jump{Loc: 0},
-				dupher.Step{
-					Stmt: func(ctx dupher.Context) {},
+				deepslate.Jump{Loc: 0},
+				deepslate.Step{
+					Stmt: func(ctx deepslate.Context) {},
 				},
-				dupher.Exit{},
+				deepslate.Exit{},
 			},
 		},
 	}

@@ -3,6 +3,8 @@ package dupher
 import (
 	"fmt"
 	"strings"
+
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 func bodyWrap(stmts []string, depth int, label string) string {
@@ -10,7 +12,7 @@ func bodyWrap(stmts []string, depth int, label string) string {
 	if label != "" {
 		res = bodyLabelStartWrap(label)
 	} else {
-		res = "du.Body(\n"
+		res = "ds.Body(\n"
 	}
 
 	for _, stmt := range stmts {
@@ -66,7 +68,7 @@ func sliceLitPrefix(elemType string) string {
 }
 
 func funcLit(returnType, body string) string {
-	return fmt.Sprintf("func(ctx du.Context) %s { return %s }", returnType, body)
+	return fmt.Sprintf("func(ctx ds.Context) %s { return %s }", returnType, body)
 }
 
 func retFunc(varNames []string, retTypes []string) string {
@@ -80,7 +82,7 @@ func retFunc(varNames []string, retTypes []string) string {
 	}
 
 	return fmt.Sprintf(
-		"func(ctx du.Context, %s) { %s }",
+		"func(ctx ds.Context, %s) { %s }",
 		strings.Join(params, ", "),
 		strings.Join(setVars, "; "),
 	)
@@ -95,12 +97,12 @@ func importSpec(spec string) string {
 }
 
 func dupherImport() string {
-	return "import (\n\tdu \"github.com/RainingComputers/dupher/pkg\"\n)\n"
+	return "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n)\n"
 }
 
 func flowFunc(name, params, body string) string {
 	return fmt.Sprintf(
-		"func %s(%s) du.ProgramBlock {\n\treturn du.Program(%s)\n}\n",
+		"func %s(%s) ds.ProgramBlock {\n\treturn ds.Program(%s)\n}\n",
 		name,
 		params,
 		body,
@@ -124,20 +126,20 @@ func elemWithComma(elem string) string {
 }
 
 func bodyLabelStartWrap(label string) string {
-	return fmt.Sprintf("du.BodyLabeled(\"%s\",\n", label)
+	return fmt.Sprintf("ds.BodyLabeled(\"%s\",\n", label)
 }
 
 func syncWrap(stmt string) string {
-	return fmt.Sprintf("du.Sync(func(ctx du.Context) { %s })", stmt)
+	return fmt.Sprintf("ds.Sync(func(ctx ds.Context) { %s })", stmt)
 }
 
 func retWrap(stmt string) string {
-	return fmt.Sprintf("du.Ret(func(ctx du.Context) { %s })", stmt)
+	return fmt.Sprintf("ds.Ret(func(ctx ds.Context) { %s })", stmt)
 }
 
 func ifWrap(cond string, yes string, no string) string {
 	return fmt.Sprintf(
-		"du.If(func(ctx du.Context) bool { return %s }, %s, %s)",
+		"ds.If(func(ctx ds.Context) bool { return %s }, %s, %s)",
 		cond,
 		yes,
 		no,
@@ -146,15 +148,15 @@ func ifWrap(cond string, yes string, no string) string {
 
 func funcCall(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("du.%s(%s)", funcName, argsStr)
+	return fmt.Sprintf("ds.%s(%s)", funcName, argsStr)
 }
 
 func getVar(name string, typ string) string {
 	if typ == "*string" {
-		return fmt.Sprintf("du.GetError(ctx, \"%s\")", name)
+		return fmt.Sprintf("ds.GetError(ctx, \"%s\")", name)
 	}
 
-	return fmt.Sprintf("du.GetVar[%s](ctx, \"%s\")", typ, name)
+	return fmt.Sprintf("ds.GetVar[%s](ctx, \"%s\")", typ, name)
 }
 
 func setVar(name string, value string) string {
@@ -162,11 +164,11 @@ func setVar(name string, value string) string {
 }
 
 func emptyBody() string {
-	return "du.Body(du.Pass())"
+	return "ds.Body(ds.Pass())"
 }
 
 func gotoWrap(name string) string {
-	return fmt.Sprintf("du.Goto(\"%s\")", name)
+	return fmt.Sprintf("ds.Goto(\"%s\")", name)
 }
 
 func argsList(
@@ -178,7 +180,7 @@ func argsList(
 	retTypes []string,
 ) ([]string, []string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, nil, &TranspileError{
+		return nil, nil, &transpilers.TranspileError{
 			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
 			Node:    &node,
 		}
@@ -192,7 +194,7 @@ func argsList(
 		}
 
 		if argType != "nil" && argType != argTypes[i] {
-			return nil, nil, &TranspileError{
+			return nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
 					funcName,

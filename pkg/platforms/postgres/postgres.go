@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
-	platform_internal "github.com/RainingComputers/dupher/pkg/platforms/internal"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	platform_internal "github.com/RainingComputers/deepslate/pkg/platforms/internal"
 )
 
 type Postgres struct {
@@ -621,10 +621,7 @@ func poll(p Postgres) ([]pollResult, error) {
 	return updates, nil
 }
 
-func subscribe(
-	upd pollResult,
-	pool *pgxpool.Pool,
-) {
+func subscribe(upd pollResult, pool *pgxpool.Pool) {
 	subscribed := true
 
 	if timerEvent, ok := upd.event.(platforms.TimerEvent); ok {

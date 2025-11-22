@@ -1,4 +1,4 @@
-package dupher_test
+package deepslate_test
 
 import (
 	"context"
@@ -14,44 +14,23 @@ import (
 	"time"
 	"unicode"
 
-	dupher "github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	deepslate "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-type parseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
-}
-
-type transpileTestCase struct {
-	name  string
-	input string
-	want  string
-}
-
-type transpileErrorTestCase struct {
-	name          string
-	input         string
-	expectedError string
-}
-
 type compilerTestCase struct {
 	name       string
-	prog       dupher.ProgramBlock
-	wantInstrs []dupher.Instruction
+	prog       deepslate.ProgramBlock
+	wantInstrs []deepslate.Instruction
 }
 
 type isolateTestCase struct {
 	name  string
-	prog  dupher.ProgramBlock
+	prog  deepslate.ProgramBlock
 	steps []testStep
 }
 
@@ -72,10 +51,6 @@ type workerTestCase struct {
 	wantTraces []platforms.Trace
 }
 
-func (tc workerTestCase) getName() string {
-	return tc.name
-}
-
 type workerTestStep struct {
 	request  *httpRequest
 	sleep    time.Duration
@@ -92,11 +67,9 @@ type testCase interface {
 	getName() string
 }
 
-func (tc parseTestCase) getName() string          { return tc.name }
-func (tc transpileTestCase) getName() string      { return tc.name }
-func (tc transpileErrorTestCase) getName() string { return tc.name }
-func (tc compilerTestCase) getName() string       { return tc.name }
-func (tc isolateTestCase) getName() string        { return tc.name }
+func (tc compilerTestCase) getName() string { return tc.name }
+func (tc isolateTestCase) getName() string  { return tc.name }
+func (tc workerTestCase) getName() string   { return tc.name }
 
 func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T, T)) {
 	for _, tt := range tests {
@@ -106,116 +79,8 @@ func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T,
 	}
 }
 
-func runParserTest(
-	t *testing.T,
-	tt parseTestCase,
-	wrap func(string) string,
-	unwrap func(*dupher.ProgramNode) any,
-) {
-	input := tt.input
-	if wrap != nil {
-		input = wrap(tt.input)
-	}
-
-	tokens := dupher.Tokenize(input)
-	got, err := dupher.Parse(tokens, input)
-
-	if tt.wantErr || tt.wantErrMsg != "" {
-		if err == nil {
-			t.Errorf("expected error but got nil")
-			return
-		}
-
-		parseErr, ok := err.(*dupher.ParseError)
-		if !ok {
-			t.Errorf("expected ParseError, got %T", err)
-			return
-		}
-
-		if tt.wantErrMsg != "" &&
-			!strings.Contains(parseErr.Message, tt.wantErrMsg) {
-			t.Errorf(
-				"error message = %q, want containing %q",
-				parseErr.Message,
-				tt.wantErrMsg,
-			)
-		}
-
-		if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
-			t.Errorf("error line = %d, want %d", parseErr.Line, tt.wantErrLine)
-		}
-
-		if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
-			t.Errorf("error column = %d, want %d", parseErr.Column, tt.wantErrCol)
-		}
-
-		return
-	}
-
-	if err != nil {
-		t.Fatalf("parse error = %v", err)
-	}
-
-	var actual any
-	if unwrap != nil {
-		actual = unwrap(got)
-	} else {
-		actual = got
-	}
-
-	if tt.want != nil && !isEqualWant(actual, tt.want) {
-		t.Errorf("got %v, want %v", actual, tt.want)
-	}
-}
-
-func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
-	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
-
-	tokens := dupher.Tokenize(tt.input)
-	got_ast, err := dupher.Parse(tokens, tt.input)
-	if err != nil {
-		t.Fatalf("parse error = %v", err)
-	}
-
-	got, err := dupher.Transpile(*got_ast)
-	if err != nil {
-		t.Fatalf("transpile error = %v", err)
-	}
-
-	if got != tt.want {
-		t.Errorf("got %v, want %v", got, tt.want)
-	}
-}
-
-func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
-	tokens := dupher.Tokenize(tt.input)
-	ast, err := dupher.Parse(tokens, tt.input)
-	if err != nil {
-		t.Fatalf("parse error = %v", err)
-	}
-
-	_, err = dupher.Transpile(*ast)
-	if err == nil {
-		t.Fatalf("expected transpile error but got none")
-	}
-
-	transpileErr, ok := err.(*dupher.TranspileError)
-	if !ok {
-		t.Fatalf("expected TranspileError but got %T: %v", err, err)
-	}
-
-	if !strings.Contains(transpileErr.Message, tt.expectedError) {
-		t.Errorf(
-			"expected error message to contain %q, got %q",
-			tt.expectedError,
-			transpileErr.Message,
-		)
-	}
-}
-
 func runCompilerTest(t *testing.T, tt compilerTestCase) {
-	gotInstrs := dupher.Compile(tt.prog)
+	gotInstrs := deepslate.Compile(tt.prog)
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
 		t.Errorf(
@@ -240,8 +105,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			)
 		}
 
-		if jumpInstr, ok := gotInstrs[i].(dupher.Jump); ok {
-			wantJump := tt.wantInstrs[i].(dupher.Jump)
+		if jumpInstr, ok := gotInstrs[i].(deepslate.Jump); ok {
+			wantJump := tt.wantInstrs[i].(deepslate.Jump)
 			if jumpInstr.Loc != wantJump.Loc {
 				t.Errorf(
 					"instruction %d jump location mismatch: got %d, want %d",
@@ -252,8 +117,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			}
 		}
 
-		if branchInstr, ok := gotInstrs[i].(dupher.Branch); ok {
-			wantBranch := tt.wantInstrs[i].(dupher.Branch)
+		if branchInstr, ok := gotInstrs[i].(deepslate.Branch); ok {
+			wantBranch := tt.wantInstrs[i].(deepslate.Branch)
 			if branchInstr.No != wantBranch.No {
 				t.Errorf(
 					"instruction %d branch no mismatch: got %d, want %d",
@@ -268,8 +133,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 
 func runIsolateTest(t *testing.T, tt isolateTestCase) {
 	ctx := NewTestContext()
-	instr := dupher.Compile(tt.prog)
-	iso := dupher.NewIsolate(ctx, instr, 0, 0)
+	instr := deepslate.Compile(tt.prog)
+	iso := deepslate.NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
 		done, events, err := iso.RunStep(step.notify)
@@ -420,120 +285,23 @@ func runWorkerTest(
 	}
 }
 
-func validateGoSyntax(t *testing.T, code string, testName string) {
-	tempFile, err := os.CreateTemp("", "test_*.go")
-	if err != nil {
-		t.Fatalf("failed to create temp file for %s: %v", testName, err)
-	}
-	defer os.Remove(tempFile.Name())
-	defer tempFile.Close()
-
-	_, err = tempFile.WriteString(code)
-	if err != nil {
-		t.Fatalf("failed to write to temp file for %s: %v", testName, err)
-	}
-
-	fmtCmd := exec.Command("go", "fmt", tempFile.Name())
-	fmtOutput, fmtErr := fmtCmd.CombinedOutput()
-	if fmtErr != nil {
-		t.Errorf("go fmt failed for %s:\n%s", testName, string(fmtOutput))
-	}
-
-	compCmd := exec.Command(
-		"go",
-		"build",
-		"-o",
-		filepath.Join(os.TempDir(), "dummy"),
-		tempFile.Name(),
-	)
-	compOutput, err := compCmd.CombinedOutput()
-	if err != nil {
-		t.Errorf("go compilation failed for %s:\n%s", testName, string(compOutput))
-	}
-}
-
-func addStub(code string, stub string) string {
-	if strings.Contains(code, "import (") {
-		return strings.Replace(code, ")\n", ")"+stub, 1)
-	} else {
-		return strings.Replace(code, "package main", "package main"+stub, 1)
-	}
-}
-
-func stubInput() string {
-	data, err := os.ReadFile("stdlib/stubs.go")
-	if err != nil {
-		panic(err)
-	}
-
-	content := string(data)
-	content = strings.Replace(content, "package stdlib", "", 1)
-
-	return "\n" + content + "\nfunc main() {}\n\n"
-}
-
-func stubOutput() string {
-	data, err := os.ReadFile("blocks.go")
-	if err != nil {
-		panic(err)
-	}
-
-	content := string(data)
-	content = strings.Replace(content, "package dupher", "", 1)
-
-	return "\n" + content + "\nfunc main() {}\n\n"
-}
-
-func getInstrType(instr dupher.Instruction) string {
+func getInstrType(instr deepslate.Instruction) string {
 	switch instr.(type) {
-	case dupher.Step:
+	case deepslate.Step:
 		return "Step"
-	case dupher.Branch:
+	case deepslate.Branch:
 		return "Branch"
-	case dupher.Select:
+	case deepslate.Select:
 		return "Select"
-	case dupher.Exit:
+	case deepslate.Exit:
 		return "Exit"
-	case dupher.Jump:
+	case deepslate.Jump:
 		return "Jump"
-	case dupher.Nop:
+	case deepslate.Nop:
 		return "Nop"
 	default:
 		return "Unknown"
 	}
-}
-
-func isEqualWant(a, b any) bool {
-	if a == nil && b == nil {
-		return true
-	}
-
-	if a == nil || b == nil {
-		return false
-	}
-
-	switch av := a.(type) {
-	case dupher.Node:
-		if bv, ok := b.(dupher.Node); ok {
-			return dupher.IsEqualNode(av, bv)
-		}
-
-	case []dupher.StmtNode:
-		if bv, ok := b.([]dupher.StmtNode); ok {
-			if len(av) != len(bv) {
-				return false
-			}
-
-			for i := range av {
-				if !dupher.IsEqualNode(av[i], bv[i]) {
-					return false
-				}
-			}
-
-			return true
-		}
-	}
-	return false
 }
 
 func spawnBinary(
@@ -726,15 +494,15 @@ func stripImpDecl(transpiled string) (string, error) {
 func goModSource(mainGoMod string, dupherRoot string) string {
 	goMod := strings.Replace(
 		mainGoMod,
-		"module github.com/RainingComputers/dupher",
+		"module github.com/RainingComputers/deepslate",
 		"module workerbin",
 		1,
 	)
 	goMod += fmt.Sprintf(
-		"\nreplace github.com/RainingComputers/dupher => %s\n",
+		"\nreplace github.com/RainingComputers/deepslate => %s\n",
 		dupherRoot,
 	)
-	goMod += "require github.com/RainingComputers/dupher v0.0.0\n"
+	goMod += "require github.com/RainingComputers/deepslate v0.0.0\n"
 
 	return goMod
 }
@@ -767,7 +535,7 @@ func binSource(funcCodes []string, flowNames []string) string {
 		}
 		progMap.WriteString(
 			fmt.Sprintf(
-				"programs[\"%s\"] = du.Compile(programBlocks[\"%s\"])",
+				"programs[\"%s\"] = ds.Compile(programBlocks[\"%s\"])",
 				flowName,
 				flowName,
 			),
@@ -791,9 +559,9 @@ import (
 	"syscall"
 	"time"
 
-	du "github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms"
-	"github.com/RainingComputers/dupher/pkg/platforms/postgres"
+	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
 )
 
 %s
@@ -824,13 +592,13 @@ func run() error {
 		return fmt.Errorf("failed to create platform: %%w", err)
 	}
 
-	programBlocks := make(map[string]du.ProgramBlock)
+	programBlocks := make(map[string]ds.ProgramBlock)
 	%s
 
-	programs := make(map[string][]du.Instruction)
+	programs := make(map[string][]ds.Instruction)
 	%s
 
-	create, get, trace, shutdown, err := du.SpawnWorkers(
+	create, get, trace, shutdown, err := ds.SpawnWorkers(
 		uint(parallelism),
 		platform,
 		programs,
@@ -1064,6 +832,6 @@ func createIsolate(
 	time.Sleep(200 * time.Millisecond)
 }
 
-func NewTestContext() dupher.Context {
-	return dupher.Context{Vars: make(map[string]any)}
+func NewTestContext() deepslate.Context {
+	return deepslate.Context{Vars: make(map[string]any)}
 }

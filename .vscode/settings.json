@@ -7,6 +7,7 @@
         "dbconn",
         "dbmate",
         "dburl",
+        "deepslate",
         "denorm",
         "deser",
         "Dupher",
@@ -23,6 +24,7 @@
         "nctx",
         "nextval",
         "pgxpool",
+        "pycache",
         "Rabbitmq",
         "sslmode",
         "stmts",
@@ -32,7 +34,8 @@
         "testdb",
         "testpass",
         "uninter",
-        "unmarshal"
+        "unmarshal",
+        "varsser"
     ],
     "python.defaultInterpreterPath": "./.venv/bin/python"
 }

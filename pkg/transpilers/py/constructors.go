@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 func indent(depth int) string {
@@ -172,7 +172,7 @@ func argsList(
 	retTypes []string,
 ) ([]string, []string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, nil, &dupher.TranspileError{
+		return nil, nil, &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"%s requires %d argument(s)",
 				funcName,
@@ -190,7 +190,7 @@ func argsList(
 		}
 
 		if argType != "none" && argType != argTypes[i] {
-			return nil, nil, &dupher.TranspileError{
+			return nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
 					funcName,

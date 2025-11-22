@@ -1,8 +1,6 @@
 package py
 
-type Node interface {
-	Loc() (int, int, int)
-}
+import "github.com/RainingComputers/deepslate/pkg/transpilers"
 
 type ProgramNode struct {
 	Decls    []DeclNode
@@ -16,7 +14,7 @@ func (p ProgramNode) Loc() (int, int, int) {
 }
 
 type DeclNode interface {
-	Node
+	transpilers.Node
 	declNode()
 }
 
@@ -36,7 +34,7 @@ func (f FuncDeclNode) Loc() (int, int, int) {
 func (f FuncDeclNode) declNode() {}
 
 type TypeNode interface {
-	Node
+	transpilers.Node
 	typeNode()
 }
 
@@ -124,7 +122,7 @@ func (b BlockNode) Loc() (int, int, int) {
 }
 
 type StmtNode interface {
-	Node
+	transpilers.Node
 	stmtNode()
 }
 
@@ -299,7 +297,7 @@ func (c CaseClauseNode) Loc() (int, int, int) {
 }
 
 type ExprNode interface {
-	Node
+	transpilers.Node
 	exprNode()
 }
 

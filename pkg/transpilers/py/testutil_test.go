@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/py"
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/py"
 )
 
 type parseTestCase struct {
@@ -69,7 +69,7 @@ func runParserTest(
 			return
 		}
 
-		parseErr, ok := err.(*dupher.ParseError)
+		parseErr, ok := err.(*transpilers.ParseError)
 		if !ok {
 			t.Errorf("expected ParseError, got %T", err)
 			return
@@ -144,7 +144,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("expected transpile error but got none")
 	}
 
-	transpileErr, ok := err.(*dupher.TranspileError)
+	transpileErr, ok := err.(*transpilers.TranspileError)
 	if !ok {
 		t.Fatalf("expected TranspileError but got %T: %v", err, err)
 	}
@@ -195,10 +195,6 @@ func addStub(code string, stub string) string {
 	}
 }
 
-func stubInput() string {
-	return ""
-}
-
 func stubOutput() string {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -226,8 +222,8 @@ func isEqualWant(a, b any) bool {
 	}
 
 	switch av := a.(type) {
-	case py.Node:
-		if bv, ok := b.(py.Node); ok {
+	case transpilers.Node:
+		if bv, ok := b.(transpilers.Node); ok {
 			return py.IsEqualNode(av, bv)
 		}
 

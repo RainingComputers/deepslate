@@ -3,7 +3,7 @@ package platform_internal
 import (
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func DeserCtx(ctxSer []byte) (platforms.Context, error) {
@@ -26,6 +26,7 @@ func DeserCtx(ctxSer []byte) (platforms.Context, error) {
 
 func DeserEvents(eventsSer []byte) ([]platforms.Event, error) {
 	var events []platforms.Event
+
 	if len(eventsSer) > 0 {
 		var unions []EventUnion
 

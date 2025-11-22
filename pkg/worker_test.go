@@ -1,4 +1,4 @@
-package dupher_test
+package deepslate_test
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func TestWorker(t *testing.T) {

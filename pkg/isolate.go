@@ -1,9 +1,9 @@
-package dupher
+package deepslate
 
 import (
 	"fmt"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 type Isolate struct {

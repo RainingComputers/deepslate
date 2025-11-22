@@ -4,7 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/RainingComputers/dupher/pkg"
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
 )
 
 func TestPackageDecl(t *testing.T) {
@@ -1721,7 +1722,7 @@ func test() {
 	tokens := dupher.Tokenize(tests[0].input)
 	_, err := dupher.Parse(tokens, tests[0].input)
 
-	parseErr := err.(*dupher.ParseError)
+	parseErr := err.(*transpilers.ParseError)
 	errStr := parseErr.Error()
 
 	if !strings.Contains(errStr, "^") {

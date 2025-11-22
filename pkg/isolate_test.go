@@ -1,21 +1,21 @@
-package dupher_test
+package deepslate_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/RainingComputers/dupher/pkg"
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func TestIsolate(t *testing.T) {
 	tests := []isolateTestCase{
 		{
 			name: "basic steps",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("x", 1) }),
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("y", 2) }),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("y", 2) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
@@ -28,20 +28,20 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch taken",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", true) }),
-				dupher.If(
-					func(ctx dupher.Context) bool {
-						return dupher.GetVar[bool](ctx, "flag")
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("flag", true) }),
+				deepslate.If(
+					func(ctx deepslate.Context) bool {
+						return deepslate.GetVar[bool](ctx, "flag")
 					},
-					dupher.Body(
-						dupher.Sync(
-							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
+					deepslate.Body(
+						deepslate.Sync(
+							func(ctx deepslate.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					dupher.Body(
-						dupher.Sync(
-							func(ctx dupher.Context) { ctx.SetVar("result", "no") },
+					deepslate.Body(
+						deepslate.Sync(
+							func(ctx deepslate.Context) { ctx.SetVar("result", "no") },
 						),
 					),
 				),
@@ -60,20 +60,20 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch not taken",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("flag", false) }),
-				dupher.If(
-					func(ctx dupher.Context) bool {
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("flag", false) }),
+				deepslate.If(
+					func(ctx deepslate.Context) bool {
 						return platforms.GetVar[bool](ctx, "flag")
 					},
-					dupher.Body(
-						dupher.Sync(
-							func(ctx dupher.Context) { ctx.SetVar("result", "yes") },
+					deepslate.Body(
+						deepslate.Sync(
+							func(ctx deepslate.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					dupher.Body(
-						dupher.Sync(
-							func(ctx dupher.Context) { ctx.SetVar("result", "no") },
+					deepslate.Body(
+						deepslate.Sync(
+							func(ctx deepslate.Context) { ctx.SetVar("result", "no") },
 						),
 					),
 				),
@@ -91,11 +91,16 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump forward",
-			prog: dupher.Program(dupher.Body(
-				dupher.Goto("end"),
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("skipped", true) }),
-				dupher.BodyLabeled("end",
-					dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("done", true) }),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Goto("end"),
+				deepslate.Sync(
+					func(ctx deepslate.Context) { ctx.SetVar("skipped", true) },
+				),
+				deepslate.BodyLabeled(
+					"end",
+					deepslate.Sync(
+						func(ctx deepslate.Context) { ctx.SetVar("done", true) },
+					),
 				),
 			)),
 			steps: []testStep{
@@ -110,10 +115,10 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump backward",
-			prog: dupher.Program(dupher.Body(
-				dupher.BodyLabeled("loop",
-					dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("x", 1) }),
-					dupher.Goto("loop"),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.BodyLabeled("loop",
+					deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
+					deepslate.Goto("loop"),
 				),
 			)),
 			steps: []testStep{
@@ -129,10 +134,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "exit",
-			prog: dupher.Program(dupher.Body(
-				dupher.Ret(func(ctx dupher.Context) { ctx.SetVar("__return__", 42) }),
-				dupher.Sync(
-					func(ctx dupher.Context) { ctx.SetVar("unreachable", true) },
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Ret(
+					func(ctx deepslate.Context) { ctx.SetVar("__return__", 42) },
+				),
+				deepslate.Sync(
+					func(ctx deepslate.Context) { ctx.SetVar("unreachable", true) },
 				),
 			)),
 			steps: []testStep{
@@ -151,17 +158,17 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await with notify",
-			prog: dupher.Program(dupher.Body(
-				dupher.Await(
-					func(ctx dupher.Context) (platforms.Event, error) {
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Await(
+					func(ctx deepslate.Context) (platforms.Event, error) {
 						return platforms.TimerEvent{Id: "timer1", Expire: 2000}, nil
 					},
-					func(ctx dupher.Context, notify platforms.EventNotify) error {
+					func(ctx deepslate.Context, notify platforms.EventNotify) error {
 						ctx.SetVar("triggered", true)
 						return nil
 					},
 				),
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("done", true) }),
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("done", true) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
@@ -175,8 +182,8 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when not awaiting",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(func(ctx dupher.Context) { ctx.SetVar("x", 1) }),
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
 			)),
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
@@ -189,7 +196,7 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when done",
-			prog: dupher.Program(dupher.Body()),
+			prog: deepslate.Program(deepslate.Body()),
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
@@ -201,12 +208,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await error",
-			prog: dupher.Program(dupher.Body(
-				dupher.Await(
-					func(ctx dupher.Context) (platforms.Event, error) {
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Await(
+					func(ctx deepslate.Context) (platforms.Event, error) {
 						return nil, fmt.Errorf("start failed")
 					},
-					func(ctx dupher.Context, notify platforms.EventNotify) error {
+					func(ctx deepslate.Context, notify platforms.EventNotify) error {
 						return nil
 					},
 				),
@@ -220,12 +227,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "trigger error",
-			prog: dupher.Program(dupher.Body(
-				dupher.Await(
-					func(ctx dupher.Context) (platforms.Event, error) {
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Await(
+					func(ctx deepslate.Context) (platforms.Event, error) {
 						return platforms.TimerEvent{Id: "timer2", Expire: 1000}, nil
 					},
-					func(ctx dupher.Context, notify platforms.EventNotify) error {
+					func(ctx deepslate.Context, notify platforms.EventNotify) error {
 						return fmt.Errorf("trigger failed")
 					},
 				),
@@ -241,21 +248,21 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "complex workflow with sleep and goto",
-			prog: dupher.Program(dupher.Body(
-				dupher.Sync(
-					func(ctx dupher.Context) { ctx.SetVar("counter", 0) },
+			prog: deepslate.Program(deepslate.Body(
+				deepslate.Sync(
+					func(ctx deepslate.Context) { ctx.SetVar("counter", 0) },
 				),
-				dupher.BodyLabeled(
+				deepslate.BodyLabeled(
 					"loop",
-					dupher.Sleep(
-						func(ctx dupher.Context) time.Duration {
+					deepslate.Sleep(
+						func(ctx deepslate.Context) time.Duration {
 							return 100 * time.Millisecond
 						},
 					),
-					dupher.Sync(func(ctx dupher.Context) {
-						ctx.SetVar("counter", dupher.GetVar[int](ctx, "counter")+1)
+					deepslate.Sync(func(ctx deepslate.Context) {
+						ctx.SetVar("counter", deepslate.GetVar[int](ctx, "counter")+1)
 					}),
-					dupher.Goto("loop"),
+					deepslate.Goto("loop"),
 				),
 			)),
 			steps: []testStep{

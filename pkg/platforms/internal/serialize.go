@@ -3,7 +3,7 @@ package platform_internal
 import (
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func SerCtx(ctx platforms.Context) ([]byte, error) {

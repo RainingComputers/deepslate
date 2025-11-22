@@ -1,9 +1,9 @@
-package dupher
+package deepslate
 
 import (
 	"context"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 func worker(

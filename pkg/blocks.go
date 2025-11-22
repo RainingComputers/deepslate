@@ -1,11 +1,11 @@
-package dupher
+package deepslate
 
 import (
 	"encoding/json"
 	"errors"
 	"time"
 
-	"github.com/RainingComputers/dupher/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
 type Context = platforms.Context

@@ -2,6 +2,8 @@ package dupher
 
 import (
 	"fmt"
+
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 type Parser struct {
@@ -65,7 +67,7 @@ func (p *Parser) expect(kind TokenKind) error {
 }
 
 func (p *Parser) error(msg string) error {
-	return &ParseError{
+	return &transpilers.ParseError{
 		Message: msg,
 		Line:    p.token.Line,
 		Column:  p.token.Col,

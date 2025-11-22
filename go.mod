@@ -1,4 +1,4 @@
-module github.com/RainingComputers/dupher
+module github.com/RainingComputers/deepslate
 
 go 1.25.1
 

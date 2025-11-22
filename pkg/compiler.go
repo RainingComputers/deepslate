@@ -1,4 +1,4 @@
-package dupher
+package deepslate
 
 type Instruction interface{ isInstr() }
 
