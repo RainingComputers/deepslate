@@ -1,4 +1,4 @@
-package py_test
+package dython_test
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
-	"github.com/RainingComputers/deepslate/pkg/transpilers/py"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dython"
 )
 
 type parseTestCase struct {
@@ -53,15 +53,15 @@ func runParserTest(
 	t *testing.T,
 	tt parseTestCase,
 	wrap func(string) string,
-	unwrap func(*py.ProgramNode) any,
+	unwrap func(*dython.ProgramNode) any,
 ) {
 	input := tt.input
 	if wrap != nil {
 		input = wrap(tt.input)
 	}
 
-	tokens := py.Tokenize(input)
-	got, err := py.Parse(tokens, input)
+	tokens := dython.Tokenize(input)
+	got, err := dython.Parse(tokens, input)
 
 	if tt.wantErr || tt.wantErrMsg != "" {
 		if err == nil {
@@ -116,13 +116,13 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		validatePythonSyntax(t, tt.want, tt.name+" want")
 	}
 
-	tokens := py.Tokenize(tt.input)
-	got_ast, err := py.Parse(tokens, tt.input)
+	tokens := dython.Tokenize(tt.input)
+	got_ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
 
-	got, err := py.Transpile(*got_ast)
+	got, err := dython.Transpile(*got_ast)
 	if err != nil {
 		t.Fatalf("transpile error = %v", err)
 	}
@@ -133,13 +133,13 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 }
 
 func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
-	tokens := py.Tokenize(tt.input)
-	ast, err := py.Parse(tokens, tt.input)
+	tokens := dython.Tokenize(tt.input)
+	ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error = %v", err)
 	}
 
-	_, err = py.Transpile(*ast)
+	_, err = dython.Transpile(*ast)
 	if err == nil {
 		t.Fatalf("expected transpile error but got none")
 	}
@@ -194,17 +194,17 @@ func isEqualWant(a, b any) bool {
 	switch av := a.(type) {
 	case transpilers.Node:
 		if bv, ok := b.(transpilers.Node); ok {
-			return py.IsEqualNode(av, bv)
+			return dython.IsEqualNode(av, bv)
 		}
 
-	case []py.StmtNode:
-		if bv, ok := b.([]py.StmtNode); ok {
+	case []dython.StmtNode:
+		if bv, ok := b.([]dython.StmtNode); ok {
 			if len(av) != len(bv) {
 				return false
 			}
 
 			for i := range av {
-				if !py.IsEqualNode(av[i], bv[i]) {
+				if !dython.IsEqualNode(av[i], bv[i]) {
 					return false
 				}
 			}

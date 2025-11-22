@@ -1,4 +1,4 @@
-package py
+package dython
 
 type TokenKind int
 

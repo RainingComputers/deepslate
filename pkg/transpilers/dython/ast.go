@@ -1,4 +1,4 @@
-package py
+package dython
 
 import "github.com/RainingComputers/deepslate/pkg/transpilers"
 

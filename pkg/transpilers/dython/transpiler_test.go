@@ -1,4 +1,4 @@
-package py_test
+package dython_test
 
 import (
 	"testing"

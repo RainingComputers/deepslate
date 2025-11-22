@@ -1,10 +1,10 @@
-package py_test
+package dython_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/RainingComputers/deepslate/pkg/transpilers/py"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dython"
 )
 
 func TestFuncDecl(t *testing.T) {
@@ -13,16 +13,16 @@ func TestFuncDecl(t *testing.T) {
 			name: "function with no params and no return",
 			input: `async def foo():
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name:   "foo",
 						Params: nil,
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -34,18 +34,18 @@ func TestFuncDecl(t *testing.T) {
 			name: "function with params and return type",
 			input: `async def add(x: int, y: int) -> int:
     return x`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "add",
-						Params: []py.ParamNode{
-							{Name: "x", Type: &py.BasicTypeNode{Name: "int"}},
-							{Name: "y", Type: &py.BasicTypeNode{Name: "int"}},
+						Params: []dython.ParamNode{
+							{Name: "x", Type: &dython.BasicTypeNode{Name: "int"}},
+							{Name: "y", Type: &dython.BasicTypeNode{Name: "int"}},
 						},
-						Result: &py.BasicTypeNode{Name: "int"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.ReturnStmtNode{Result: &py.IdentNode{Name: "x"}},
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.ReturnStmtNode{Result: &dython.IdentNode{Name: "x"}},
 							},
 						},
 					},
@@ -56,16 +56,16 @@ func TestFuncDecl(t *testing.T) {
 			name: "async function",
 			input: `async def process() -> int:
     return 42`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name:   "process",
-						Result: &py.BasicTypeNode{Name: "int"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.ReturnStmtNode{
-									Result: &py.BasicLitNode{
-										Kind:  py.LIT_INT,
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.ReturnStmtNode{
+									Result: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
 										Value: "42",
 									},
 								},
@@ -87,67 +87,67 @@ func TestStatements(t *testing.T) {
 		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
 	}
 
-	unwrapStmt := func(prog *py.ProgramNode) interface{} {
-		return prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+	unwrapStmt := func(prog *dython.ProgramNode) interface{} {
+		return prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
 	}
 
 	tests := []parseTestCase{
 		{
 			name:  "variable declaration",
 			input: "x: int",
-			want: []py.StmtNode{
-				&py.VarDeclNode{
+			want: []dython.StmtNode{
+				&dython.VarDeclNode{
 					Name: "x",
-					Type: &py.BasicTypeNode{Name: "int"},
+					Type: &dython.BasicTypeNode{Name: "int"},
 				},
 			},
 		},
 		{
 			name:  "variable declaration with init",
 			input: "x: int = 5",
-			want: []py.StmtNode{
-				&py.VarDeclNode{
+			want: []dython.StmtNode{
+				&dython.VarDeclNode{
 					Name: "x",
-					Type: &py.BasicTypeNode{Name: "int"},
-					Init: &py.BasicLitNode{Kind: py.LIT_INT, Value: "5"},
+					Type: &dython.BasicTypeNode{Name: "int"},
+					Init: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "5"},
 				},
 			},
 		},
 		{
 			name:  "assignment",
 			input: "x = 10",
-			want: []py.StmtNode{
-				&py.AssignStmtNode{
+			want: []dython.StmtNode{
+				&dython.AssignStmtNode{
 					Lhs: "x",
-					Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "10"},
+					Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "10"},
 				},
 			},
 		},
 		{
 			name:  "tuple assignment",
 			input: "x, y = foo()",
-			want: []py.StmtNode{
-				&py.AssignTupleStmtNode{
+			want: []dython.StmtNode{
+				&dython.AssignTupleStmtNode{
 					Lhs: []string{"x", "y"},
-					Rhs: &py.CallExprNode{Fun: "foo", Args: nil},
+					Rhs: &dython.CallExprNode{Fun: "foo", Args: nil},
 				},
 			},
 		},
 		{
 			name:  "if statement",
 			input: "if x > 0:\n    y = 1",
-			want: []py.StmtNode{
-				&py.IfStmtNode{
-					Cond: &py.BinaryExprNode{
-						X:  &py.IdentNode{Name: "x"},
+			want: []dython.StmtNode{
+				&dython.IfStmtNode{
+					Cond: &dython.BinaryExprNode{
+						X:  &dython.IdentNode{Name: "x"},
 						Op: ">",
-						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 					},
-					Then: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Then: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 							},
 						},
 					},
@@ -157,26 +157,26 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "if-else statement",
 			input: "if x > 0:\n    y = 1\nelse:\n    y = 2",
-			want: []py.StmtNode{
-				&py.IfStmtNode{
-					Cond: &py.BinaryExprNode{
-						X:  &py.IdentNode{Name: "x"},
+			want: []dython.StmtNode{
+				&dython.IfStmtNode{
+					Cond: &dython.BinaryExprNode{
+						X:  &dython.IdentNode{Name: "x"},
 						Op: ">",
-						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 					},
-					Then: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Then: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 							},
 						},
 					},
-					Else: &py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Else: &dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
 							},
 						},
 					},
@@ -186,35 +186,35 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "if-elif statement",
 			input: "if x > 0:\n    y = 1\nelif x < 0:\n    y = 2",
-			want: []py.StmtNode{
-				&py.IfStmtNode{
-					Cond: &py.BinaryExprNode{
-						X:  &py.IdentNode{Name: "x"},
+			want: []dython.StmtNode{
+				&dython.IfStmtNode{
+					Cond: &dython.BinaryExprNode{
+						X:  &dython.IdentNode{Name: "x"},
 						Op: ">",
-						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 					},
-					Then: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Then: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 							},
 						},
 					},
-					Else: &py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.IfStmtNode{
-								Cond: &py.BinaryExprNode{
-									X:  &py.IdentNode{Name: "x"},
+					Else: &dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.IfStmtNode{
+								Cond: &dython.BinaryExprNode{
+									X:  &dython.IdentNode{Name: "x"},
 									Op: "<",
-									Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 								},
-								Then: py.BlockNode{
-									Stmts: []py.StmtNode{
-										&py.AssignStmtNode{
+								Then: dython.BlockNode{
+									Stmts: []dython.StmtNode{
+										&dython.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{
-												Kind:  py.LIT_INT,
+											Rhs: &dython.BasicLitNode{
+												Kind:  dython.LIT_INT,
 												Value: "2",
 											},
 										},
@@ -229,46 +229,46 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "if-elif-else statement",
 			input: "if x > 0:\n    y = 1\nelif x < 0:\n    y = 2\nelse:\n    y = 3",
-			want: []py.StmtNode{
-				&py.IfStmtNode{
-					Cond: &py.BinaryExprNode{
-						X:  &py.IdentNode{Name: "x"},
+			want: []dython.StmtNode{
+				&dython.IfStmtNode{
+					Cond: &dython.BinaryExprNode{
+						X:  &dython.IdentNode{Name: "x"},
 						Op: ">",
-						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+						Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 					},
-					Then: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Then: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 							},
 						},
 					},
-					Else: &py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.IfStmtNode{
-								Cond: &py.BinaryExprNode{
-									X:  &py.IdentNode{Name: "x"},
+					Else: &dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.IfStmtNode{
+								Cond: &dython.BinaryExprNode{
+									X:  &dython.IdentNode{Name: "x"},
 									Op: "<",
-									Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "0"},
+									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
 								},
-								Then: py.BlockNode{
-									Stmts: []py.StmtNode{
-										&py.AssignStmtNode{
+								Then: dython.BlockNode{
+									Stmts: []dython.StmtNode{
+										&dython.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{
-												Kind:  py.LIT_INT,
+											Rhs: &dython.BasicLitNode{
+												Kind:  dython.LIT_INT,
 												Value: "2",
 											},
 										},
 									},
 								},
-								Else: &py.BlockNode{
-									Stmts: []py.StmtNode{
-										&py.AssignStmtNode{
+								Else: &dython.BlockNode{
+									Stmts: []dython.StmtNode{
+										&dython.AssignStmtNode{
 											Lhs: "y",
-											Rhs: &py.BasicLitNode{
-												Kind:  py.LIT_INT,
+											Rhs: &dython.BasicLitNode{
+												Kind:  dython.LIT_INT,
 												Value: "3",
 											},
 										},
@@ -283,21 +283,21 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "while loop",
 			input: "while x < 10:\n    x = x + 1",
-			want: []py.StmtNode{
-				&py.WhileStmtNode{
-					Cond: &py.BinaryExprNode{
-						X:  &py.IdentNode{Name: "x"},
+			want: []dython.StmtNode{
+				&dython.WhileStmtNode{
+					Cond: &dython.BinaryExprNode{
+						X:  &dython.IdentNode{Name: "x"},
 						Op: "<",
-						Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "10"},
+						Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "10"},
 					},
-					Body: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Body: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "x",
-								Rhs: &py.BinaryExprNode{
-									X:  &py.IdentNode{Name: "x"},
+								Rhs: &dython.BinaryExprNode{
+									X:  &dython.IdentNode{Name: "x"},
 									Op: "+",
-									Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -308,15 +308,15 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "for loop",
 			input: "for i in items:\n    x = i",
-			want: []py.StmtNode{
-				&py.ForStmtNode{
+			want: []dython.StmtNode{
+				&dython.ForStmtNode{
 					Key:  "i",
-					Iter: &py.IdentNode{Name: "items"},
-					Body: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Iter: &dython.IdentNode{Name: "items"},
+					Body: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "x",
-								Rhs: &py.IdentNode{Name: "i"},
+								Rhs: &dython.IdentNode{Name: "i"},
 							},
 						},
 					},
@@ -326,19 +326,19 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "for loop with enumerate",
 			input: "for i, v in enumerate(items):\n    x = v",
-			want: []py.StmtNode{
-				&py.ForStmtNode{
+			want: []dython.StmtNode{
+				&dython.ForStmtNode{
 					Key: "i",
 					Value: func() *string {
 						s := "v"
 						return &s
 					}(),
-					Iter: &py.IdentNode{Name: "items"},
-					Body: py.BlockNode{
-						Stmts: []py.StmtNode{
-							&py.AssignStmtNode{
+					Iter: &dython.IdentNode{Name: "items"},
+					Body: dython.BlockNode{
+						Stmts: []dython.StmtNode{
+							&dython.AssignStmtNode{
 								Lhs: "x",
-								Rhs: &py.IdentNode{Name: "v"},
+								Rhs: &dython.IdentNode{Name: "v"},
 							},
 						},
 					},
@@ -348,8 +348,8 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "return without value",
 			input: "return",
-			want: []py.StmtNode{
-				&py.ReturnStmtNode{
+			want: []dython.StmtNode{
+				&dython.ReturnStmtNode{
 					Result: nil,
 				},
 			},
@@ -357,12 +357,12 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "return tuple",
 			input: "return x, y, z",
-			want: []py.StmtNode{
-				&py.ReturnTupleStmtNode{
-					Results: []py.ExprNode{
-						&py.IdentNode{Name: "x"},
-						&py.IdentNode{Name: "y"},
-						&py.IdentNode{Name: "z"},
+			want: []dython.StmtNode{
+				&dython.ReturnTupleStmtNode{
+					Results: []dython.ExprNode{
+						&dython.IdentNode{Name: "x"},
+						&dython.IdentNode{Name: "y"},
+						&dython.IdentNode{Name: "z"},
 					},
 				},
 			},
@@ -370,9 +370,9 @@ func TestStatements(t *testing.T) {
 		{
 			name:  "expression statement",
 			input: "foo()",
-			want: []py.StmtNode{
-				&py.ExprStmtNode{
-					X: &py.CallExprNode{
+			want: []dython.StmtNode{
+				&dython.ExprStmtNode{
+					X: &dython.CallExprNode{
 						Fun:  "foo",
 						Args: nil,
 					},
@@ -391,36 +391,36 @@ func TestAsyncAwait(t *testing.T) {
 		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
 	}
 
-	unwrapStmt := func(prog *py.ProgramNode) interface{} {
-		return prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
+	unwrapStmt := func(prog *dython.ProgramNode) interface{} {
+		return prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
 	}
 
 	wrapExpr := func(input string) string {
 		return "async def test():\n    x = " + input
 	}
 
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
+	unwrapExpr := func(prog *dython.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+		return stmts[0].(*dython.AssignStmtNode).Rhs
 	}
 
 	stmtTests := []parseTestCase{
 		{
 			name:  "create task",
 			input: "dpslio.create_task(worker())",
-			want: []py.StmtNode{
-				&py.CreateTaskStmtNode{
-					Call: py.CallExprNode{Fun: "worker", Args: nil},
+			want: []dython.StmtNode{
+				&dython.CreateTaskStmtNode{
+					Call: dython.CallExprNode{Fun: "worker", Args: nil},
 				},
 			},
 		},
 		{
 			name:  "queue put",
 			input: "await q.put(5)",
-			want: []py.StmtNode{
-				&py.QueuePutStmtNode{
+			want: []dython.StmtNode{
+				&dython.QueuePutStmtNode{
 					Queue: "q",
-					Value: &py.BasicLitNode{Kind: py.LIT_INT, Value: "5"},
+					Value: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "5"},
 				},
 			},
 		},
@@ -430,8 +430,8 @@ func TestAsyncAwait(t *testing.T) {
 		{
 			name:  "await call expression",
 			input: "await foo()",
-			want: &py.AwaitExprNode{
-				X: &py.CallExprNode{
+			want: &dython.AwaitExprNode{
+				X: &dython.CallExprNode{
 					Fun:  "foo",
 					Args: nil,
 				},
@@ -453,31 +453,31 @@ func TestQueueOperations(t *testing.T) {
 		return "async def test():\n    x = " + input
 	}
 
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
+	unwrapExpr := func(prog *dython.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+		return stmts[0].(*dython.AssignStmtNode).Rhs
 	}
 
 	tests := []parseTestCase{
 		{
 			name:  "queue creation",
 			input: "dpslio.Queue[int]()",
-			want: &py.QueueExprNode{
-				Type: &py.BasicTypeNode{Name: "int"},
+			want: &dython.QueueExprNode{
+				Type: &dython.BasicTypeNode{Name: "int"},
 			},
 		},
 		{
 			name:  "queue creation with size",
 			input: "dpslio.Queue[str](10)",
-			want: &py.QueueExprNode{
-				Type: &py.BasicTypeNode{Name: "str"},
-				Size: &py.BasicLitNode{Kind: py.LIT_INT, Value: "10"},
+			want: &dython.QueueExprNode{
+				Type: &dython.BasicTypeNode{Name: "str"},
+				Size: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "10"},
 			},
 		},
 		{
 			name:  "queue get",
 			input: "await q.get()",
-			want: &py.QueueGetNode{
+			want: &dython.QueueGetNode{
 				Queue: "q",
 			},
 		},
@@ -493,25 +493,25 @@ func TestJsonOperations(t *testing.T) {
 		return "async def test():\n    x = " + input
 	}
 
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
+	unwrapExpr := func(prog *dython.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+		return stmts[0].(*dython.AssignStmtNode).Rhs
 	}
 
 	tests := []parseTestCase{
 		{
 			name:  "json marshal",
 			input: "json_marshal(data)",
-			want: &py.JsonMarshalNode{
-				Value: &py.IdentNode{Name: "data"},
+			want: &dython.JsonMarshalNode{
+				Value: &dython.IdentNode{Name: "data"},
 			},
 		},
 		{
 			name:  "json unmarshal",
 			input: "json_unmarshal(data, int)",
-			want: &py.JsonUnmarshalNode{
-				TargetType: &py.BasicTypeNode{Name: "int"},
-				Data:       &py.IdentNode{Name: "data"},
+			want: &dython.JsonUnmarshalNode{
+				TargetType: &dython.BasicTypeNode{Name: "int"},
+				Data:       &dython.IdentNode{Name: "data"},
 			},
 		},
 	}
@@ -530,18 +530,18 @@ func TestComments(t *testing.T) {
     x = 1  # inline comment
     # Another comment
     return x`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "foo",
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
-								&py.ReturnStmtNode{
-									Result: &py.IdentNode{Name: "x"},
+								&dython.ReturnStmtNode{
+									Result: &dython.IdentNode{Name: "x"},
 								},
 							},
 						},
@@ -561,160 +561,160 @@ func TestExpressions(t *testing.T) {
 		return "async def test():\n    x = " + input
 	}
 
-	unwrapExpr := func(prog *py.ProgramNode) interface{} {
-		stmts := prog.Decls[0].(*py.FuncDeclNode).Body.Stmts
-		return stmts[0].(*py.AssignStmtNode).Rhs
+	unwrapExpr := func(prog *dython.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+		return stmts[0].(*dython.AssignStmtNode).Rhs
 	}
 
 	tests := []parseTestCase{
 		{
 			name:  "integer literal",
 			input: "42",
-			want:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "42"},
+			want:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "42"},
 		},
 		{
 			name:  "float literal",
 			input: "3.14",
-			want:  &py.BasicLitNode{Kind: py.LIT_FLOAT, Value: "3.14"},
+			want:  &dython.BasicLitNode{Kind: dython.LIT_FLOAT, Value: "3.14"},
 		},
 		{
 			name:  "string literal",
 			input: `"hello"`,
-			want:  &py.BasicLitNode{Kind: py.LIT_STRING, Value: "hello"},
+			want:  &dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "hello"},
 		},
 		{
 			name:  "True literal",
 			input: "True",
-			want:  &py.BasicLitNode{Kind: py.LIT_BOOL, Value: "True"},
+			want:  &dython.BasicLitNode{Kind: dython.LIT_BOOL, Value: "True"},
 		},
 		{
 			name:  "False literal",
 			input: "False",
-			want:  &py.BasicLitNode{Kind: py.LIT_BOOL, Value: "False"},
+			want:  &dython.BasicLitNode{Kind: dython.LIT_BOOL, Value: "False"},
 		},
 		{
 			name:  "addition",
 			input: "1 + 2",
-			want: &py.BinaryExprNode{
-				X:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 				Op: "+",
-				Y:  &py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+				Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
 			},
 		},
 		{
 			name:  "logical or",
 			input: "a or b",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "a"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "a"},
 				Op: "or",
-				Y:  &py.IdentNode{Name: "b"},
+				Y:  &dython.IdentNode{Name: "b"},
 			},
 		},
 		{
 			name:  "logical and",
 			input: "a and b",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "a"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "a"},
 				Op: "and",
-				Y:  &py.IdentNode{Name: "b"},
+				Y:  &dython.IdentNode{Name: "b"},
 			},
 		},
 		{
 			name:  "not expression",
 			input: "not x",
-			want: &py.UnaryExprNode{
+			want: &dython.UnaryExprNode{
 				Op: "not",
-				X:  &py.IdentNode{Name: "x"},
+				X:  &dython.IdentNode{Name: "x"},
 			},
 		},
 		{
 			name:  "equality ==",
 			input: "x == y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "==",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "not equal !=",
 			input: "x != y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "!=",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "subtraction",
 			input: "x - y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "-",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "multiplication",
 			input: "x * y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "*",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "division",
 			input: "x / y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "/",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "modulo",
 			input: "x % y",
-			want: &py.BinaryExprNode{
-				X:  &py.IdentNode{Name: "x"},
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
 				Op: "%",
-				Y:  &py.IdentNode{Name: "y"},
+				Y:  &dython.IdentNode{Name: "y"},
 			},
 		},
 		{
 			name:  "unary minus",
 			input: "-x",
-			want: &py.UnaryExprNode{
+			want: &dython.UnaryExprNode{
 				Op: "-",
-				X:  &py.IdentNode{Name: "x"},
+				X:  &dython.IdentNode{Name: "x"},
 			},
 		},
 		{
 			name:  "function call",
 			input: "foo(1, 2)",
-			want: &py.CallExprNode{
+			want: &dython.CallExprNode{
 				Fun: "foo",
-				Args: []py.ExprNode{
-					&py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-					&py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
+				Args: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
 				},
 			},
 		},
 		{
 			name:  "list literal",
 			input: "[1, 2, 3]",
-			want: &py.ListLiteralNode{
-				Elems: []py.ExprNode{
-					&py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
-					&py.BasicLitNode{Kind: py.LIT_INT, Value: "2"},
-					&py.BasicLitNode{Kind: py.LIT_INT, Value: "3"},
+			want: &dython.ListLiteralNode{
+				Elems: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "3"},
 				},
 			},
 		},
 		{
 			name:  "empty list",
 			input: "[]",
-			want:  &py.ListLiteralNode{Elems: nil},
+			want:  &dython.ListLiteralNode{Elems: nil},
 		},
 	}
 
@@ -729,26 +729,26 @@ func TestTypes(t *testing.T) {
 			name: "list type",
 			input: `async def foo(items: list[int]) -> list[str]:
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "foo",
-						Params: []py.ParamNode{
+						Params: []dython.ParamNode{
 							{
 								Name: "items",
-								Type: &py.ListTypeNode{
-									Elem: &py.BasicTypeNode{Name: "int"},
+								Type: &dython.ListTypeNode{
+									Elem: &dython.BasicTypeNode{Name: "int"},
 								},
 							},
 						},
-						Result: &py.ListTypeNode{
-							Elem: &py.BasicTypeNode{Name: "str"},
+						Result: &dython.ListTypeNode{
+							Elem: &dython.BasicTypeNode{Name: "str"},
 						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -760,21 +760,21 @@ func TestTypes(t *testing.T) {
 			name: "tuple type",
 			input: `async def foo() -> tuple[int, str]:
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "foo",
-						Result: &py.TupleTypeNode{
-							Types: []py.TypeNode{
-								&py.BasicTypeNode{Name: "int"},
-								&py.BasicTypeNode{Name: "str"},
+						Result: &dython.TupleTypeNode{
+							Types: []dython.TypeNode{
+								&dython.BasicTypeNode{Name: "int"},
+								&dython.BasicTypeNode{Name: "str"},
 							},
 						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -786,18 +786,18 @@ func TestTypes(t *testing.T) {
 			name: "queue type",
 			input: `async def foo() -> Queue[int]:
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "foo",
-						Result: &py.QueueTypeNode{
-							Elem: &py.BasicTypeNode{Name: "int"},
+						Result: &dython.QueueTypeNode{
+							Elem: &dython.BasicTypeNode{Name: "int"},
 						},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -809,27 +809,27 @@ func TestTypes(t *testing.T) {
 			name: "tuple as parameter type",
 			input: `async def foo(coords: tuple[int, int]) -> int:
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "foo",
-						Params: []py.ParamNode{
+						Params: []dython.ParamNode{
 							{
 								Name: "coords",
-								Type: &py.TupleTypeNode{
-									Types: []py.TypeNode{
-										&py.BasicTypeNode{Name: "int"},
-										&py.BasicTypeNode{Name: "int"},
+								Type: &dython.TupleTypeNode{
+									Types: []dython.TypeNode{
+										&dython.BasicTypeNode{Name: "int"},
+										&dython.BasicTypeNode{Name: "int"},
 									},
 								},
 							},
 						},
-						Result: &py.BasicTypeNode{Name: "int"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -841,22 +841,22 @@ func TestTypes(t *testing.T) {
 			name: "user-defined type",
 			input: `async def process(data: MyCustomType) -> ResultType:
     x = 1`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "process",
-						Params: []py.ParamNode{
+						Params: []dython.ParamNode{
 							{
 								Name: "data",
-								Type: &py.UserTypeNode{Name: "MyCustomType"},
+								Type: &dython.UserTypeNode{Name: "MyCustomType"},
 							},
 						},
-						Result: &py.UserTypeNode{Name: "ResultType"},
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.AssignStmtNode{
+						Result: &dython.UserTypeNode{Name: "ResultType"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &py.BasicLitNode{Kind: py.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
 								},
 							},
 						},
@@ -883,40 +883,40 @@ func TestMatch(t *testing.T) {
             y = 2
         case _:
             y = 0`,
-			want: &py.ProgramNode{
-				Decls: []py.DeclNode{
-					&py.FuncDeclNode{
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
 						Name: "test",
-						Body: py.BlockNode{
-							Stmts: []py.StmtNode{
-								&py.MatchStmtNode{
-									Expr: &py.IdentNode{Name: "x"},
-									Cases: []py.CaseClauseNode{
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.MatchStmtNode{
+									Expr: &dython.IdentNode{Name: "x"},
+									Cases: []dython.CaseClauseNode{
 										{
-											Pattern: &py.BasicLitNode{
-												Kind:  py.LIT_INT,
+											Pattern: &dython.BasicLitNode{
+												Kind:  dython.LIT_INT,
 												Value: "1",
 											},
-											Body: []py.StmtNode{
-												&py.AssignStmtNode{
+											Body: []dython.StmtNode{
+												&dython.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{
-														Kind:  py.LIT_INT,
+													Rhs: &dython.BasicLitNode{
+														Kind:  dython.LIT_INT,
 														Value: "1",
 													},
 												},
 											},
 										},
 										{
-											Pattern: &py.BasicLitNode{
-												Kind:  py.LIT_INT,
+											Pattern: &dython.BasicLitNode{
+												Kind:  dython.LIT_INT,
 												Value: "2",
 											},
-											Body: []py.StmtNode{
-												&py.AssignStmtNode{
+											Body: []dython.StmtNode{
+												&dython.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{
-														Kind:  py.LIT_INT,
+													Rhs: &dython.BasicLitNode{
+														Kind:  dython.LIT_INT,
 														Value: "2",
 													},
 												},
@@ -924,11 +924,11 @@ func TestMatch(t *testing.T) {
 										},
 										{
 											Default: true,
-											Body: []py.StmtNode{
-												&py.AssignStmtNode{
+											Body: []dython.StmtNode{
+												&dython.AssignStmtNode{
 													Lhs: "y",
-													Rhs: &py.BasicLitNode{
-														Kind:  py.LIT_INT,
+													Rhs: &dython.BasicLitNode{
+														Kind:  dython.LIT_INT,
 														Value: "0",
 													},
 												},
@@ -1116,8 +1116,8 @@ func TestErrorFormatting(t *testing.T) {
 		runParserTest(t, tt, nil, nil)
 	})
 
-	tokens := py.Tokenize(tests[0].input)
-	_, err := py.Parse(tokens, tests[0].input)
+	tokens := dython.Tokenize(tests[0].input)
+	_, err := dython.Parse(tokens, tests[0].input)
 
 	errStr := err.Error()
 
