@@ -14,9 +14,6 @@ class _TestContext:
     def get_var(self, name: str) -> Any:
         return self.vars.get(name)
 
-    def create_channel(self, *args: Any) -> str:
-        raise NotImplementedError("channels are not implemented")
-
     def gen_key(self) -> str:
         return str(time.time_ns())
 

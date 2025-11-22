@@ -12,9 +12,6 @@ class Context(Protocol):
     def get_var(self, name: str) -> Any:
         ...
 
-    def create_channel(self, *args: Any) -> str:
-        ...
-
     def gen_key(self) -> str:
         ...
 
@@ -82,7 +79,7 @@ class HttpListenEventNotify:
 class TimerEventNotify:
     targ: int
     idx: int
-    err: str
+    err: str | None
 
     def target(self) -> int:
         return self.targ
@@ -199,7 +196,7 @@ def ret(stmt: Callable[[Context], None]) -> RetBlock:
     return RetBlock(stmt=stmt)
 
 
-def if_(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
+def if_block(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
     return IfBlock(expr=expr, yes=yes, no=no)
 
 
