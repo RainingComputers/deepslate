@@ -20,6 +20,7 @@ import (
 )
 
 type Postgres struct {
+	id       int
 	pool     *pgxpool.Pool
 	addr     string
 	interval uint
@@ -29,6 +30,7 @@ type Postgres struct {
 }
 
 func NewPostgres(
+	id int,
 	dburl string,
 	addr string,
 	interval uint,
@@ -52,6 +54,7 @@ func NewPostgres(
 	}
 
 	return Postgres{
+		id:       id,
 		pool:     pool,
 		addr:     addr,
 		interval: interval,
@@ -109,7 +112,7 @@ func (p Postgres) Create(
 			SELECT
 				$1, $2, $3, $4, $5, $6::TEXT[], $7::BYTEA, $8::isolate_status, $9::TEXT,
 				array_make_bool($6::TEXT[]),
-				array_make_bool($6::TEXT[]),
+				array_make_int($6::TEXT[]),
 				array_make_int($6::TEXT[]),
 				$10::BYTEA
 			ON CONFLICT (name) DO NOTHING
@@ -176,14 +179,14 @@ func (p Postgres) Update(
 			status = $7::isolate_status,
 			error = $8::TEXT,
 			subscribed = array_make_bool($5::TEXT[]),
-			lock = array_make_bool($5::TEXT[]),
+			lock = array_make_int($5::TEXT[]),
 			attempt = array_make_int($5::TEXT[]),
 			context = $9::BYTEA,
 			updated_at = NOW()
 		WHERE id = $1
 			AND tick = $2
 			AND status = 'awaiting'
-			AND false = ANY(lock)
+			AND NOT (ANY(lock) IS NOT NULL)
 	`, id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer)
 	if err != nil {
@@ -277,6 +280,8 @@ func (p Postgres) Listen(
 	parallelism uint,
 	shutdownCtx context.Context,
 ) (chan platforms.PlatformNotification, error) {
+	clean(p.pool, p.id)
+
 	platformCh := make(chan platforms.PlatformNotification, parallelism)
 
 	mux := http.NewServeMux()
@@ -421,7 +426,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 		WHERE status = 'awaiting'
 			AND $1 = ANY(await)
 			AND isolates.subscribed[idx] = true
-			AND isolates.lock[idx] = false
+			AND isolates.lock[idx] IS NULL
 	`, pgx.RowToStructByName[targetMatchRow], key)
 	if err != nil {
 		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", key, err)
@@ -541,7 +546,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				lock = (
 					SELECT array_agg(
 						CASE
-							WHEN lock[i] = FALSE THEN TRUE
+							WHEN lock[i] IS NULL THEN $2
 							ELSE lock[i]
 						END
 					)
@@ -550,7 +555,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				attempt = (
 					SELECT array_agg(
 						CASE
-							WHEN lock[i] = FALSE THEN attempt[i] + 1
+							WHEN lock[i] IS NULL THEN attempt[i] + 1
 							ELSE attempt[i]
 						END
 					)
@@ -559,7 +564,7 @@ func poll(p Postgres) ([]pollResult, error) {
 			WHERE id IN (
 				SELECT id FROM isolates
 				WHERE status = 'awaiting'
-					AND false = ANY(lock)
+					AND ANY(lock) IS NULL
 					AND false = ANY(subscribed)
 				FOR UPDATE SKIP LOCKED
 				LIMIT $1
@@ -570,7 +575,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				(
 					SELECT array_agg(i)
 					FROM generate_subscripts(OLD.lock, 1) AS i
-					WHERE OLD.lock[i] = FALSE
+					WHERE OLD.lock[i] IS NULL
 				) AS acquired_indices
 		)
 		SELECT
@@ -584,7 +589,7 @@ func poll(p Postgres) ([]pollResult, error) {
 		FROM updated
 		CROSS JOIN LATERAL unnest(updated.acquired_indices) AS idx
 		WHERE NOT updated.subscribed[idx]
-	`, pgx.RowToStructByName[pollUpdateRow], p.limit)
+	`, pgx.RowToStructByName[pollUpdateRow], p.limit, p.id)
 	if err != nil {
 		log.Printf("platform: unable to poll for events: %v", err)
 		return nil, err
@@ -639,9 +644,9 @@ func subscribe(upd pollResult, pool *pgxpool.Pool) {
 
 	count, err := update(pool, `
 		UPDATE isolates
-		SET subscribed[$2] = $3, lock[$2] = FALSE
+		SET subscribed[$2] = $3, lock[$2] = NULL
 		WHERE id = $1
-			AND lock[$2] = TRUE
+			AND lock[$2] IS NOT NULL
 			AND subscribed[$2] = FALSE
 	`, upd.id, upd.idx+1, subscribed)
 	if err != nil {
@@ -753,17 +758,17 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 			SELECT id
 			FROM timers
 			WHERE fired = false
-				AND lock = false
+				AND lock IS NULL
 				AND expire <= $1
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2
 		)
 		UPDATE timers
-		SET lock = true
+		SET lock = $3
 		FROM to_fire
 		WHERE timers.id = to_fire.id
 		RETURNING timers.id
-	`, pgx.RowTo[string], currentTime, p.limit)
+	`, pgx.RowTo[string], currentTime, p.limit, p.id)
 		if err != nil {
 			log.Printf("platform: unable to expire timer: %v", err)
 			return
@@ -793,7 +798,7 @@ func handleTimer(pool *pgxpool.Pool, id string, handler func(id string)) {
 
 	_, err := pool.Exec(context.Background(), `
 		UPDATE timers
-		SET lock = false, fired = true
+		SET lock = NULL, fired = true
 		WHERE id = $1
 	`, id)
 	if err != nil {
@@ -824,16 +829,16 @@ func requests(
 			SELECT id
 			FROM requests
 			WHERE received = false
-				AND lock = false
+				AND lock IS NULL
 			FOR UPDATE SKIP LOCKED
 			LIMIT $1
 		)
 		UPDATE requests
-		SET lock = true
+		SET lock = $2
 		FROM to_process
 		WHERE requests.id = to_process.id
 		RETURNING requests.id, requests.url, requests.request, requests.response
-	`, pgx.RowToStructByName[requestRow], p.limit)
+	`, pgx.RowToStructByName[requestRow], p.limit, p.id)
 		if err != nil {
 			log.Printf("platform: unable to process request: %v", err)
 			return
@@ -913,7 +918,7 @@ func handleRequest(
 
 	_, err := pool.Exec(context.Background(), `
 		UPDATE requests
-		SET lock = false, received = true
+		SET lock = NULL, received = true
 		WHERE id = $1
 	`, row.ID)
 	if err != nil {
@@ -1023,5 +1028,49 @@ func tracer(
 		case trace := <-traceCh:
 			sendTrace(trace)
 		}
+	}
+}
+
+func clean(pool *pgxpool.Pool, id int) {
+	timersCount, err := update(pool, `
+		UPDATE timers
+		SET lock = NULL
+		WHERE lock = $1
+	`, id)
+	if err != nil {
+		log.Printf("platform: unable to clean timers locks: %v", err)
+		return
+	}
+
+	requestsCount, err := update(pool, `
+		UPDATE requests
+		SET lock = NULL
+		WHERE lock = $1
+	`, id)
+	if err != nil {
+		log.Printf("platform: unable to clean requests locks: %v", err)
+		return
+	}
+
+	isolatesCount, err := update(pool, `
+		UPDATE isolates
+		SET lock = (
+			SELECT array_agg(
+				CASE
+					WHEN lock[i] = $1 THEN NULL
+					ELSE lock[i]
+				END
+			)
+			FROM generate_subscripts(lock, 1) AS i
+		)
+		WHERE $1 = ANY(lock)
+	`, id)
+	if err != nil {
+		log.Printf("platform: unable to clean isolates locks: %v", err)
+		return
+	}
+
+	if timersCount > 0 || requestsCount > 0 || isolatesCount > 0 {
+		log.Printf("platform: warning found orphaned locked worker may have crashed")
 	}
 }

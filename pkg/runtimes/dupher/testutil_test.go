@@ -587,6 +587,7 @@ func run() error {
 	}
 
 	platform, err := postgres.NewPostgres(
+		1,
 		dburl,
 		httpAddr,
 		100,
