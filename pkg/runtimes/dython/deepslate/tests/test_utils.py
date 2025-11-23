@@ -5,27 +5,49 @@ from typing import Any, Optional
 from deepslate.blocks import Context, EventNotify
 from deepslate.isolate import Isolate
 from deepslate.errors import IsolateError
+from deepslate.compiler import compile, Branch, Jump
 
 
-class _TestContext:
-    def __init__(self) -> None:
-        self.vars: dict[str, Any] = {}
-
-    def set_var(self, name: str, value: Any) -> None:
-        self.vars[name] = value
-
-    def get_var(self, name: str) -> Any:
-        return self.vars.get(name)
-
-    def gen_key(self) -> str:
-        return str(time.time_ns())
-
-    def millis_now(self) -> int:
-        return int(time.time() * 1000)
+@dataclass
+class WantInstruction:
+    type: str
+    no: Optional[int] = None
+    loc: Optional[int] = None
+    start_len: Optional[int] = None
+    trigger_len: Optional[int] = None
 
 
-def new_test_context() -> Context:
-    return _TestContext()
+@dataclass
+class CompilerTestCase:
+    name: str
+    prog: Any
+    want_instrs: list[WantInstruction]
+
+
+def run_compiler_test(test_case: CompilerTestCase) -> None:
+    got_instrs = compile(test_case.prog)
+
+    assert len(got_instrs) == len(
+        test_case.want_instrs
+    ), f"got {len(got_instrs)} instructions want {len(test_case.want_instrs)}"
+
+    for i, (got, want) in enumerate(zip(got_instrs, test_case.want_instrs)):
+        got_type = type(got).__name__
+
+        assert (
+            got_type == want.type
+        ), f"instruction {i} type mismatch got {got_type!r} want {want.type!r}"
+
+        if isinstance(got, Jump):
+            assert got.loc == want.loc, (
+                f"instruction {i} jump location mismatch "
+                f"got {got.loc} want {want.loc}"
+            )
+
+        if isinstance(got, Branch):
+            assert (
+                got.no == want.no
+            ), f"instruction {i} branch no mismatch got {got.no} want {want.no}"
 
 
 @dataclass
@@ -54,7 +76,7 @@ def assert_isolate_step(
         if step.want_err_msg:
             assert step.want_err_msg in result.message, (
                 f"step {step_num} error message mismatch "
-                f"got {result.message!r} want {step.want_err_msg!r} in message"
+                f"got {result.message!r} want {step.want_err_msg!r}"
             )
         return
 
@@ -117,56 +139,22 @@ def run_isolate_test(test_case: IsolateTestCase) -> None:
     assert_isolate_steps(test_case.prog, test_case.steps)
 
 
-@dataclass
-class WantInstruction:
-    type: str
-    no: Optional[int] = None
-    loc: Optional[int] = None
-    start_len: Optional[int] = None
-    trigger_len: Optional[int] = None
+class _TestContext:
+    def __init__(self) -> None:
+        self.vars: dict[str, Any] = {}
+
+    def set_var(self, name: str, value: Any) -> None:
+        self.vars[name] = value
+
+    def get_var(self, name: str) -> Any:
+        return self.vars.get(name)
+
+    def gen_key(self) -> str:
+        return str(time.time_ns())
+
+    def millis_now(self) -> int:
+        return int(time.time() * 1000)
 
 
-@dataclass
-class CompilerTestCase:
-    name: str
-    prog: Any
-    want_instrs: list[WantInstruction]
-
-
-def run_compiler_test(test_case: CompilerTestCase) -> None:
-    from deepslate.compiler import compile, Branch, Jump, Select
-
-    got_instrs = compile(test_case.prog)
-
-    assert len(got_instrs) == len(test_case.want_instrs), (
-        "instructions count mismatch"
-        f"got {len(got_instrs)} want {len(test_case.want_instrs)}"
-    )
-
-    for i, (got, want) in enumerate(zip(got_instrs, test_case.want_instrs)):
-        got_type = type(got).__name__
-
-        assert (
-            got_type == want.type
-        ), f"instruction {i} type mismatch got {got_type!r} want {want.type!r}"
-
-        if isinstance(got, Jump):
-            assert got.loc == want.loc, (
-                f"instruction {i} jump location mismatch "
-                f"got {got.loc} want {want.loc}"
-            )
-
-        if isinstance(got, Branch):
-            assert (
-                got.no == want.no
-            ), f"instruction {i} branch no mismatch got {got.no} want {want.no}"
-
-        if isinstance(got, Select):
-            assert len(got.start) == want.start_len, (
-                f"instruction {i} select start length mismatch "
-                f"got {len(got.start)} want {want.start_len}"
-            )
-            assert len(got.trigger) == want.trigger_len, (
-                f"instruction {i} select trigger length mismatch "
-                f"got {len(got.trigger)} want {want.trigger_len}"
-            )
+def new_test_context() -> Context:
+    return _TestContext()

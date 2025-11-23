@@ -17,7 +17,7 @@ func TestIsolate(t *testing.T) {
 				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
 				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("y", 2) }),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{
 					wantDone: true,
@@ -46,7 +46,7 @@ func TestIsolate(t *testing.T) {
 					),
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 2, wantEvents: 0},
 				{
@@ -78,7 +78,7 @@ func TestIsolate(t *testing.T) {
 					),
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 4, wantEvents: 0},
 				{
@@ -103,7 +103,7 @@ func TestIsolate(t *testing.T) {
 					),
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 2, wantEvents: 0},
 				{
 					wantDone:   true,
@@ -121,7 +121,7 @@ func TestIsolate(t *testing.T) {
 					runtime.Goto("loop"),
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 0, wantEvents: 0},
 				{
@@ -142,7 +142,7 @@ func TestIsolate(t *testing.T) {
 					func(ctx runtime.Context) { ctx.SetVar("unreachable", true) },
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{
 					wantDone:   false,
 					wantPC:     1,
@@ -170,7 +170,7 @@ func TestIsolate(t *testing.T) {
 				),
 				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("done", true) }),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
 					notify:   platforms.TimerEventNotify{Targ: 0, Idx: 0},
@@ -185,7 +185,7 @@ func TestIsolate(t *testing.T) {
 			prog: runtime.Program(runtime.Body(
 				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
 				{
 					notify:     platforms.TimerEventNotify{Targ: 0, Idx: 0},
@@ -197,7 +197,7 @@ func TestIsolate(t *testing.T) {
 		{
 			name: "notify when done",
 			prog: runtime.Program(runtime.Body()),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: true, wantPC: 0},
 				{
 					notify:     platforms.TimerEventNotify{Targ: 0, Idx: 0},
@@ -218,7 +218,7 @@ func TestIsolate(t *testing.T) {
 					},
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{
 					wantErr:    true,
 					wantErrMsg: "isolate error: unable to await: start failed",
@@ -237,7 +237,7 @@ func TestIsolate(t *testing.T) {
 					},
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
 				{
 					notify:     platforms.TimerEventNotify{Targ: 0, Idx: 0},
@@ -265,7 +265,7 @@ func TestIsolate(t *testing.T) {
 					runtime.Goto("loop"),
 				),
 			)),
-			steps: []testStep{
+			steps: []isolateTestStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
 				{wantDone: false, wantPC: 1, wantEvents: 1},
 				{

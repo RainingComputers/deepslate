@@ -31,10 +31,10 @@ type compilerTestCase struct {
 type isolateTestCase struct {
 	name  string
 	prog  runtime.ProgramBlock
-	steps []testStep
+	steps []isolateTestStep
 }
 
-type testStep struct {
+type isolateTestStep struct {
 	notify     platforms.EventNotify
 	wantDone   bool
 	wantPC     int
@@ -84,7 +84,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
 		t.Errorf(
-			"got %d instructions, want %d",
+			"got %d instructions want %d",
 			len(gotInstrs),
 			len(tt.wantInstrs),
 		)
@@ -94,6 +94,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 		if i >= len(tt.wantInstrs) {
 			break
 		}
+
 		gotType := getInstrType(gotInstrs[i])
 		wantType := getInstrType(tt.wantInstrs[i])
 		if gotType != wantType {
@@ -141,26 +142,28 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if step.wantErr {
 			if err == nil {
-				t.Fatalf("step %d: expected error, got nil", i)
+				t.Fatalf("step %d expected error got nil", i)
 			}
+
 			if step.wantErrMsg != "" && err.Error() != step.wantErrMsg {
 				t.Errorf(
-					"step %d: error mismatch got %q, want %q",
+					"step %d error mismatch got %q want %q",
 					i,
 					err.Error(),
 					step.wantErrMsg,
 				)
 			}
+
 			return
 		}
 
 		if err != nil {
-			t.Fatalf("step %d: unexpected error: %v", i, err)
+			t.Fatalf("step %d unexpected error %v", i, err)
 		}
 
 		if done != step.wantDone {
 			t.Errorf(
-				"step %d: done mismatch got %v, want %v",
+				"step %d done mismatch got %v want %v",
 				i,
 				done,
 				step.wantDone,
@@ -169,7 +172,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if iso.Pc() != step.wantPC {
 			t.Errorf(
-				"step %d: pc mismatch got %d, want %d",
+				"step %d pc mismatch got %d want %d",
 				i,
 				iso.Pc(),
 				step.wantPC,
@@ -178,7 +181,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if len(events) != step.wantEvents {
 			t.Errorf(
-				"step %d: events count mismatch got %d, want %d",
+				"step %d events count mismatch got %d want %d",
 				i,
 				len(events),
 				step.wantEvents,
@@ -188,9 +191,10 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 		if step.wantVars != nil {
 			for key, want := range step.wantVars {
 				got := ctx.Vars[key]
+
 				if got != want {
 					t.Errorf(
-						"step %d: var %s mismatch got %v, want %v",
+						"step %d var %s mismatch got %v want %v",
 						i,
 						key,
 						got,
@@ -221,7 +225,7 @@ func runWorkerTest(
 				strings.NewReader(step.request.body),
 			)
 			if err != nil {
-				t.Fatalf("step %d: failed to send request: %v", stepIdx, err)
+				t.Fatalf("step %d failed to send request %v", stepIdx, err)
 			}
 			resp.Body.Close()
 			time.Sleep(200 * time.Millisecond)
@@ -235,13 +239,13 @@ func runWorkerTest(
 			for varName, wantValue := range step.wantVars {
 				gotValue, err := getVar(controlAddr, isolateName, varName)
 				if err != nil {
-					t.Errorf("step %d: failed to get var %s: %v", stepIdx, varName, err)
+					t.Errorf("step %d failed to get var %s %v", stepIdx, varName, err)
 					continue
 				}
 
 				if gotValue != wantValue {
 					t.Errorf(
-						"step %d: var %s mismatch got %v, want %v",
+						"step %d var %s mismatch got %v want %v",
 						stepIdx,
 						varName,
 						gotValue,
@@ -255,13 +259,13 @@ func runWorkerTest(
 	if tc.wantTraces != nil {
 		gotTraces, err := getTrace(controlAddr, isolateName)
 		if err != nil {
-			t.Errorf("failed to get traces: %v", err)
+			t.Errorf("failed to get traces %v", err)
 			return
 		}
 
 		if len(gotTraces) != len(tc.wantTraces) {
 			t.Errorf(
-				"trace count mismatch got %d, want %d",
+				"trace count mismatch got %d want %d",
 				len(gotTraces),
 				len(tc.wantTraces),
 			)
@@ -271,11 +275,12 @@ func runWorkerTest(
 		for i, wantTrace := range tc.wantTraces {
 			gotTrace := gotTraces[i]
 			keyMismatch := wantTrace.Key != "" && gotTrace.Key != wantTrace.Key
+
 			if keyMismatch ||
 				gotTrace.PC != wantTrace.PC ||
 				gotTrace.Terminated != wantTrace.Terminated {
 				t.Errorf(
-					"trace %d mismatch:\ngot:  %+v\nwant: %+v",
+					"trace %d mismatch got %v want %v",
 					i,
 					gotTrace,
 					wantTrace,
@@ -311,7 +316,7 @@ func spawnBinary(
 
 	pg, dburl, err := startPostgres(ctx)
 	if err != nil {
-		return nil, "", "", nil, fmt.Errorf("failed to start postgres container: %w", err)
+		return nil, "", "", nil, fmt.Errorf("failed to start postgres container %w", err)
 	}
 
 	tmpDir, err := os.MkdirTemp("", "dupher-worker-test-*")
@@ -396,27 +401,27 @@ func buildBinary(
 
 	wd, err := os.Getwd()
 	if err != nil {
-		return "", nil, fmt.Errorf("get working dir: %w", err)
+		return "", nil, fmt.Errorf("get working dir %w", err)
 	}
 	root := filepath.Dir(filepath.Dir(filepath.Dir(wd)))
 
 	mainGoMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
-		return "", nil, fmt.Errorf("read main go.mod: %w", err)
+		return "", nil, fmt.Errorf("read main go.mod %w", err)
 	}
 
 	goMod := goModSource(string(mainGoMod), root)
 
 	err = os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte(goMod), 0644)
 	if err != nil {
-		return "", nil, fmt.Errorf("write go.mod: %w", err)
+		return "", nil, fmt.Errorf("write go.mod %w", err)
 	}
 
 	mainGoSum, err := os.ReadFile(filepath.Join(root, "go.sum"))
 	if err == nil {
 		err = os.WriteFile(filepath.Join(tmpDir, "go.sum"), mainGoSum, 0644)
 		if err != nil {
-			return "", nil, fmt.Errorf("write go.sum: %w", err)
+			return "", nil, fmt.Errorf("write go.sum %w", err)
 		}
 	}
 
@@ -425,7 +430,7 @@ func buildBinary(
 	mainFile := filepath.Join(tmpDir, "main.go")
 	err = os.WriteFile(mainFile, []byte(binWrapper), 0644)
 	if err != nil {
-		return "", nil, fmt.Errorf("write main.go: %w", err)
+		return "", nil, fmt.Errorf("write main.go %w", err)
 	}
 
 	path := filepath.Join(tmpDir, "worker")
@@ -433,7 +438,7 @@ func buildBinary(
 	cmd.Dir = tmpDir
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", nil, fmt.Errorf("build binary: %w\noutput: %s", err, string(output))
+		return "", nil, fmt.Errorf("build binary %w output %s", err, string(output))
 	}
 
 	return path, nameMap, nil
@@ -444,7 +449,7 @@ func transpileFlow(source string) (string, string, error) {
 
 	ast, err := dupher.Parse(tokens, source)
 	if err != nil {
-		return "", "", fmt.Errorf("parse error: %w", err)
+		return "", "", fmt.Errorf("parse error %w", err)
 	}
 	if len(ast.Decls) == 0 {
 		return "", "", fmt.Errorf("no function declaration found")
@@ -458,7 +463,7 @@ func transpileFlow(source string) (string, string, error) {
 
 	transpiled, err := dupher.Transpile(*ast)
 	if err != nil {
-		return "", "", fmt.Errorf("transpile error: %w", err)
+		return "", "", fmt.Errorf("transpile error %w", err)
 	}
 
 	funcDecl, ok := ast.Decls[0].(*dupher.FuncDeclNode)
@@ -776,14 +781,14 @@ func getVar(controlAddr string, isolateName string, varName string) (any, error)
 	)
 	resp, err := http.Get(controlURL)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get var: %w", err)
+		return nil, fmt.Errorf("failed to get var %w", err)
 	}
 	defer resp.Body.Close()
 
 	var wrapper struct{ Value any }
 	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode var response: %w", err)
+		return nil, fmt.Errorf("failed to decode var response %w", err)
 	}
 
 	return wrapper.Value, nil
@@ -797,14 +802,14 @@ func getTrace(controlAddr string, isolateName string) ([]platforms.Trace, error)
 	)
 	resp, err := http.Get(controlURL)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get traces: %w", err)
+		return nil, fmt.Errorf("failed to get traces %w", err)
 	}
 	defer resp.Body.Close()
 
 	var wrapper struct{ Value []platforms.Trace }
 	err = gob.NewDecoder(resp.Body).Decode(&wrapper)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode traces response: %w", err)
+		return nil, fmt.Errorf("failed to decode traces response %w", err)
 	}
 
 	return wrapper.Value, nil
@@ -821,12 +826,12 @@ func createIsolate(
 
 	resp, err := http.Post(createURL, "application/json", strings.NewReader(createBody))
 	if err != nil {
-		t.Fatalf("failed to create isolate: %v", err)
+		t.Fatalf("failed to create isolate %v", err)
 	}
 	resp.Body.Close()
 
 	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("failed to create isolate: status %d", resp.StatusCode)
+		t.Fatalf("failed to create isolate status %d", resp.StatusCode)
 	}
 
 	time.Sleep(200 * time.Millisecond)

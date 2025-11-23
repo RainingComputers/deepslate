@@ -68,7 +68,7 @@ func runParserTest(
 	tokens := dython.Tokenize(input)
 	got, err := dython.Parse(tokens, input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	var actual any
@@ -92,7 +92,7 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 
 	parseErr, ok := err.(*transpilers.ParseError)
 	if !ok {
-		t.Fatalf("expected parse error but got %T: %v", err, err)
+		t.Fatalf("expected parse error but got %T %v", err, err)
 	}
 
 	if !strings.Contains(parseErr.Message, tt.expectedError) {
@@ -120,12 +120,12 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	tokens := dython.Tokenize(tt.input)
 	got_ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	got, err := dython.Transpile(*got_ast)
 	if err != nil {
-		t.Fatalf("transpile error: %v", err)
+		t.Fatalf("transpile error %v", err)
 	}
 
 	if got != tt.want {
@@ -137,7 +137,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	tokens := dython.Tokenize(tt.input)
 	ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	_, err = dython.Transpile(*ast)
@@ -147,7 +147,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 
 	transpileErr, ok := err.(*transpilers.TranspileError)
 	if !ok {
-		t.Fatalf("expected transpile error but got %T: %v", err, err)
+		t.Fatalf("expected transpile error but got %T %v", err, err)
 	}
 
 	if !strings.Contains(transpileErr.Message, tt.expectedError) {
@@ -162,14 +162,14 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 func validatePythonSyntax(t *testing.T, code string, testName string) {
 	tempFile, err := os.CreateTemp("", "test_*.py")
 	if err != nil {
-		t.Fatalf("failed to create temp file for %s: %v", testName, err)
+		t.Fatalf("failed to create temp file for %s %v", testName, err)
 	}
 	defer os.Remove(tempFile.Name())
 	defer tempFile.Close()
 
 	_, err = tempFile.WriteString(code)
 	if err != nil {
-		t.Fatalf("failed to write to temp file for %s: %v", testName, err)
+		t.Fatalf("failed to write to temp file for %s %v", testName, err)
 	}
 
 	compCmd := exec.Command("python3", "-m", "py_compile", tempFile.Name())

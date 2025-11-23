@@ -68,7 +68,7 @@ func runParserTest(
 	tokens := dupher.Tokenize(input)
 	got, err := dupher.Parse(tokens, input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	var actual any
@@ -92,7 +92,7 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 
 	parseErr, ok := err.(*transpilers.ParseError)
 	if !ok {
-		t.Fatalf("expected parse error but got %T: %v", err, err)
+		t.Fatalf("expected parse error but got %T %v", err, err)
 	}
 
 	if !strings.Contains(parseErr.Message, tt.expectedError) {
@@ -119,12 +119,12 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	tokens := dupher.Tokenize(tt.input)
 	got_ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	got, err := dupher.Transpile(*got_ast)
 	if err != nil {
-		t.Fatalf("transpile error: %v", err)
+		t.Fatalf("transpile error %v", err)
 	}
 
 	if got != tt.want {
@@ -136,7 +136,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	tokens := dupher.Tokenize(tt.input)
 	ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error: %v", err)
+		t.Fatalf("parse error %v", err)
 	}
 
 	_, err = dupher.Transpile(*ast)
@@ -146,7 +146,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 
 	transpileErr, ok := err.(*transpilers.TranspileError)
 	if !ok {
-		t.Fatalf("expected transpile error but got %T: %v", err, err)
+		t.Fatalf("expected transpile error but got %T %v", err, err)
 	}
 
 	if !strings.Contains(transpileErr.Message, tt.expectedError) {
@@ -161,14 +161,14 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 func validateGoSyntax(t *testing.T, code string, testName string) {
 	tempFile, err := os.CreateTemp("", "test_*.go")
 	if err != nil {
-		t.Fatalf("failed to create temp file for %s: %v", testName, err)
+		t.Fatalf("failed to create temp file for %s %v", testName, err)
 	}
 	defer os.Remove(tempFile.Name())
 	defer tempFile.Close()
 
 	_, err = tempFile.WriteString(code)
 	if err != nil {
-		t.Fatalf("failed to write to temp file for %s: %v", testName, err)
+		t.Fatalf("failed to write to temp file for %s %v", testName, err)
 	}
 
 	fmtCmd := exec.Command("go", "fmt", tempFile.Name())

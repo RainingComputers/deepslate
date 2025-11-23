@@ -8,18 +8,26 @@ import (
 	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 )
 
+/* -=[ Duration Type Re-exported ]=- */
+
 type Duration = time.Duration
 
 const Second = time.Second
+
+/* -=[ Execution Context ]=- */
 
 type Context = runtime.Context
 
 func GetVar[T any](c Context, name string) T  { return runtime.GetVar[T](c, name) }
 func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
 
+/* -=[ Async Primitives ]=- */
+
 type StartFunc = runtime.StartFunc
 type TriggerFunc = runtime.TriggerFunc
 type Future = runtime.Future
+
+/* -=[ Program Block Types ]=- */
 
 type Block = runtime.Block
 type BodyBlock = runtime.BodyBlock
@@ -47,6 +55,8 @@ func If(expr func(Context) bool, yes Block, no Block) IfBlock {
 func Pass() PassBlock                 { return runtime.Pass() }
 func Goto(name string) GotoBlock      { return runtime.Goto(name) }
 func Program(body Block) ProgramBlock { return runtime.Program(body) }
+
+/* -=[ Standard Library Blocks ]=- */
 
 func HttpListen(
 	method func(Context) string,
@@ -80,6 +90,8 @@ func JsonUnmarshal[T any](
 	return runtime.JsonUnmarshal(data, ret)
 }
 
+/* -=[ Compilation and Instructions ]=- */
+
 type Instruction = runtime.Instruction
 type Step = runtime.Step
 type Branch = runtime.Branch
@@ -92,12 +104,16 @@ func Compile(prog ProgramBlock) []Instruction {
 	return runtime.Compile(prog)
 }
 
+/* -=[ Isolate and Execution ]=- */
+
 type Isolate = runtime.Isolate
 type IsolateError = runtime.IsolateError
 
 func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
 	return runtime.NewIsolate(ctx, instructions, pc, tick)
 }
+
+/* -=[ Worker Pool ]=- */
 
 func SpawnWorkers(
 	parallelism uint,
