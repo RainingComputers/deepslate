@@ -166,14 +166,14 @@ func (p *Parser) parseImportDecl() (ImportDeclNode, error) {
 	}, nil
 }
 
-func (p *Parser) parseImportSpec() ([]string, error) {
-	if p.peek() == DOUBLE_QUOTE {
-		s, err := p.parseString()
+func (p *Parser) parseImportSpec() ([]ImportSpecNode, error) {
+	if p.peek() == DOUBLE_QUOTE || p.peek() == DOT {
+		spec, err := p.parseImportItem()
 		if err != nil {
 			return nil, err
 		}
 
-		return []string{s}, nil
+		return []ImportSpecNode{spec}, nil
 	}
 
 	err := p.expect(OPEN_PAREN)
@@ -194,19 +194,42 @@ func (p *Parser) parseImportSpec() ([]string, error) {
 	return specs, nil
 }
 
-func (p *Parser) parseImportList() ([]string, error) {
-	var specs []string
+func (p *Parser) parseImportList() ([]ImportSpecNode, error) {
+	var specs []ImportSpecNode
 
 	for p.peek() != CLOSE_PAREN && p.peek() != EOF {
-		s, err := p.parseString()
+		spec, err := p.parseImportItem()
 		if err != nil {
 			return nil, err
 		}
 
-		specs = append(specs, s)
+		specs = append(specs, spec)
 	}
 
 	return specs, nil
+}
+
+func (p *Parser) parseImportItem() (ImportSpecNode, error) {
+	line, col := p.token.Line, p.token.Col
+
+	isDot := false
+	if p.peek() == DOT {
+		isDot = true
+		p.next()
+	}
+
+	path, err := p.parseString()
+	if err != nil {
+		return ImportSpecNode{}, err
+	}
+
+	return ImportSpecNode{
+		IsDot:    isDot,
+		Path:     path,
+		Position: 0,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseDecls() ([]DeclNode, error) {

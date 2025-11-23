@@ -4,8 +4,9 @@
 
 <imports> ::= <import_decl> <imports> | <empty>
 <import_decl> ::= "import" <import_spec>
-<import_spec> ::= <string> | "(" <import_list> ")"
-<import_list> ::= <string> <import_list> | <empty>
+<import_spec> ::= <import_item> | "(" <import_list> ")"
+<import_item> ::= <string> | "." <string>
+<import_list> ::= <import_item> <import_list> | <empty>
 
 <decls> ::= <decl> <decls> | <empty>
 <decl> ::= <func_decl>

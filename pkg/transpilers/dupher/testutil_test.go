@@ -199,13 +199,13 @@ func addStub(code string, stub string) string {
 }
 
 func stubInput() string {
-	data, err := os.ReadFile("../../runtimes/dupher/stdlib/stubs.go")
+	data, err := os.ReadFile("../../../prelude/stubs.go")
 	if err != nil {
 		panic(err)
 	}
 
 	content := string(data)
-	content = strings.Replace(content, "package stdlib", "", 1)
+	content = strings.Replace(content, "package prelude", "", 1)
 
 	return "\n" + content + "\nfunc main() {}\n\n"
 }

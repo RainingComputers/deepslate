@@ -89,15 +89,27 @@ func Tokenize(source string) []Token {
 }
 
 func skipWhitespace(runes []rune, i, line, col int) (int, int, int) {
-	for i < len(runes) && unicode.IsSpace(runes[i]) {
-		if runes[i] == '\n' {
-			line++
-			col = 1
-		} else {
-			col++
-		}
+	for i < len(runes) {
+		if unicode.IsSpace(runes[i]) {
+			if runes[i] == '\n' {
+				line++
+				col = 1
+			} else {
+				col++
+			}
 
-		i++
+			i++
+		} else if i+1 < len(runes) && runes[i] == '/' && runes[i+1] == '/' {
+			i += 2
+			col += 2
+
+			for i < len(runes) && runes[i] != '\n' {
+				i++
+				col++
+			}
+		} else {
+			break
+		}
 	}
 
 	return i, line, col

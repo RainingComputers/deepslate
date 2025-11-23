@@ -26,8 +26,20 @@ func (p PackageDeclNode) Loc() (int, int, int) {
 	return p.Position, p.Line, p.Col
 }
 
+type ImportSpecNode struct {
+	IsDot    bool
+	Path     string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (i ImportSpecNode) Loc() (int, int, int) {
+	return i.Position, i.Line, i.Col
+}
+
 type ImportDeclNode struct {
-	Specs    []string
+	Specs    []ImportSpecNode
 	Position int
 	Line     int
 	Col      int

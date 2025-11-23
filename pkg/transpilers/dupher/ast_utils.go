@@ -505,12 +505,16 @@ func isImportDeclEqual(a, b ImportDeclNode) bool {
 	}
 
 	for i := range a.Specs {
-		if a.Specs[i] != b.Specs[i] {
+		if !isImportSpecEqual(a.Specs[i], b.Specs[i]) {
 			return false
 		}
 	}
 
 	return true
+}
+
+func isImportSpecEqual(a, b ImportSpecNode) bool {
+	return a.IsDot == b.IsDot && a.Path == b.Path
 }
 
 func isRangeClauseEqual(a, b *RangeClauseNode) bool {

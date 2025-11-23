@@ -43,8 +43,10 @@ func TestImports(t *testing.T) {
 import "fmt"`,
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
-				Imports:     []dupher.ImportDeclNode{{Specs: []string{"fmt"}}},
-				Decls:       []dupher.DeclNode{},
+				Imports: []dupher.ImportDeclNode{
+					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
+				},
+				Decls: []dupher.DeclNode{},
 			},
 		},
 		{
@@ -55,8 +57,8 @@ import "strings"`,
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
-					{Specs: []string{"fmt"}},
-					{Specs: []string{"strings"}},
+					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
+					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "strings"}}},
 				},
 				Decls: []dupher.DeclNode{},
 			},
@@ -72,7 +74,43 @@ import (
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
-					{Specs: []string{"fmt", "strings", "io"}},
+					{Specs: []dupher.ImportSpecNode{
+						{IsDot: false, Path: "fmt"},
+						{IsDot: false, Path: "strings"},
+						{IsDot: false, Path: "io"},
+					}},
+				},
+				Decls: []dupher.DeclNode{},
+			},
+		},
+		{
+			name: "dot import",
+			input: `package main
+import . "fmt"`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports: []dupher.ImportDeclNode{
+					{Specs: []dupher.ImportSpecNode{{IsDot: true, Path: "fmt"}}},
+				},
+				Decls: []dupher.DeclNode{},
+			},
+		},
+		{
+			name: "grouped imports with dot",
+			input: `package main
+import (
+	. "fmt"
+	"strings"
+	. "io"
+)`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports: []dupher.ImportDeclNode{
+					{Specs: []dupher.ImportSpecNode{
+						{IsDot: true, Path: "fmt"},
+						{IsDot: false, Path: "strings"},
+						{IsDot: true, Path: "io"},
+					}},
 				},
 				Decls: []dupher.DeclNode{},
 			},
@@ -84,6 +122,115 @@ import (
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports:     []dupher.ImportDeclNode{},
 				Decls:       []dupher.DeclNode{},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+}
+
+func TestComments(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "single line comment before package",
+			input: `// This is a comment
+package main`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports:     []dupher.ImportDeclNode{},
+				Decls:       []dupher.DeclNode{},
+			},
+		},
+		{
+			name: "comment after package",
+			input: `package main // comment
+import "fmt"`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports: []dupher.ImportDeclNode{
+					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
+				},
+				Decls: []dupher.DeclNode{},
+			},
+		},
+		{
+			name: "comments in imports",
+			input: `package main
+// Import packages
+import (
+	"fmt" // for printing
+	// strings package
+	"strings"
+)`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports: []dupher.ImportDeclNode{
+					{Specs: []dupher.ImportSpecNode{
+						{IsDot: false, Path: "fmt"},
+						{IsDot: false, Path: "strings"},
+					}},
+				},
+				Decls: []dupher.DeclNode{},
+			},
+		},
+		{
+			name: "comments in function body",
+			input: `package main
+func foo() {
+	// This is a comment
+	var x int
+	// Another comment
+}`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports:     []dupher.ImportDeclNode{},
+				Decls: []dupher.DeclNode{
+					&dupher.FuncDeclNode{
+						Name:   "foo",
+						Params: nil,
+						Body: dupher.BlockNode{Stmts: []dupher.StmtNode{
+							&dupher.VarDeclNode{
+								Name: "x",
+								Type: &dupher.BasicTypeNode{Name: "int"},
+								Init: nil,
+							},
+						}},
+					},
+				},
+			},
+		},
+		{
+			name: "multiple comments between statements",
+			input: `package main
+func foo() {
+	var x int
+	// comment 1
+	// comment 2
+	var y int
+}`,
+			want: &dupher.ProgramNode{
+				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
+				Imports:     []dupher.ImportDeclNode{},
+				Decls: []dupher.DeclNode{
+					&dupher.FuncDeclNode{
+						Name:   "foo",
+						Params: nil,
+						Body: dupher.BlockNode{Stmts: []dupher.StmtNode{
+							&dupher.VarDeclNode{
+								Name: "x",
+								Type: &dupher.BasicTypeNode{Name: "int"},
+								Init: nil,
+							},
+							&dupher.VarDeclNode{
+								Name: "y",
+								Type: &dupher.BasicTypeNode{Name: "int"},
+								Init: nil,
+							},
+						}},
+					},
+				},
 			},
 		},
 	}
