@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/RainingComputers/deepslate/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
 	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 )
 
@@ -127,4 +128,17 @@ func SpawnWorkers(
 	error,
 ) {
 	return runtime.SpawnWorkers(parallelism, platform, programs)
+}
+
+/* -=[ Platforms ]=- */
+
+func NewPostgres(
+	id int,
+	dburl string,
+	addr string,
+	interval uint,
+	timerRes uint,
+	limit uint,
+) (platforms.Platform, error) {
+	return postgres.NewPostgres(id, dburl, addr, interval, timerRes, limit)
 }
