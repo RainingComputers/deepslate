@@ -950,170 +950,170 @@ func TestMatch(t *testing.T) {
 }
 
 func TestParseErrors(t *testing.T) {
-	tests := []parseTestCase{
+	tests := []parseErrorTestCase{
 		{
-			name:       "missing async keyword",
-			input:      "def foo():\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected 'async'",
+			name:  "missing async keyword",
+			input: "def foo():\n    x = 1",
+
+			expectedError: "expected 'async'",
 		},
 		{
-			name:       "missing colon after function",
-			input:      "async def foo()\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ':'",
+			name:  "missing colon after function",
+			input: "async def foo()\n    x = 1",
+
+			expectedError: "expected ':'",
 		},
 		{
-			name:       "missing indent after colon",
-			input:      "async def foo():\nx = 1",
-			wantErr:    true,
-			wantErrMsg: "expected 'INDENT'",
+			name:  "missing indent after colon",
+			input: "async def foo():\nx = 1",
+
+			expectedError: "expected 'INDENT'",
 		},
 		{
-			name:       "unexpected token",
-			input:      "async def foo():\n    @invalid",
-			wantErr:    true,
-			wantErrMsg: "unexpected token",
+			name:  "unexpected token",
+			input: "async def foo():\n    @invalid",
+
+			expectedError: "unexpected token",
 		},
 		{
-			name:       "missing def keyword",
-			input:      "async foo():\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected 'def'",
+			name:  "missing def keyword",
+			input: "async foo():\n    x = 1",
+
+			expectedError: "expected 'def'",
 		},
 		{
-			name:       "missing function name",
-			input:      "async def ():\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected identifier",
+			name:  "missing function name",
+			input: "async def ():\n    x = 1",
+
+			expectedError: "expected identifier",
 		},
 		{
-			name:       "missing opening paren",
-			input:      "async def foo:\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected '('",
+			name:  "missing opening paren",
+			input: "async def foo:\n    x = 1",
+
+			expectedError: "expected '('",
 		},
 		{
-			name:       "missing closing paren in func decl",
-			input:      "async def foo(x: int:\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ')'",
+			name:  "missing closing paren in func decl",
+			input: "async def foo(x: int:\n    x = 1",
+
+			expectedError: "expected ')'",
 		},
 		{
-			name:       "missing colon in parameter",
-			input:      "async def foo(x int):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ':'",
+			name:  "missing colon in parameter",
+			input: "async def foo(x int):\n    x = 1",
+
+			expectedError: "expected ':'",
 		},
 		{
-			name:       "invalid type",
-			input:      "async def foo(x: 123):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected type",
+			name:  "invalid type",
+			input: "async def foo(x: 123):\n    x = 1",
+
+			expectedError: "expected type",
 		},
 		{
-			name:       "list type missing bracket",
-			input:      "async def foo(x: list):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected '['",
+			name:  "list type missing bracket",
+			input: "async def foo(x: list):\n    x = 1",
+
+			expectedError: "expected '['",
 		},
 		{
-			name:       "list type missing close bracket",
-			input:      "async def foo(x: list[int):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ']'",
+			name:  "list type missing close bracket",
+			input: "async def foo(x: list[int):\n    x = 1",
+
+			expectedError: "expected ']'",
 		},
 		{
-			name:       "tuple type missing bracket",
-			input:      "async def foo(x: tuple):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected '['",
+			name:  "tuple type missing bracket",
+			input: "async def foo(x: tuple):\n    x = 1",
+
+			expectedError: "expected '['",
 		},
 		{
-			name:       "queue type missing bracket",
-			input:      "async def foo(x: Queue):\n    x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected '['",
+			name:  "queue type missing bracket",
+			input: "async def foo(x: Queue):\n    x = 1",
+
+			expectedError: "expected '['",
 		},
 		{
-			name:       "unexpected dpslio",
-			input:      "async def foo():\n    dpslio",
-			wantErr:    true,
-			wantErrMsg: "unexpected dpslio",
+			name:  "unexpected dpslio",
+			input: "async def foo():\n    dpslio",
+
+			expectedError: "unexpected dpslio",
 		},
 		{
-			name:       "for loop missing 'in'",
-			input:      "async def foo():\n    for i items:\n        x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected 'in'",
+			name:  "for loop missing 'in'",
+			input: "async def foo():\n    for i items:\n        x = 1",
+
+			expectedError: "expected 'in'",
 		},
 		{
-			name:       "enumerate missing paren",
-			input:      "async def foo():\n    for i, v in enumerate items:\n        x = 1",
-			wantErr:    true,
-			wantErrMsg: "expected '('",
+			name:  "enumerate missing paren",
+			input: "async def foo():\n    for i, v in enumerate items:\n        x = 1",
+
+			expectedError: "expected '('",
 		},
 		{
-			name:       "match missing colon",
-			input:      "async def foo():\n    match x\n        case 1:\n            y = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ':'",
+			name:  "match missing colon",
+			input: "async def foo():\n    match x\n        case 1:\n            y = 1",
+
+			expectedError: "expected ':'",
 		},
 		{
-			name:       "case missing colon",
-			input:      "async def foo():\n    match x:\n        case 1\n            y = 1",
-			wantErr:    true,
-			wantErrMsg: "expected ':'",
+			name:  "case missing colon",
+			input: "async def foo():\n    match x:\n        case 1\n            y = 1",
+
+			expectedError: "expected ':'",
 		},
 		{
-			name:       "missing closing paren in expr",
-			input:      "async def foo():\n    x = (1 + 2",
-			wantErr:    true,
-			wantErrMsg: "expected ')'",
+			name:  "missing closing paren in expr",
+			input: "async def foo():\n    x = (1 + 2",
+
+			expectedError: "expected ')'",
 		},
 		{
-			name:       "missing closing bracket in list",
-			input:      "async def foo():\n    x = [1, 2, 3",
-			wantErr:    true,
-			wantErrMsg: "expected ']'",
+			name:  "missing closing bracket in list",
+			input: "async def foo():\n    x = [1, 2, 3",
+
+			expectedError: "expected ']'",
 		},
 		{
-			name:       "json_marshal missing close paren",
-			input:      "async def foo():\n    x = json_marshal(data",
-			wantErr:    true,
-			wantErrMsg: "expected ')'",
+			name:  "json_marshal missing close paren",
+			input: "async def foo():\n    x = json_marshal(data",
+
+			expectedError: "expected ')'",
 		},
 		{
-			name:       "json_unmarshal missing comma",
-			input:      "async def foo():\n    x = json_unmarshal(data int)",
-			wantErr:    true,
-			wantErrMsg: "expected ','",
+			name:  "json_unmarshal missing comma",
+			input: "async def foo():\n    x = json_unmarshal(data int)",
+
+			expectedError: "expected ','",
 		},
 		{
-			name:       "queue creation missing bracket",
-			input:      "async def foo():\n    x = dpslio.Queue(int)",
-			wantErr:    true,
-			wantErrMsg: "expected '['",
+			name:  "queue creation missing bracket",
+			input: "async def foo():\n    x = dpslio.Queue(int)",
+
+			expectedError: "expected '['",
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt parseErrorTestCase) {
+		runParserErrorTest(t, tt)
 	})
 }
 
 func TestErrorFormatting(t *testing.T) {
-	tests := []parseTestCase{
+	tests := []parseErrorTestCase{
 		{
 			name: "error formatting with caret",
 			input: `async def foo():
     x = @`,
-			wantErrMsg: "unexpected token",
+			expectedError: "unexpected token",
 		},
 	}
 
-	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, nil, nil)
+	runTestTable(t, tests, func(t *testing.T, tt parseErrorTestCase) {
+		runParserErrorTest(t, tt)
 	})
 
 	tokens := dython.Tokenize(tests[0].input)

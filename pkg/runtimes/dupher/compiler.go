@@ -1,4 +1,4 @@
-package deepslate
+package runtime
 
 type Instruction interface{ isInstr() }
 

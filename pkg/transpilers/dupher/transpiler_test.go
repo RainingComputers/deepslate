@@ -144,7 +144,7 @@ func EffectFunctions() ds.ProgramBlock {
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-		ds.Sleep(func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }),
+		ds.Sleep(func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }),
 	))
 }
 `,

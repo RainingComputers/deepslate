@@ -6,22 +6,17 @@ from deepslate.errors import BlockError
 
 
 class Context(Protocol):
-    def set_var(self, name: str, value: Any) -> None:
-        ...
+    def set_var(self, name: str, value: Any) -> None: ...
 
-    def get_var(self, name: str) -> Any:
-        ...
+    def get_var(self, name: str) -> Any: ...
 
-    def gen_key(self) -> str:
-        ...
+    def gen_key(self) -> str: ...
 
-    def millis_now(self) -> int:
-        ...
+    def millis_now(self) -> int: ...
 
 
 class Event(Protocol):
-    def key(self) -> str:
-        ...
+    def key(self) -> str: ...
 
 
 @dataclass
@@ -54,11 +49,9 @@ class TimerEvent:
 
 
 class EventNotify(Protocol):
-    def target(self) -> int:
-        ...
+    def target(self) -> int: ...
 
-    def index(self) -> int:
-        ...
+    def index(self) -> int: ...
 
 
 @dataclass
@@ -99,8 +92,7 @@ class Future:
 
 
 class Block(Protocol):
-    def is_block(self) -> None:
-        ...
+    def is_block(self) -> None: ...
 
 
 @dataclass
@@ -196,7 +188,7 @@ def ret(stmt: Callable[[Context], None]) -> RetBlock:
     return RetBlock(stmt=stmt)
 
 
-def if_block(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
+def if_(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
     return IfBlock(expr=expr, yes=yes, no=no)
 
 

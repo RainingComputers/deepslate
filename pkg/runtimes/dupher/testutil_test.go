@@ -1,4 +1,4 @@
-package deepslate_test
+package runtime_test
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode"
 
-	deepslate "github.com/RainingComputers/deepslate/pkg"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
 	"github.com/testcontainers/testcontainers-go"
@@ -24,13 +24,13 @@ import (
 
 type compilerTestCase struct {
 	name       string
-	prog       deepslate.ProgramBlock
-	wantInstrs []deepslate.Instruction
+	prog       runtime.ProgramBlock
+	wantInstrs []runtime.Instruction
 }
 
 type isolateTestCase struct {
 	name  string
-	prog  deepslate.ProgramBlock
+	prog  runtime.ProgramBlock
 	steps []testStep
 }
 
@@ -80,7 +80,7 @@ func runTestTable[T testCase](t *testing.T, tests []T, testFunc func(*testing.T,
 }
 
 func runCompilerTest(t *testing.T, tt compilerTestCase) {
-	gotInstrs := deepslate.Compile(tt.prog)
+	gotInstrs := runtime.Compile(tt.prog)
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
 		t.Errorf(
@@ -98,18 +98,18 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 		wantType := getInstrType(tt.wantInstrs[i])
 		if gotType != wantType {
 			t.Errorf(
-				"instruction %d type mismatch: got %s, want %s",
+				"instruction %d type mismatch got %q want %q",
 				i,
 				gotType,
 				wantType,
 			)
 		}
 
-		if jumpInstr, ok := gotInstrs[i].(deepslate.Jump); ok {
-			wantJump := tt.wantInstrs[i].(deepslate.Jump)
+		if jumpInstr, ok := gotInstrs[i].(runtime.Jump); ok {
+			wantJump := tt.wantInstrs[i].(runtime.Jump)
 			if jumpInstr.Loc != wantJump.Loc {
 				t.Errorf(
-					"instruction %d jump location mismatch: got %d, want %d",
+					"instruction %d jump location mismatch got %d, want %d",
 					i,
 					jumpInstr.Loc,
 					wantJump.Loc,
@@ -117,11 +117,11 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			}
 		}
 
-		if branchInstr, ok := gotInstrs[i].(deepslate.Branch); ok {
-			wantBranch := tt.wantInstrs[i].(deepslate.Branch)
+		if branchInstr, ok := gotInstrs[i].(runtime.Branch); ok {
+			wantBranch := tt.wantInstrs[i].(runtime.Branch)
 			if branchInstr.No != wantBranch.No {
 				t.Errorf(
-					"instruction %d branch no mismatch: got %d, want %d",
+					"instruction %d branch no mismatch got %d, want %d",
 					i,
 					branchInstr.No,
 					wantBranch.No,
@@ -133,8 +133,8 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 
 func runIsolateTest(t *testing.T, tt isolateTestCase) {
 	ctx := NewTestContext()
-	instr := deepslate.Compile(tt.prog)
-	iso := deepslate.NewIsolate(ctx, instr, 0, 0)
+	instr := runtime.Compile(tt.prog)
+	iso := runtime.NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
 		done, events, err := iso.RunStep(step.notify)
@@ -145,7 +145,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 			}
 			if step.wantErrMsg != "" && err.Error() != step.wantErrMsg {
 				t.Errorf(
-					"step %d: error mismatch: got %q, want %q",
+					"step %d: error mismatch got %q, want %q",
 					i,
 					err.Error(),
 					step.wantErrMsg,
@@ -160,7 +160,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if done != step.wantDone {
 			t.Errorf(
-				"step %d: done mismatch: got %v, want %v",
+				"step %d: done mismatch got %v, want %v",
 				i,
 				done,
 				step.wantDone,
@@ -169,7 +169,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if iso.Pc() != step.wantPC {
 			t.Errorf(
-				"step %d: pc mismatch: got %d, want %d",
+				"step %d: pc mismatch got %d, want %d",
 				i,
 				iso.Pc(),
 				step.wantPC,
@@ -178,7 +178,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 
 		if len(events) != step.wantEvents {
 			t.Errorf(
-				"step %d: events count mismatch: got %d, want %d",
+				"step %d: events count mismatch got %d, want %d",
 				i,
 				len(events),
 				step.wantEvents,
@@ -190,7 +190,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 				got := ctx.Vars[key]
 				if got != want {
 					t.Errorf(
-						"step %d: var %s mismatch: got %v, want %v",
+						"step %d: var %s mismatch got %v, want %v",
 						i,
 						key,
 						got,
@@ -241,7 +241,7 @@ func runWorkerTest(
 
 				if gotValue != wantValue {
 					t.Errorf(
-						"step %d: var %s mismatch: got %v, want %v",
+						"step %d: var %s mismatch got %v, want %v",
 						stepIdx,
 						varName,
 						gotValue,
@@ -261,7 +261,7 @@ func runWorkerTest(
 
 		if len(gotTraces) != len(tc.wantTraces) {
 			t.Errorf(
-				"trace count mismatch: got %d, want %d",
+				"trace count mismatch got %d, want %d",
 				len(gotTraces),
 				len(tc.wantTraces),
 			)
@@ -285,19 +285,19 @@ func runWorkerTest(
 	}
 }
 
-func getInstrType(instr deepslate.Instruction) string {
+func getInstrType(instr runtime.Instruction) string {
 	switch instr.(type) {
-	case deepslate.Step:
+	case runtime.Step:
 		return "Step"
-	case deepslate.Branch:
+	case runtime.Branch:
 		return "Branch"
-	case deepslate.Select:
+	case runtime.Select:
 		return "Select"
-	case deepslate.Exit:
+	case runtime.Exit:
 		return "Exit"
-	case deepslate.Jump:
+	case runtime.Jump:
 		return "Jump"
-	case deepslate.Nop:
+	case runtime.Nop:
 		return "Nop"
 	default:
 		return "Unknown"
@@ -398,7 +398,7 @@ func buildBinary(
 	if err != nil {
 		return "", nil, fmt.Errorf("get working dir: %w", err)
 	}
-	root := filepath.Dir(wd)
+	root := filepath.Dir(filepath.Dir(filepath.Dir(wd)))
 
 	mainGoMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
@@ -832,6 +832,6 @@ func createIsolate(
 	time.Sleep(200 * time.Millisecond)
 }
 
-func NewTestContext() deepslate.Context {
-	return deepslate.Context{Vars: make(map[string]any)}
+func NewTestContext() runtime.Context {
+	return runtime.Context{Vars: make(map[string]any)}
 }

@@ -767,28 +767,24 @@ func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
 }
 
 func basicLiteral(node BasicLitNode) (string, string, error) {
-	var litType string
 	switch node.Kind {
 	case LIT_STRING:
-		litType = "string"
-		return stringLit(node.Value), litType, nil
+		return stringLit(node.Value), "string", nil
 	case LIT_INT:
-		litType = "int"
+		return node.Value, "int", nil
 	case LIT_FLOAT:
-		litType = "float64"
+		return node.Value, "float64", nil
 	case LIT_BOOL:
-		litType = "bool"
+		return node.Value, "bool", nil
 	case LIT_DURATION:
-		litType = "time.Duration"
-		return node.Value, litType, nil
+		value := strings.Replace(node.Value, "time.", "ds.", 1)
+		return value, "ds.Duration", nil
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected BasicLitNode type",
 			Node:    &node,
 		}
 	}
-
-	return node.Value, litType, nil
 }
 
 func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, error) {
@@ -802,9 +798,9 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return "", "", err
 	}
 
-	if node.Op == "*" && ((xType == "int" && yType == "time.Duration") ||
-		(xType == "time.Duration" && yType == "int")) {
-		return binaryOp(xStr, node.Op, yStr), "time.Duration", nil
+	if node.Op == "*" && ((xType == "int" && yType == "ds.Duration") ||
+		(xType == "ds.Duration" && yType == "int")) {
+		return binaryOp(xStr, node.Op, yStr), "ds.Duration", nil
 	}
 
 	isNilComparison := (xType == "nil" && strings.HasPrefix(yType, "*")) ||
@@ -895,7 +891,7 @@ func callExprMaybeTuple(
 	funcArgTypes := map[string][]string{
 		"HttpListen":    {"string", "string"},
 		"HttpRequest":   {"string", "string", "map[string]string", "[]byte"},
-		"Sleep":         {"time.Duration"},
+		"Sleep":         {"ds.Duration"},
 		"JsonUnmarshal": {"[]byte"},
 	}
 

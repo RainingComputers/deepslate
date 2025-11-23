@@ -1,0 +1,111 @@
+package deepslate
+
+import (
+	"context"
+	"time"
+
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
+)
+
+type Duration = time.Duration
+
+const Second = time.Second
+
+type Context = runtime.Context
+type StartFunc = runtime.StartFunc
+type TriggerFunc = runtime.TriggerFunc
+type Future = runtime.Future
+type Block = runtime.Block
+type BodyBlock = runtime.BodyBlock
+type BodyLabeledBlock = runtime.BodyLabeledBlock
+type AwaitBlock = runtime.AwaitBlock
+type SyncBlock = runtime.SyncBlock
+type RetBlock = runtime.RetBlock
+type IfBlock = runtime.IfBlock
+type PassBlock = runtime.PassBlock
+type GotoBlock = runtime.GotoBlock
+type ProgramBlock = runtime.ProgramBlock
+
+func GetVar[T any](c Context, name string) T { return runtime.GetVar[T](c, name) }
+func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
+
+func Body(stmts ...Block) BodyBlock                  { return runtime.Body(stmts...) }
+func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
+	return runtime.BodyLabeled(label, stmts...)
+}
+func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
+	return runtime.Await(start, trigger)
+}
+func Sync(stmt func(Context)) SyncBlock       { return runtime.Sync(stmt) }
+func Ret(stmt func(Context)) RetBlock         { return runtime.Ret(stmt) }
+func If(expr func(Context) bool, yes Block, no Block) IfBlock {
+	return runtime.If(expr, yes, no)
+}
+func Pass() PassBlock           { return runtime.Pass() }
+func Goto(name string) GotoBlock { return runtime.Goto(name) }
+func Program(body Block) ProgramBlock { return runtime.Program(body) }
+
+func HttpListen(
+	method func(Context) string,
+	url func(Context) string,
+	ret func(Context, []byte, *string),
+) AwaitBlock {
+	return runtime.HttpListen(method, url, ret)
+}
+
+func HttpRequest(
+	method func(Context) string,
+	url func(Context) string,
+	headers func(Context) map[string]string,
+	data func(Context) []byte,
+	ret func(Context, []byte, *string),
+) AwaitBlock {
+	return runtime.HttpRequest(method, url, headers, data, ret)
+}
+
+func Sleep(duration func(Context) Duration) AwaitBlock {
+	return runtime.Sleep(duration)
+}
+
+func JsonMarshal(
+	value func(Context) any,
+	ret func(Context, []byte, *string),
+) SyncBlock {
+	return runtime.JsonMarshal(value, ret)
+}
+
+func JsonUnmarshal[T any](
+	data func(Context) []byte,
+	ret func(Context, T, *string),
+) SyncBlock {
+	return runtime.JsonUnmarshal[T](data, ret)
+}
+
+type Instruction = runtime.Instruction
+type Step = runtime.Step
+type Branch = runtime.Branch
+type Select = runtime.Select
+type Exit = runtime.Exit
+type Jump = runtime.Jump
+type Nop = runtime.Nop
+
+func Compile(prog ProgramBlock) []Instruction {
+	return runtime.Compile(prog)
+}
+
+type Isolate = runtime.Isolate
+
+func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
+	return runtime.NewIsolate(ctx, instructions, pc, tick)
+}
+
+type IsolateError = runtime.IsolateError
+
+func SpawnWorkers(
+	parallelism uint,
+	platform platforms.Platform,
+	programs map[string][]Instruction,
+) (func(string, string) (uint, bool, error), func(string, string) (any, error), func(string) ([]platforms.Trace, error), context.CancelFunc, error) {
+	return runtime.SpawnWorkers(parallelism, platform, programs)
+}

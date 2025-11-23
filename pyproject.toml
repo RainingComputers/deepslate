@@ -14,7 +14,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Development Status :: 3 - Alpha",
 ]
-packages = [{ include = "deepslate" }]
+packages = [{ include = "deepslate", from = "pkg/runtimes/dython" }]
 
 [tool.poetry.dependencies]
 python = "^3.9"

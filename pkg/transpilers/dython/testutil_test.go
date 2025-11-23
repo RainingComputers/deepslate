@@ -12,13 +12,17 @@ import (
 )
 
 type parseTestCase struct {
-	name        string
-	input       string
-	want        any
-	wantErr     bool
-	wantErrMsg  string
-	wantErrLine int
-	wantErrCol  int
+	name  string
+	input string
+	want  any
+}
+
+type parseErrorTestCase struct {
+	name          string
+	input         string
+	expectedError string
+	errorLine     int
+	errorCol      int
 }
 
 type transpileTestCase struct {
@@ -38,6 +42,7 @@ type testCase interface {
 }
 
 func (tc parseTestCase) getName() string          { return tc.name }
+func (tc parseErrorTestCase) getName() string     { return tc.name }
 func (tc transpileTestCase) getName() string      { return tc.name }
 func (tc transpileErrorTestCase) getName() string { return tc.name }
 
@@ -57,46 +62,13 @@ func runParserTest(
 ) {
 	input := tt.input
 	if wrap != nil {
-		input = wrap(tt.input)
+		input = wrap(input)
 	}
 
 	tokens := dython.Tokenize(input)
 	got, err := dython.Parse(tokens, input)
-
-	if tt.wantErr || tt.wantErrMsg != "" {
-		if err == nil {
-			t.Errorf("expected error but got nil")
-			return
-		}
-
-		parseErr, ok := err.(*transpilers.ParseError)
-		if !ok {
-			t.Errorf("expected parse error but got %T", err)
-			return
-		}
-
-		if tt.wantErrMsg != "" &&
-			!strings.Contains(parseErr.Message, tt.wantErrMsg) {
-			t.Errorf(
-				"error message = %q, want containing %q",
-				parseErr.Message,
-				tt.wantErrMsg,
-			)
-		}
-
-		if tt.wantErrLine != 0 && parseErr.Line != tt.wantErrLine {
-			t.Errorf("error line = %d, want %d", parseErr.Line, tt.wantErrLine)
-		}
-
-		if tt.wantErrCol != 0 && parseErr.Column != tt.wantErrCol {
-			t.Errorf("error column = %d, want %d", parseErr.Column, tt.wantErrCol)
-		}
-
-		return
-	}
-
 	if err != nil {
-		t.Fatalf("parse error = %v", err)
+		t.Fatalf("parse error: %v", err)
 	}
 
 	var actual any
@@ -107,7 +79,36 @@ func runParserTest(
 	}
 
 	if tt.want != nil && !isEqualWant(actual, tt.want) {
-		t.Errorf("got %v, want %v", actual, tt.want)
+		t.Errorf("parse result mismatch got %v want %v", actual, tt.want)
+	}
+}
+
+func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
+	tokens := dython.Tokenize(tt.input)
+	_, err := dython.Parse(tokens, tt.input)
+	if err == nil {
+		t.Fatalf("expected parse error but got nil")
+	}
+
+	parseErr, ok := err.(*transpilers.ParseError)
+	if !ok {
+		t.Fatalf("expected parse error but got %T: %v", err, err)
+	}
+
+	if !strings.Contains(parseErr.Message, tt.expectedError) {
+		t.Errorf(
+			"error message mismatch got %q want %q",
+			parseErr.Message,
+			tt.expectedError,
+		)
+	}
+
+	if tt.errorLine != 0 && parseErr.Line != tt.errorLine {
+		t.Errorf("error line mismatch got %d want %d", parseErr.Line, tt.errorLine)
+	}
+
+	if tt.errorCol != 0 && parseErr.Column != tt.errorCol {
+		t.Errorf("error column mismatch got %d want %d", parseErr.Column, tt.errorCol)
 	}
 }
 
@@ -119,16 +120,16 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	tokens := dython.Tokenize(tt.input)
 	got_ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error = %v", err)
+		t.Fatalf("parse error: %v", err)
 	}
 
 	got, err := dython.Transpile(*got_ast)
 	if err != nil {
-		t.Fatalf("transpile error = %v", err)
+		t.Fatalf("transpile error: %v", err)
 	}
 
 	if got != tt.want {
-		t.Errorf("got %v, want %v", got, tt.want)
+		t.Errorf("transpile result mismatch got %q want %q", got, tt.want)
 	}
 }
 
@@ -136,12 +137,12 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	tokens := dython.Tokenize(tt.input)
 	ast, err := dython.Parse(tokens, tt.input)
 	if err != nil {
-		t.Fatalf("parse error = %v", err)
+		t.Fatalf("parse error: %v", err)
 	}
 
 	_, err = dython.Transpile(*ast)
 	if err == nil {
-		t.Fatalf("expected transpile error but got none")
+		t.Fatalf("expected transpile error but got nil")
 	}
 
 	transpileErr, ok := err.(*transpilers.TranspileError)
@@ -151,9 +152,9 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 
 	if !strings.Contains(transpileErr.Message, tt.expectedError) {
 		t.Errorf(
-			"expected error message to contain %q, got %q",
-			tt.expectedError,
+			"error message mismatch got %q want %q",
 			transpileErr.Message,
+			tt.expectedError,
 		)
 	}
 }
@@ -180,7 +181,6 @@ func validatePythonSyntax(t *testing.T, code string, testName string) {
 	pycacheDir := filepath.Join(filepath.Dir(tempFile.Name()), "__pycache__")
 	os.RemoveAll(pycacheDir)
 }
-
 
 func isEqualWant(a, b any) bool {
 	if a == nil && b == nil {

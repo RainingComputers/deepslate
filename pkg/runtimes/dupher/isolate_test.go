@@ -1,11 +1,11 @@
-package deepslate_test
+package runtime_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/RainingComputers/deepslate/pkg"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
@@ -13,9 +13,9 @@ func TestIsolate(t *testing.T) {
 	tests := []isolateTestCase{
 		{
 			name: "basic steps",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("y", 2) }),
+			prog: runtime.Program(runtime.Body(
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("y", 2) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 1, wantEvents: 0},
@@ -28,20 +28,20 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch taken",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("flag", true) }),
-				deepslate.If(
-					func(ctx deepslate.Context) bool {
-						return deepslate.GetVar[bool](ctx, "flag")
+			prog: runtime.Program(runtime.Body(
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("flag", true) }),
+				runtime.If(
+					func(ctx runtime.Context) bool {
+						return runtime.GetVar[bool](ctx, "flag")
 					},
-					deepslate.Body(
-						deepslate.Sync(
-							func(ctx deepslate.Context) { ctx.SetVar("result", "yes") },
+					runtime.Body(
+						runtime.Sync(
+							func(ctx runtime.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					deepslate.Body(
-						deepslate.Sync(
-							func(ctx deepslate.Context) { ctx.SetVar("result", "no") },
+					runtime.Body(
+						runtime.Sync(
+							func(ctx runtime.Context) { ctx.SetVar("result", "no") },
 						),
 					),
 				),
@@ -60,20 +60,20 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "branch not taken",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("flag", false) }),
-				deepslate.If(
-					func(ctx deepslate.Context) bool {
+			prog: runtime.Program(runtime.Body(
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("flag", false) }),
+				runtime.If(
+					func(ctx runtime.Context) bool {
 						return platforms.GetVar[bool](ctx, "flag")
 					},
-					deepslate.Body(
-						deepslate.Sync(
-							func(ctx deepslate.Context) { ctx.SetVar("result", "yes") },
+					runtime.Body(
+						runtime.Sync(
+							func(ctx runtime.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					deepslate.Body(
-						deepslate.Sync(
-							func(ctx deepslate.Context) { ctx.SetVar("result", "no") },
+					runtime.Body(
+						runtime.Sync(
+							func(ctx runtime.Context) { ctx.SetVar("result", "no") },
 						),
 					),
 				),
@@ -91,15 +91,15 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump forward",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Goto("end"),
-				deepslate.Sync(
-					func(ctx deepslate.Context) { ctx.SetVar("skipped", true) },
+			prog: runtime.Program(runtime.Body(
+				runtime.Goto("end"),
+				runtime.Sync(
+					func(ctx runtime.Context) { ctx.SetVar("skipped", true) },
 				),
-				deepslate.BodyLabeled(
+				runtime.BodyLabeled(
 					"end",
-					deepslate.Sync(
-						func(ctx deepslate.Context) { ctx.SetVar("done", true) },
+					runtime.Sync(
+						func(ctx runtime.Context) { ctx.SetVar("done", true) },
 					),
 				),
 			)),
@@ -115,10 +115,10 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "jump backward",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.BodyLabeled("loop",
-					deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
-					deepslate.Goto("loop"),
+			prog: runtime.Program(runtime.Body(
+				runtime.BodyLabeled("loop",
+					runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
+					runtime.Goto("loop"),
 				),
 			)),
 			steps: []testStep{
@@ -134,12 +134,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "exit",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Ret(
-					func(ctx deepslate.Context) { ctx.SetVar("__return__", 42) },
+			prog: runtime.Program(runtime.Body(
+				runtime.Ret(
+					func(ctx runtime.Context) { ctx.SetVar("__return__", 42) },
 				),
-				deepslate.Sync(
-					func(ctx deepslate.Context) { ctx.SetVar("unreachable", true) },
+				runtime.Sync(
+					func(ctx runtime.Context) { ctx.SetVar("unreachable", true) },
 				),
 			)),
 			steps: []testStep{
@@ -158,17 +158,17 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await with notify",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Await(
-					func(ctx deepslate.Context) (platforms.Event, error) {
+			prog: runtime.Program(runtime.Body(
+				runtime.Await(
+					func(ctx runtime.Context) (platforms.Event, error) {
 						return platforms.TimerEvent{Id: "timer1", Expire: 2000}, nil
 					},
-					func(ctx deepslate.Context, notify platforms.EventNotify) error {
+					func(ctx runtime.Context, notify platforms.EventNotify) error {
 						ctx.SetVar("triggered", true)
 						return nil
 					},
 				),
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("done", true) }),
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("done", true) }),
 			)),
 			steps: []testStep{
 				{wantDone: false, wantPC: 0, wantEvents: 1},
@@ -182,8 +182,8 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when not awaiting",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Sync(func(ctx deepslate.Context) { ctx.SetVar("x", 1) }),
+			prog: runtime.Program(runtime.Body(
+				runtime.Sync(func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
 			)),
 			steps: []testStep{
 				{wantDone: true, wantPC: 1, wantEvents: 0},
@@ -196,7 +196,7 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "notify when done",
-			prog: deepslate.Program(deepslate.Body()),
+			prog: runtime.Program(runtime.Body()),
 			steps: []testStep{
 				{wantDone: true, wantPC: 0},
 				{
@@ -208,12 +208,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "await error",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Await(
-					func(ctx deepslate.Context) (platforms.Event, error) {
+			prog: runtime.Program(runtime.Body(
+				runtime.Await(
+					func(ctx runtime.Context) (platforms.Event, error) {
 						return nil, fmt.Errorf("start failed")
 					},
-					func(ctx deepslate.Context, notify platforms.EventNotify) error {
+					func(ctx runtime.Context, notify platforms.EventNotify) error {
 						return nil
 					},
 				),
@@ -227,12 +227,12 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "trigger error",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Await(
-					func(ctx deepslate.Context) (platforms.Event, error) {
+			prog: runtime.Program(runtime.Body(
+				runtime.Await(
+					func(ctx runtime.Context) (platforms.Event, error) {
 						return platforms.TimerEvent{Id: "timer2", Expire: 1000}, nil
 					},
-					func(ctx deepslate.Context, notify platforms.EventNotify) error {
+					func(ctx runtime.Context, notify platforms.EventNotify) error {
 						return fmt.Errorf("trigger failed")
 					},
 				),
@@ -248,21 +248,21 @@ func TestIsolate(t *testing.T) {
 		},
 		{
 			name: "complex workflow with sleep and goto",
-			prog: deepslate.Program(deepslate.Body(
-				deepslate.Sync(
-					func(ctx deepslate.Context) { ctx.SetVar("counter", 0) },
+			prog: runtime.Program(runtime.Body(
+				runtime.Sync(
+					func(ctx runtime.Context) { ctx.SetVar("counter", 0) },
 				),
-				deepslate.BodyLabeled(
+				runtime.BodyLabeled(
 					"loop",
-					deepslate.Sleep(
-						func(ctx deepslate.Context) time.Duration {
+					runtime.Sleep(
+						func(ctx runtime.Context) time.Duration {
 							return 100 * time.Millisecond
 						},
 					),
-					deepslate.Sync(func(ctx deepslate.Context) {
-						ctx.SetVar("counter", deepslate.GetVar[int](ctx, "counter")+1)
+					runtime.Sync(func(ctx runtime.Context) {
+						ctx.SetVar("counter", runtime.GetVar[int](ctx, "counter")+1)
 					}),
-					deepslate.Goto("loop"),
+					runtime.Goto("loop"),
 				),
 			)),
 			steps: []testStep{

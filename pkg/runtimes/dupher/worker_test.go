@@ -1,4 +1,4 @@
-package deepslate_test
+package runtime_test
 
 import (
 	"fmt"
