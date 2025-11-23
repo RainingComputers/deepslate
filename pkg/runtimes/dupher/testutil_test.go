@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode"
 
-	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"

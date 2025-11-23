@@ -20,7 +20,7 @@ from deepslate.blocks import (
     TimerEvent,
     TimerEventNotify,
 )
-from deepslate.errors import BlockError
+from deepslate.errors import DSError
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ from deepslate.errors import BlockError
             prog=program(
                 body(
                     await_block(
-                        lambda ctx: BlockError("start failed"),
+                        lambda ctx: DSError("start failed"),
                         lambda ctx, notify: None,
                     )
                 )
@@ -210,7 +210,7 @@ from deepslate.errors import BlockError
                     await_block(
                         lambda ctx: TimerEvent(id="timer2", expire=1000),
                         lambda ctx, notify: (
-                            BlockError("trigger failed")
+                            DSError("trigger failed")
                             if cast(TimerEventNotify, notify).err is None
                             else None
                         ),

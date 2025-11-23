@@ -13,9 +13,14 @@ type Duration = time.Duration
 const Second = time.Second
 
 type Context = runtime.Context
+
+func GetVar[T any](c Context, name string) T  { return runtime.GetVar[T](c, name) }
+func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
+
 type StartFunc = runtime.StartFunc
 type TriggerFunc = runtime.TriggerFunc
 type Future = runtime.Future
+
 type Block = runtime.Block
 type BodyBlock = runtime.BodyBlock
 type BodyLabeledBlock = runtime.BodyLabeledBlock
@@ -27,23 +32,20 @@ type PassBlock = runtime.PassBlock
 type GotoBlock = runtime.GotoBlock
 type ProgramBlock = runtime.ProgramBlock
 
-func GetVar[T any](c Context, name string) T { return runtime.GetVar[T](c, name) }
-func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
-
-func Body(stmts ...Block) BodyBlock                  { return runtime.Body(stmts...) }
+func Body(stmts ...Block) BodyBlock { return runtime.Body(stmts...) }
 func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
 	return runtime.BodyLabeled(label, stmts...)
 }
 func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
 	return runtime.Await(start, trigger)
 }
-func Sync(stmt func(Context)) SyncBlock       { return runtime.Sync(stmt) }
-func Ret(stmt func(Context)) RetBlock         { return runtime.Ret(stmt) }
+func Sync(stmt func(Context)) SyncBlock { return runtime.Sync(stmt) }
+func Ret(stmt func(Context)) RetBlock   { return runtime.Ret(stmt) }
 func If(expr func(Context) bool, yes Block, no Block) IfBlock {
 	return runtime.If(expr, yes, no)
 }
-func Pass() PassBlock           { return runtime.Pass() }
-func Goto(name string) GotoBlock { return runtime.Goto(name) }
+func Pass() PassBlock                 { return runtime.Pass() }
+func Goto(name string) GotoBlock      { return runtime.Goto(name) }
 func Program(body Block) ProgramBlock { return runtime.Program(body) }
 
 func HttpListen(
@@ -53,7 +55,6 @@ func HttpListen(
 ) AwaitBlock {
 	return runtime.HttpListen(method, url, ret)
 }
-
 func HttpRequest(
 	method func(Context) string,
 	url func(Context) string,
@@ -63,18 +64,15 @@ func HttpRequest(
 ) AwaitBlock {
 	return runtime.HttpRequest(method, url, headers, data, ret)
 }
-
 func Sleep(duration func(Context) Duration) AwaitBlock {
 	return runtime.Sleep(duration)
 }
-
 func JsonMarshal(
 	value func(Context) any,
 	ret func(Context, []byte, *string),
 ) SyncBlock {
 	return runtime.JsonMarshal(value, ret)
 }
-
 func JsonUnmarshal[T any](
 	data func(Context) []byte,
 	ret func(Context, T, *string),
@@ -95,12 +93,11 @@ func Compile(prog ProgramBlock) []Instruction {
 }
 
 type Isolate = runtime.Isolate
+type IsolateError = runtime.IsolateError
 
 func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
 	return runtime.NewIsolate(ctx, instructions, pc, tick)
 }
-
-type IsolateError = runtime.IsolateError
 
 func SpawnWorkers(
 	parallelism uint,

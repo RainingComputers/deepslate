@@ -1,11 +1,11 @@
 from typing import Any
-from deepslate.errors import BlockError
+from deepslate.errors import DSError
 
 
 def http_listen(
     method: str,
     url: str,
-) -> bytes | BlockError:
+) -> bytes | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"
     )
@@ -16,7 +16,7 @@ def http_request(
     url: str,
     headers: dict[str, str],
     data: bytes,
-) -> bytes | BlockError:
+) -> bytes | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"
     )
@@ -28,7 +28,7 @@ def sleep(duration: float) -> None:
     )
 
 
-def json_marshal(value: Any) -> bytes | BlockError:
+def json_marshal(value: Any) -> bytes | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"
     )

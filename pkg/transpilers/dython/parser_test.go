@@ -22,7 +22,10 @@ func TestFuncDecl(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -45,7 +48,9 @@ func TestFuncDecl(t *testing.T) {
 						Result: &dython.BasicTypeNode{Name: "int"},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
-								&dython.ReturnStmtNode{Result: &dython.IdentNode{Name: "x"}},
+								&dython.ReturnStmtNode{
+									Result: &dython.IdentNode{Name: "x"},
+								},
 							},
 						},
 					},
@@ -147,7 +152,10 @@ func TestStatements(t *testing.T) {
 						Stmts: []dython.StmtNode{
 							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{
+									Kind:  dython.LIT_INT,
+									Value: "1",
+								},
 							},
 						},
 					},
@@ -168,7 +176,10 @@ func TestStatements(t *testing.T) {
 						Stmts: []dython.StmtNode{
 							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{
+									Kind:  dython.LIT_INT,
+									Value: "1",
+								},
 							},
 						},
 					},
@@ -176,7 +187,10 @@ func TestStatements(t *testing.T) {
 						Stmts: []dython.StmtNode{
 							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
+								Rhs: &dython.BasicLitNode{
+									Kind:  dython.LIT_INT,
+									Value: "2",
+								},
 							},
 						},
 					},
@@ -197,7 +211,10 @@ func TestStatements(t *testing.T) {
 						Stmts: []dython.StmtNode{
 							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{
+									Kind:  dython.LIT_INT,
+									Value: "1",
+								},
 							},
 						},
 					},
@@ -207,7 +224,10 @@ func TestStatements(t *testing.T) {
 								Cond: &dython.BinaryExprNode{
 									X:  &dython.IdentNode{Name: "x"},
 									Op: "<",
-									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
+									Y: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "0",
+									},
 								},
 								Then: dython.BlockNode{
 									Stmts: []dython.StmtNode{
@@ -240,7 +260,10 @@ func TestStatements(t *testing.T) {
 						Stmts: []dython.StmtNode{
 							&dython.AssignStmtNode{
 								Lhs: "y",
-								Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+								Rhs: &dython.BasicLitNode{
+									Kind:  dython.LIT_INT,
+									Value: "1",
+								},
 							},
 						},
 					},
@@ -250,7 +273,10 @@ func TestStatements(t *testing.T) {
 								Cond: &dython.BinaryExprNode{
 									X:  &dython.IdentNode{Name: "x"},
 									Op: "<",
-									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "0"},
+									Y: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "0",
+									},
 								},
 								Then: dython.BlockNode{
 									Stmts: []dython.StmtNode{
@@ -297,7 +323,10 @@ func TestStatements(t *testing.T) {
 								Rhs: &dython.BinaryExprNode{
 									X:  &dython.IdentNode{Name: "x"},
 									Op: "+",
-									Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Y: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -538,7 +567,10 @@ func TestComments(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 								&dython.ReturnStmtNode{
 									Result: &dython.IdentNode{Name: "x"},
@@ -748,7 +780,10 @@ func TestTypes(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -774,7 +809,10 @@ func TestTypes(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -797,7 +835,10 @@ func TestTypes(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -829,7 +870,10 @@ func TestTypes(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},
@@ -856,7 +900,10 @@ func TestTypes(t *testing.T) {
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
 									Lhs: "x",
-									Rhs: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
 								},
 							},
 						},

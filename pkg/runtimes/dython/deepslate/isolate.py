@@ -1,4 +1,4 @@
-from deepslate.errors import IsolateError, BlockError
+from deepslate.errors import IsolateError, DSError
 from deepslate.blocks import Context, Event, EventNotify
 from deepslate.compiler import Instruction, Step, Branch, Select, Exit, Jump, Nop
 
@@ -100,7 +100,7 @@ class Isolate:
 
             for start in instr.start:
                 result = start(self._context)
-                if isinstance(result, BlockError):
+                if isinstance(result, DSError):
                     return IsolateError(message=f"unable to await: {result}")
                 event = result
 

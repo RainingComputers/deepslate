@@ -10,7 +10,7 @@ class IsolateError:
         return f"isolate error: {self.message}"
 
 
-class BlockError:
+class DSError:
     def __init__(self, message: str, error: Any | None = None):
         self.message = message
         self.error = error

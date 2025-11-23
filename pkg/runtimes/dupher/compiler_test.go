@@ -3,8 +3,8 @@ package runtime_test
 import (
 	"testing"
 
-	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 )
 
 func TestCompiler(t *testing.T) {
