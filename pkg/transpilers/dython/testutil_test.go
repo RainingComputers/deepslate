@@ -113,9 +113,8 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	if tt.want != "" {
-		validatePythonSyntax(t, tt.want, tt.name+" want")
-	}
+	validatePythonSyntax(t, addStub(tt.input), tt.name+" input")
+	validatePythonSyntax(t, tt.want, tt.name+" want")
 
 	tokens := dython.Tokenize(tt.input)
 	got_ast, err := dython.Parse(tokens, tt.input)
@@ -157,6 +156,17 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 			tt.expectedError,
 		)
 	}
+}
+
+func addStub(code string) string {
+	data, err := os.ReadFile("../../runtimes/dython/deepslate/stdlib.py")
+	if err != nil {
+		panic(err)
+	}
+
+	stubContent := string(data)
+
+	return stubContent + "\n" + code
 }
 
 func validatePythonSyntax(t *testing.T, code string, testName string) {

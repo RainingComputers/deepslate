@@ -889,16 +889,14 @@ func callExprMaybeTuple(
 	node CallExprNode,
 ) ([]string, []string, error) {
 	funcArgTypes := map[string][]string{
-		"HttpListen":    {"string", "string"},
-		"HttpRequest":   {"string", "string", "map[string]string", "[]byte"},
-		"Sleep":         {"ds.Duration"},
-		"JsonUnmarshal": {"[]byte"},
+		"HttpListen":  {"string", "string"},
+		"HttpRequest": {"string", "string", "map[string]string", "[]byte"},
+		"Sleep":       {"ds.Duration"},
 	}
 
 	funcRetTypes := map[string][]string{
-		"HttpListen":    {"[]byte", "*string"},
-		"HttpRequest":   {"[]byte", "*string"},
-		"JsonUnmarshal": {"[]int", "*string"},
+		"HttpListen":  {"[]byte", "*string"},
+		"HttpRequest": {"[]byte", "*string"},
 	}
 
 	argTypes, ok := funcArgTypes[node.Fun]

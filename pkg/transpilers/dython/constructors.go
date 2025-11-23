@@ -39,10 +39,6 @@ func listType(elemType string) string {
 	return fmt.Sprintf("list[%s]", elemType)
 }
 
-func tupleType(types []string) string {
-	return fmt.Sprintf("tuple[%s]", strings.Join(types, ","))
-}
-
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("(%s) %s (%s)", left, op, right)
 }
@@ -75,20 +71,10 @@ func funcLit(returnType, body string) string {
 	return fmt.Sprintf("lambda ctx: %s", body)
 }
 
-func retFunc(varNames []string, retTypes []string) string {
-	params := []string{}
-	setVars := []string{}
-
-	for i, varName := range varNames {
-		paramName := fmt.Sprintf("value%d", i)
-		params = append(params, paramName)
-		setVars = append(setVars, setVar(varName, paramName))
-	}
-
+func retFunc(varName string) string {
 	return fmt.Sprintf(
-		"lambda ctx, %s: (%s)",
-		strings.Join(params, ", "),
-		strings.Join(setVars, ", "),
+		"lambda ctx, value0, value1: (%s)",
+		setVar(varName, "value0"),
 	)
 }
 
@@ -169,10 +155,10 @@ func argsList(
 	argTypes []string,
 	funcName string,
 	node CallExprNode,
-	retTypes []string,
-) ([]string, []string, error) {
+	retType string,
+) ([]string, string, error) {
 	if len(argNodes) != len(argTypes) {
-		return nil, nil, &transpilers.TranspileError{
+		return nil, "", &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"%s requires %d argument(s)",
 				funcName,
@@ -186,11 +172,11 @@ func argsList(
 	for i, argNode := range argNodes {
 		argNodeStr, argType, err := expr(ctx, argNode)
 		if err != nil {
-			return nil, nil, err
+			return nil, "", err
 		}
 
 		if argType != "None" && argType != argTypes[i] {
-			return nil, nil, &transpilers.TranspileError{
+			return nil, "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
 					funcName,
@@ -205,14 +191,11 @@ func argsList(
 		args = append(args, funcLit(argTypes[i], argNodeStr))
 	}
 
-	var retVarNames []string
-	if len(retTypes) > 0 {
-		for i := range retTypes {
-			retVarNames = append(retVarNames, retVar(node.Position, i))
-		}
-
-		args = append(args, retFunc(retVarNames, retTypes))
+	var retVarName string
+	if retType != "" {
+		retVarName = retVar(node.Position, 0)
+		args = append(args, retFunc(retVarName))
 	}
 
-	return args, retVarNames, nil
+	return args, retVarName, nil
 }

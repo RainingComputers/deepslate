@@ -129,16 +129,6 @@ func TestStatements(t *testing.T) {
 			},
 		},
 		{
-			name:  "tuple assignment",
-			input: "x, y = foo()",
-			want: []dython.StmtNode{
-				&dython.AssignTupleStmtNode{
-					Lhs: []string{"x", "y"},
-					Rhs: &dython.CallExprNode{Fun: "foo", Args: nil},
-				},
-			},
-		},
-		{
 			name:  "if statement",
 			input: "if x > 0:\n    y = 1",
 			want: []dython.StmtNode{
@@ -380,19 +370,6 @@ func TestStatements(t *testing.T) {
 			want: []dython.StmtNode{
 				&dython.ReturnStmtNode{
 					Result: nil,
-				},
-			},
-		},
-		{
-			name:  "return tuple",
-			input: "return x, y, z",
-			want: []dython.StmtNode{
-				&dython.ReturnTupleStmtNode{
-					Results: []dython.ExprNode{
-						&dython.IdentNode{Name: "x"},
-						&dython.IdentNode{Name: "y"},
-						&dython.IdentNode{Name: "z"},
-					},
 				},
 			},
 		},
@@ -792,35 +769,6 @@ func TestTypes(t *testing.T) {
 			},
 		},
 		{
-			name: "tuple type",
-			input: `async def foo() -> tuple[int, str]:
-    x = 1`,
-			want: &dython.ProgramNode{
-				Decls: []dython.DeclNode{
-					&dython.FuncDeclNode{
-						Name: "foo",
-						Result: &dython.TupleTypeNode{
-							Types: []dython.TypeNode{
-								&dython.BasicTypeNode{Name: "int"},
-								&dython.BasicTypeNode{Name: "str"},
-							},
-						},
-						Body: dython.BlockNode{
-							Stmts: []dython.StmtNode{
-								&dython.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &dython.BasicLitNode{
-										Kind:  dython.LIT_INT,
-										Value: "1",
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
 			name: "queue type",
 			input: `async def foo() -> Queue[int]:
     x = 1`,
@@ -831,41 +779,6 @@ func TestTypes(t *testing.T) {
 						Result: &dython.QueueTypeNode{
 							Elem: &dython.BasicTypeNode{Name: "int"},
 						},
-						Body: dython.BlockNode{
-							Stmts: []dython.StmtNode{
-								&dython.AssignStmtNode{
-									Lhs: "x",
-									Rhs: &dython.BasicLitNode{
-										Kind:  dython.LIT_INT,
-										Value: "1",
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "tuple as parameter type",
-			input: `async def foo(coords: tuple[int, int]) -> int:
-    x = 1`,
-			want: &dython.ProgramNode{
-				Decls: []dython.DeclNode{
-					&dython.FuncDeclNode{
-						Name: "foo",
-						Params: []dython.ParamNode{
-							{
-								Name: "coords",
-								Type: &dython.TupleTypeNode{
-									Types: []dython.TypeNode{
-										&dython.BasicTypeNode{Name: "int"},
-										&dython.BasicTypeNode{Name: "int"},
-									},
-								},
-							},
-						},
-						Result: &dython.BasicTypeNode{Name: "int"},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
@@ -1069,12 +982,6 @@ func TestParseErrors(t *testing.T) {
 			input: "async def foo(x: list[int):\n    x = 1",
 
 			expectedError: "expected ']'",
-		},
-		{
-			name:  "tuple type missing bracket",
-			input: "async def foo(x: tuple):\n    x = 1",
-
-			expectedError: "expected '['",
 		},
 		{
 			name:  "queue type missing bracket",

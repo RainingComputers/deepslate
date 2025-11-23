@@ -93,26 +93,20 @@ def slice_literals() -> ProgramBlock:
 			name: "function calls",
 			input: `async def effect_functions():
     data: bytes
-    err: error
-    data, err = http_listen("GET", "http://example.com")
-    data, err = http_request("POST", "http://api.com", None, data)
+    data = http_listen("GET", "http://example.com")
+    data = http_request("POST", "http://api.com", None, data)
     _ = data
-    _ = err
     sleep(5.0)
 `,
 			want: `from deepslate import blocks as ds
 def effect_functions() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("data", (b""))),
-        ds.sync(lambda ctx: ctx.set_var("err", (None))),
-        ds.http_listen(lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value0, value1: (ctx.set_var("__return_21_0__", (value0)), ctx.set_var("__return_21_1__", (value1)))),
-        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_21_0__")))),
-        ds.sync(lambda ctx: ctx.set_var("err", (ds.err_cast(ctx.get_var("__return_21_1__"))))),
-        ds.http_request(lambda ctx: "POST", lambda ctx: "http://api.com", lambda ctx: {}, lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_32_0__", (value0)), ctx.set_var("__return_32_1__", (value1)))),
-        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_32_0__")))),
-        ds.sync(lambda ctx: ctx.set_var("err", (ds.err_cast(ctx.get_var("__return_32_1__"))))),
+        ds.http_listen(lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value0, value1: (ctx.set_var("__return_15_0__", (value0)))),
+        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_15_0__")))),
+        ds.http_request(lambda ctx: "POST", lambda ctx: "http://api.com", lambda ctx: None, lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_24_0__", (value0)))),
+        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_24_0__")))),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("data")))),
-        ds.sync(lambda ctx: ctx.set_var("_", (ds.err_cast(ctx.get_var("err"))))),
         ds.sleep(lambda ctx: 5.0),
     ))
 `,
@@ -122,30 +116,24 @@ def effect_functions() -> ProgramBlock:
 			input: `async def json_operations():
     data: list[int] = [1, 2, 3]
     bytes_data: bytes
-    err: error
-    bytes_data, err = json_marshal(data)
+    bytes_data = json_marshal(data)
     _ = bytes_data
     numbers: list[int]
-    numbers, err = json_unmarshal(bytes_data, list[int])
+    numbers = json_unmarshal(bytes_data, list[int])
     _ = numbers
-    _ = err
 `,
 			want: `from deepslate import blocks as ds
 def json_operations() -> ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("data", ([1, 2, 3]))),
         ds.sync(lambda ctx: ctx.set_var("bytes_data", (b""))),
-        ds.sync(lambda ctx: ctx.set_var("err", (None))),
-        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_36_0__", (value0)), ctx.set_var("__return_36_1__", (value1)))),
-        ds.sync(lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_36_0__")))),
-        ds.sync(lambda ctx: ctx.set_var("err", (ds.err_cast(ctx.get_var("__return_36_1__"))))),
+        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_30_0__", (value0)))),
+        ds.sync(lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_30_0__")))),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("bytes_data")))),
         ds.sync(lambda ctx: ctx.set_var("numbers", (None))),
-        ds.json_unmarshal(lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value0, value1: (ctx.set_var("__return_56_0__", (value0)), ctx.set_var("__return_56_1__", (value1)))),
-        ds.sync(lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_56_0__")))),
-        ds.sync(lambda ctx: ctx.set_var("err", (ds.err_cast(ctx.get_var("__return_56_1__"))))),
+        ds.json_unmarshal(lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value0, value1: (ctx.set_var("__return_48_0__", (value0)))),
+        ds.sync(lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_48_0__")))),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("numbers")))),
-        ds.sync(lambda ctx: ctx.set_var("_", (ds.err_cast(ctx.get_var("err"))))),
     ))
 `,
 		},
@@ -529,8 +517,7 @@ func TestTranspileErrors(t *testing.T) {
 			input: `async def test() -> int:
     data: str = "test"
     result: int
-    err: error
-    result, err = json_unmarshal(data, int)
+    result = json_unmarshal(data, int)
     return result
 `,
 			expectedError: "json_unmarshal expects bytes but got str",

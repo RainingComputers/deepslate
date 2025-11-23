@@ -3,9 +3,7 @@
 <decls> ::= <decl> <decls> | <empty>
 <decl> ::= <func_decl>
 
-<type> ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" <type> "]" | "list" "[" <type> "]" | "tuple" "[" <type_list> "]" | <ident>
-
-<type_list> ::= <type> | <type> "," <type_list>
+<type> ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" <type> "]" | "list" "[" <type> "]" | <ident>
 
 <func_decl> ::= "async" "def" <ident> "(" <params> ")" "->" <type> <block> | "async" "def" <ident> "(" <params> ")" <block>
 
@@ -16,21 +14,17 @@
 <block> ::= ":" INDENT <stmts> DEDENT
 <stmts> ::= <stmt> <stmts> | <empty>
 
-<stmt> ::= <var_decl> | <expr> | <create_task_stmt> | <queue_put_stmt> | <assign_stmt> | <assign_tuple_stmt> | <if_stmt> | <for_stmt> | <while_stmt> | <match_stmt> | <return_stmt> | <return_tuple_stmt>
+<stmt> ::= <var_decl> | <expr> | <create_task_stmt> | <queue_put_stmt> | <assign_stmt> | <if_stmt> | <for_stmt> | <while_stmt> | <match_stmt> | <return_stmt>
 
 <var_decl> ::= <ident> ":" <type> | <ident> ":" <type> "=" <expr>
 <create_task_stmt> ::= "dpslio" "." "create_task" "(" <call_expr> ")"
 <queue_put_stmt> ::= "await" <ident> "." "put" "(" <expr> ")"
 <assign_stmt> ::= <ident> "=" <expr>
-<assign_tuple_stmt> ::= <ident_list> "=" <expr>
 <if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "elif" <if_stmt> | "if" <expr> <block> "else" <block>
 <for_stmt> ::= "for" <ident> "in" <expr> <block> | "for" <ident> "," <ident> "in" "enumerate" "(" <expr> ")" <block>
 <while_stmt> ::= "while" <expr> <block>
 <match_stmt> ::= "match" <expr> ":" INDENT <cases> DEDENT
 <return_stmt> ::= "return" | "return" <expr>
-<return_tuple_stmt> ::= "return" <expr_list>
-
-<ident_list> ::= <ident> "," <ident> | <ident> "," <ident_list>
 
 <cases> ::= <case> <cases> | <empty>
 <case> ::= "case" <expr> ":" INDENT <stmts> DEDENT | "case" "_" ":" INDENT <stmts> DEDENT

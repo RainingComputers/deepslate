@@ -136,8 +136,6 @@ func (p *Parser) parseType() (TypeNode, error) {
 		return p.parseBasicType()
 	case LIST:
 		return p.parseListType()
-	case TUPLE:
-		return p.parseTupleType()
 	case QUEUE:
 		return p.parseQueueType()
 	case IDENT:
@@ -177,28 +175,6 @@ func (p *Parser) parseListType() (TypeNode, error) {
 	return &ListTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
 }
 
-func (p *Parser) parseTupleType() (TypeNode, error) {
-	pos, line, col := p.loc()
-	p.next()
-
-	err := p.expect(OPEN_SQUARE)
-	if err != nil {
-		return nil, err
-	}
-
-	types, err := p.parseTypeList()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_SQUARE)
-	if err != nil {
-		return nil, err
-	}
-
-	return &TupleTypeNode{Types: types, Position: pos, Line: line, Col: col}, nil
-}
-
 func (p *Parser) parseQueueType() (TypeNode, error) {
 	pos, line, col := p.loc()
 	p.next()
@@ -227,28 +203,6 @@ func (p *Parser) parseUserType() (TypeNode, error) {
 	p.next()
 
 	return &UserTypeNode{Name: name, Position: pos, Line: line, Col: col}, nil
-}
-
-func (p *Parser) parseTypeList() ([]TypeNode, error) {
-	var types []TypeNode
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	types = append(types, typ)
-
-	for p.consume(COMMA) {
-		typ, err := p.parseType()
-		if err != nil {
-			return nil, err
-		}
-
-		types = append(types, typ)
-	}
-
-	return types, nil
 }
 
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
@@ -435,8 +389,6 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 			return p.parseVarDecl()
 		case EQUAL:
 			return p.parseAssignStmt()
-		case COMMA:
-			return p.parseAssignTupleStmt()
 		default:
 			return p.parseExprStmt()
 		}
@@ -745,22 +697,13 @@ func (p *Parser) parseReturnStmt() (StmtNode, error) {
 		}, nil
 	}
 
-	expr, err := p.parseExprList()
+	result, err := p.parseExpr()
 	if err != nil {
 		return nil, err
 	}
 
-	if len(expr) == 1 {
-		return &ReturnStmtNode{
-			Result:   expr[0],
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
-	}
-
-	return &ReturnTupleStmtNode{
-		Results:  expr,
+	return &ReturnStmtNode{
+		Result:   result,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -932,55 +875,6 @@ func (p *Parser) parseAssignStmt() (*AssignStmtNode, error) {
 		Line:     line,
 		Col:      col,
 	}, nil
-}
-
-func (p *Parser) parseAssignTupleStmt() (*AssignTupleStmtNode, error) {
-	pos, line, col := p.loc()
-
-	names, err := p.parseIdentList()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(EQUAL)
-	if err != nil {
-		return nil, err
-	}
-
-	rhs, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	return &AssignTupleStmtNode{
-		Lhs:      names,
-		Rhs:      rhs,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseIdentList() ([]string, error) {
-	var names []string
-
-	name, err := p.parseIdent()
-	if err != nil {
-		return nil, err
-	}
-
-	names = append(names, name.Name)
-
-	for p.consume(COMMA) {
-		name, err := p.parseIdent()
-		if err != nil {
-			return nil, err
-		}
-
-		names = append(names, name.Name)
-	}
-
-	return names, nil
 }
 
 func (p *Parser) parseExpr() (ExprNode, error) {

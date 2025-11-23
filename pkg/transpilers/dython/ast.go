@@ -86,18 +86,6 @@ func (u UserTypeNode) Loc() (int, int, int) {
 }
 func (u UserTypeNode) typeNode() {}
 
-type TupleTypeNode struct {
-	Types    []TypeNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (t TupleTypeNode) Loc() (int, int, int) {
-	return t.Position, t.Line, t.Col
-}
-func (t TupleTypeNode) typeNode() {}
-
 type ParamNode struct {
 	Name     string
 	Type     TypeNode
@@ -190,19 +178,6 @@ func (a AssignStmtNode) Loc() (int, int, int) {
 }
 func (a AssignStmtNode) stmtNode() {}
 
-type AssignTupleStmtNode struct {
-	Lhs      []string
-	Rhs      ExprNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (a AssignTupleStmtNode) Loc() (int, int, int) {
-	return a.Position, a.Line, a.Col
-}
-func (a AssignTupleStmtNode) stmtNode() {}
-
 type IfStmtNode struct {
 	Cond     ExprNode
 	Then     BlockNode
@@ -270,18 +245,6 @@ func (r ReturnStmtNode) Loc() (int, int, int) {
 	return r.Position, r.Line, r.Col
 }
 func (r ReturnStmtNode) stmtNode() {}
-
-type ReturnTupleStmtNode struct {
-	Results  []ExprNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (r ReturnTupleStmtNode) Loc() (int, int, int) {
-	return r.Position, r.Line, r.Col
-}
-func (r ReturnTupleStmtNode) stmtNode() {}
 
 type CaseClauseNode struct {
 	Pattern  ExprNode

@@ -31,7 +31,6 @@ const (
 	FLOAT
 	BYTES
 	LIST
-	TUPLE
 	QUEUE
 	IDENT
 	INT_LIT
@@ -129,8 +128,6 @@ func tokenKindString(kind TokenKind) string {
 		return "bytes"
 	case LIST:
 		return "list"
-	case TUPLE:
-		return "tuple"
 	case QUEUE:
 		return "Queue"
 	case IDENT:
@@ -244,8 +241,6 @@ func keywordTokenKind(word string) TokenKind {
 		return BYTES
 	case "list":
 		return LIST
-	case "tuple":
-		return TUPLE
 	case "Queue":
 		return QUEUE
 	case "enumerate":

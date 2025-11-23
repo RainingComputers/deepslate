@@ -40,10 +40,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*UserTypeNode)
 		return ok && isUserTypeNodeEqual(n1, n2)
 
-	case *TupleTypeNode:
-		n2, ok := b.(*TupleTypeNode)
-		return ok && isTupleTypeNodeEqual(n1, n2)
-
 	case *BlockNode:
 		n2, ok := b.(*BlockNode)
 		return ok && isBlockNodePtrEqual(n1, n2)
@@ -80,10 +76,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*AssignStmtNode)
 		return ok && isAssignStmtNodeEqual(n1, n2)
 
-	case *AssignTupleStmtNode:
-		n2, ok := b.(*AssignTupleStmtNode)
-		return ok && isAssignTupleStmtNodeEqual(n1, n2)
-
 	case *IfStmtNode:
 		n2, ok := b.(*IfStmtNode)
 		return ok && isIfStmtNodeEqual(n1, n2)
@@ -103,10 +95,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 	case *ReturnStmtNode:
 		n2, ok := b.(*ReturnStmtNode)
 		return ok && isReturnStmtNodeEqual(n1, n2)
-
-	case *ReturnTupleStmtNode:
-		n2, ok := b.(*ReturnTupleStmtNode)
-		return ok && isReturnTupleStmtNodeEqual(n1, n2)
 
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
@@ -211,20 +199,6 @@ func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
 	return a.Name == b.Name
 }
 
-func isTupleTypeNodeEqual(a, b *TupleTypeNode) bool {
-	if len(a.Types) != len(b.Types) {
-		return false
-	}
-
-	for i := range a.Types {
-		if !IsEqualNode(a.Types[i], b.Types[i]) {
-			return false
-		}
-	}
-
-	return true
-}
-
 func isBlockNodePtrEqual(a, b *BlockNode) bool {
 	if len(a.Stmts) != len(b.Stmts) {
 		return false
@@ -305,20 +279,6 @@ func isAssignStmtNodeEqual(a, b *AssignStmtNode) bool {
 	return a.Lhs == b.Lhs && IsEqualNode(a.Rhs, b.Rhs)
 }
 
-func isAssignTupleStmtNodeEqual(a, b *AssignTupleStmtNode) bool {
-	if len(a.Lhs) != len(b.Lhs) {
-		return false
-	}
-
-	for i := range a.Lhs {
-		if a.Lhs[i] != b.Lhs[i] {
-			return false
-		}
-	}
-
-	return IsEqualNode(a.Rhs, b.Rhs)
-}
-
 func isIfStmtNodeEqual(a, b *IfStmtNode) bool {
 	if !IsEqualNode(a.Cond, b.Cond) || !IsEqualNode(a.Then, b.Then) {
 		return false
@@ -371,20 +331,6 @@ func isMatchStmtNodeEqual(a, b *MatchStmtNode) bool {
 
 func isReturnStmtNodeEqual(a, b *ReturnStmtNode) bool {
 	return IsEqualNode(a.Result, b.Result)
-}
-
-func isReturnTupleStmtNodeEqual(a, b *ReturnTupleStmtNode) bool {
-	if len(a.Results) != len(b.Results) {
-		return false
-	}
-
-	for i := range a.Results {
-		if !IsEqualNode(a.Results[i], b.Results[i]) {
-			return false
-		}
-	}
-
-	return true
 }
 
 func isIdentNodeEqual(a, b *IdentNode) bool {

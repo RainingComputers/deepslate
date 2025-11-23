@@ -104,18 +104,6 @@ func type_(node TypeNode) (string, error) {
 		}
 
 		return listType(elemType), nil
-	case *TupleTypeNode:
-		var types []string
-		for _, t := range typeNode.Types {
-			typ, err := type_(t)
-			if err != nil {
-				return "", err
-			}
-
-			types = append(types, typ)
-		}
-
-		return tupleType(types), nil
 	case *UserTypeNode:
 		return typeNode.Name, nil
 	default:
@@ -204,8 +192,6 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 	case *AssignStmtNode:
 		return assign(ctx, *n)
-	case *AssignTupleStmtNode:
-		return assignTuple(ctx, *n)
 	case *IfStmtNode:
 		return ifStmt(ctx, *n, depth)
 	case *ForStmtNode:
@@ -216,8 +202,6 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		return matchStmt(ctx, *n, depth)
 	case *ReturnStmtNode:
 		return return_(ctx, *n)
-	case *ReturnTupleStmtNode:
-		return returnTuple(ctx, *n)
 	default:
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("unexpected statement type: %T", node),
@@ -295,38 +279,6 @@ func assign(ctx *transpileContext, node AssignStmtNode) error {
 	return nil
 }
 
-func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
-	rhsNodeStr, rhsType, err := exprTuple(ctx, node.Rhs)
-	if err != nil {
-		return err
-	}
-
-	if len(rhsType) == 0 {
-		return &transpilers.TranspileError{
-			Message: "rhs has no value",
-			Node:    &node,
-		}
-	}
-
-	if len(rhsType) != len(node.Lhs) {
-		return &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"values count %d on lhs does not match values count %d on rhs",
-				len(node.Lhs),
-				len(rhsType),
-			),
-			Node: &node,
-		}
-	}
-
-	for i, name := range node.Lhs {
-		ctx.varTypes[name] = rhsType[i]
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, rhsNodeStr[i])))
-	}
-
-	return nil
-}
-
 func return_(ctx *transpileContext, node ReturnStmtNode) error {
 	retNodeStr, retType, err := expr(ctx, node.Result)
 	if err != nil {
@@ -345,40 +297,6 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 	}
 
 	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return__", retNodeStr)))
-	return nil
-}
-
-func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
-	var retNodeStrs []string
-	var retTypes []string
-
-	for _, resultNode := range node.Results {
-		retNodeStr, retType, err := expr(ctx, resultNode)
-		if err != nil {
-			return err
-		}
-
-		retNodeStrs = append(retNodeStrs, retNodeStr)
-		retTypes = append(retTypes, retType)
-	}
-
-	retType := strings.Join(retTypes, ",")
-	if ctx.retType != "" && retType != ctx.retType {
-		return &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"type %s on return expression does not match type %s for return",
-				retType,
-				ctx.retType,
-			),
-			Node: &node,
-		}
-	}
-
-	for i, retExpr := range retNodeStrs {
-		varName := fmt.Sprintf("__return_%d__", i)
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(varName, retExpr)))
-	}
-
 	return nil
 }
 
@@ -619,36 +537,14 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 			Node:    node,
 		}
 	case *JsonMarshalNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "json_marshal requires tuple assignment",
-			Node:    node,
-		}
+		return jsonMarshal(ctx, *n)
 	case *JsonUnmarshalNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "json_unmarshal requires tuple assignment",
-			Node:    node,
-		}
+		return jsonUnmarshal(ctx, *n)
 	case *ListLiteralNode:
 		return listLiteral(ctx, *n)
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected ExprNode type",
-			Node:    node,
-		}
-	}
-}
-
-func exprTuple(ctx *transpileContext, node ExprNode) ([]string, []string, error) {
-	switch n := node.(type) {
-	case *CallExprNode:
-		return callExprMaybeTuple(ctx, *n)
-	case *JsonMarshalNode:
-		return jsonMarshal(ctx, *n)
-	case *JsonUnmarshalNode:
-		return jsonUnmarshal(ctx, *n)
-	default:
-		return nil, nil, &transpilers.TranspileError{
-			Message: "expected function call or json operation with tuple return type",
 			Node:    node,
 		}
 	}
@@ -772,106 +668,71 @@ func unaryExpr(ctx *transpileContext, node UnaryExprNode) (string, string, error
 }
 
 func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) {
-	exprs, types, err := callExprMaybeTuple(ctx, node)
-	if err != nil {
-		return "", "", err
-	}
-
-	if len(exprs) == 0 {
-		return "", "", nil
-	}
-
-	if len(exprs) != 1 {
-		return "", "", &transpilers.TranspileError{
-			Message: "expected non tuple value",
-			Node:    &node,
-		}
-	}
-
-	return exprs[0], types[0], nil
-}
-
-func callExprMaybeTuple(
-	ctx *transpileContext,
-	node CallExprNode,
-) ([]string, []string, error) {
 	funcArgTypes := map[string][]string{
-		"http_listen":    {"str", "str"},
-		"http_request":   {"str", "str", "dict[str,str]", "bytes"},
-		"sleep":          {"float"},
-		"json_unmarshal": {"bytes"},
+		"http_listen":  {"str", "str"},
+		"http_request": {"str", "str", "dict[str,str]", "bytes"},
+		"sleep":        {"float"},
 	}
 
-	funcRetTypes := map[string][]string{
-		"http_listen":    {"bytes", "error"},
-		"http_request":   {"bytes", "error"},
-		"json_unmarshal": {"list[int]", "error"},
+	funcRetTypes := map[string]string{
+		"http_listen":  "bytes",
+		"http_request": "bytes",
 	}
 
 	argTypes, ok := funcArgTypes[node.Fun]
 	if !ok {
-		return nil, nil, &transpilers.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: "function calls not implemented",
 			Node:    &node,
 		}
 	}
 
-	retTypes := funcRetTypes[node.Fun]
-	args, retVarNames, err := argsList(ctx, node.Args, argTypes, node.Fun, node, retTypes)
+	retType := funcRetTypes[node.Fun]
+
+	args, retVarName, err := argsList(ctx, node.Args, argTypes, node.Fun, node, retType)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, args))
 
-	if len(retVarNames) == 0 {
-		return []string{}, []string{}, nil
+	if retVarName == "" {
+		return "", "", nil
 	}
 
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
+	return getVar(retVarName, retType), retType, nil
 }
 
 func jsonMarshal(
 	ctx *transpileContext,
 	node JsonMarshalNode,
-) ([]string, []string, error) {
+) (string, string, error) {
 	valueExpr, _, err := expr(ctx, node.Value)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	valueArg := funcLit("", valueExpr)
-	retTypes := []string{"bytes", "error"}
-	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
+	retVarName := retVar(node.Position, 0)
 
-	args := []string{valueArg, retFunc(retVarNames, retTypes)}
+	args := []string{valueArg, retFunc(retVarName)}
 
 	ctx.stmts = append(ctx.stmts, funcCall("json_marshal", args))
 
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
+	return getVar(retVarName, "bytes"), "bytes", nil
 }
 
 func jsonUnmarshal(
 	ctx *transpileContext,
 	node JsonUnmarshalNode,
-) ([]string, []string, error) {
+) (string, string, error) {
 	dataExpr, dataType, err := expr(ctx, node.Data)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	if dataType != "bytes" {
-		return nil, nil, &transpilers.TranspileError{
+		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf("json_unmarshal expects bytes but got %s", dataType),
 			Node:    &node,
 		}
@@ -879,23 +740,17 @@ func jsonUnmarshal(
 
 	targetType, err := type_(node.TargetType)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	dataArg := funcLit("", dataExpr)
-	retTypes := []string{targetType, "error"}
-	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
+	retVarName := retVar(node.Position, 0)
 
-	args := []string{dataArg, retFunc(retVarNames, retTypes)}
+	args := []string{dataArg, retFunc(retVarName)}
 
 	ctx.stmts = append(ctx.stmts, funcCall("json_unmarshal", args))
 
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
+	return getVar(retVarName, targetType), targetType, nil
 }
 
 func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, error) {
