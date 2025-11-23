@@ -106,6 +106,8 @@ func type_(node TypeNode) (string, error) {
 		return listType(elemType), nil
 	case *UserTypeNode:
 		return typeNode.Name, nil
+	case *ResultTypeNode:
+		return type_(typeNode.BaseType)
 	default:
 		return "", &transpilers.TranspileError{
 			Message: "unexpected TypeNode type",
@@ -540,6 +542,8 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 		return jsonMarshal(ctx, *n)
 	case *JsonUnmarshalNode:
 		return jsonUnmarshal(ctx, *n)
+	case *IsInstanceNode:
+		return isinstance(ctx, *n)
 	case *ListLiteralNode:
 		return listLiteral(ctx, *n)
 	default:
@@ -712,7 +716,7 @@ func jsonMarshal(
 		return "", "", err
 	}
 
-	valueArg := funcLit("", valueExpr)
+	valueArg := funcLit(valueExpr)
 	retVarName := retVar(node.Position, 0)
 
 	args := []string{valueArg, retFunc(retVarName)}
@@ -743,7 +747,7 @@ func jsonUnmarshal(
 		return "", "", err
 	}
 
-	dataArg := funcLit("", dataExpr)
+	dataArg := funcLit(dataExpr)
 	retVarName := retVar(node.Position, 0)
 
 	args := []string{dataArg, retFunc(retVarName)}
@@ -751,6 +755,23 @@ func jsonUnmarshal(
 	ctx.stmts = append(ctx.stmts, funcCall("json_unmarshal", args))
 
 	return getVar(retVarName, targetType), targetType, nil
+}
+
+func isinstance(
+	ctx *transpileContext,
+	node IsInstanceNode,
+) (string, string, error) {
+	valueExpr, _, err := expr(ctx, node.Value)
+	if err != nil {
+		return "", "", err
+	}
+
+	checkType, err := type_(node.Type)
+	if err != nil {
+		return "", "", err
+	}
+
+	return isinstanceCondn(valueExpr, checkType), "bool", nil
 }
 
 func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, error) {

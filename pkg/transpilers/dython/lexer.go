@@ -323,6 +323,8 @@ func singleCharTokenKind(r rune) TokenKind {
 		return FORWARD_SLASH
 	case '%':
 		return PERCENT
+	case '|':
+		return PIPE
 	case '=':
 		return EQUAL
 	case '<':

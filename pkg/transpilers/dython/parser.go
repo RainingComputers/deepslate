@@ -131,18 +131,50 @@ func (p *Parser) parseDecl() (DeclNode, error) {
 }
 
 func (p *Parser) parseType() (TypeNode, error) {
+	pos, line, col := p.loc()
+
+	var baseType TypeNode
+	var err error
+
 	switch p.peek() {
 	case INT, BOOL, STR, FLOAT, BYTES:
-		return p.parseBasicType()
+		baseType, err = p.parseBasicType()
+		if err != nil {
+			return nil, err
+		}
 	case LIST:
-		return p.parseListType()
+		baseType, err = p.parseListType()
+		if err != nil {
+			return nil, err
+		}
 	case QUEUE:
-		return p.parseQueueType()
+		baseType, err = p.parseQueueType()
+		if err != nil {
+			return nil, err
+		}
 	case IDENT:
-		return p.parseUserType()
+		baseType, err = p.parseUserType()
+		if err != nil {
+			return nil, err
+		}
 	default:
 		return nil, p.error(fmt.Sprintf("expected type got '%s'", p.token.Text))
 	}
+
+	if !p.consume(PIPE) {
+		return baseType, nil
+	}
+
+	if err := p.expect(DSERROR); err != nil {
+		return nil, err
+	}
+
+	return &ResultTypeNode{
+		BaseType: baseType,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
 }
 
 func (p *Parser) parseBasicType() (TypeNode, error) {
@@ -972,6 +1004,8 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		return p.parseJsonMarshal()
 	case JSONUNMARSHAL:
 		return p.parseJsonUnmarshal()
+	case ISINSTANCE:
+		return p.parseIsInstance()
 	default:
 		return nil, p.error(fmt.Sprintf("unexpected token '%s'", p.token.Text))
 	}
@@ -1266,6 +1300,48 @@ func (p *Parser) parseJsonUnmarshal() (ExprNode, error) {
 		Position:   pos,
 		Line:       line,
 		Col:        col,
+	}, nil
+}
+
+func (p *Parser) parseIsInstance() (ExprNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(ISINSTANCE)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	value, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(COMMA)
+	if err != nil {
+		return nil, err
+	}
+
+	typ, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &IsInstanceNode{
+		Value:    value,
+		Type:     typ,
+		Position: pos,
+		Line:     line,
+		Col:      col,
 	}, nil
 }
 

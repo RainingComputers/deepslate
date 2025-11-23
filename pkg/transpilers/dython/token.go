@@ -30,6 +30,7 @@ const (
 	STR
 	FLOAT
 	BYTES
+	DSERROR
 	LIST
 	QUEUE
 	IDENT
@@ -54,9 +55,11 @@ const (
 	ASTERISK
 	FORWARD_SLASH
 	PERCENT
+	PIPE
 	ENUMERATE
 	JSONMARSHAL
 	JSONUNMARSHAL
+	ISINSTANCE
 	DPSLIO
 	CREATE_TASK
 	PUT
@@ -126,6 +129,8 @@ func tokenKindString(kind TokenKind) string {
 		return "float"
 	case BYTES:
 		return "bytes"
+	case DSERROR:
+		return "DSError"
 	case LIST:
 		return "list"
 	case QUEUE:
@@ -174,12 +179,16 @@ func tokenKindString(kind TokenKind) string {
 		return "/"
 	case PERCENT:
 		return "%"
+	case PIPE:
+		return "|"
 	case ENUMERATE:
 		return "enumerate"
 	case JSONMARSHAL:
 		return "json_marshal"
 	case JSONUNMARSHAL:
 		return "json_unmarshal"
+	case ISINSTANCE:
+		return "isinstance"
 	case DPSLIO:
 		return "dpslio"
 	case CREATE_TASK:
@@ -239,6 +248,8 @@ func keywordTokenKind(word string) TokenKind {
 		return FLOAT
 	case "bytes":
 		return BYTES
+	case "DSError":
+		return DSERROR
 	case "list":
 		return LIST
 	case "Queue":
@@ -249,6 +260,8 @@ func keywordTokenKind(word string) TokenKind {
 		return JSONMARSHAL
 	case "json_unmarshal":
 		return JSONUNMARSHAL
+	case "isinstance":
+		return ISINSTANCE
 	case "dpslio":
 		return DPSLIO
 	case "create_task":

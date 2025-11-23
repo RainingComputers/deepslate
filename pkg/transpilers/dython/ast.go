@@ -86,6 +86,18 @@ func (u UserTypeNode) Loc() (int, int, int) {
 }
 func (u UserTypeNode) typeNode() {}
 
+type ResultTypeNode struct {
+	BaseType TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (r ResultTypeNode) Loc() (int, int, int) {
+	return r.Position, r.Line, r.Col
+}
+func (r ResultTypeNode) typeNode() {}
+
 type ParamNode struct {
 	Name     string
 	Type     TypeNode
@@ -397,6 +409,19 @@ func (j JsonUnmarshalNode) Loc() (int, int, int) {
 	return j.Position, j.Line, j.Col
 }
 func (j JsonUnmarshalNode) exprNode() {}
+
+type IsInstanceNode struct {
+	Value    ExprNode
+	Type     TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (i IsInstanceNode) Loc() (int, int, int) {
+	return i.Position, i.Line, i.Col
+}
+func (i IsInstanceNode) exprNode() {}
 
 type ListLiteralNode struct {
 	Elems    []ExprNode

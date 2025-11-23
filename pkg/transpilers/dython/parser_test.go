@@ -520,6 +520,14 @@ func TestJsonOperations(t *testing.T) {
 				Data:       &dython.IdentNode{Name: "data"},
 			},
 		},
+		{
+			name:  "isinstance",
+			input: "isinstance(value, str)",
+			want: &dython.IsInstanceNode{
+				Value: &dython.IdentNode{Name: "value"},
+				Type:  &dython.BasicTypeNode{Name: "str"},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -809,6 +817,32 @@ func TestTypes(t *testing.T) {
 							},
 						},
 						Result: &dython.UserTypeNode{Name: "ResultType"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "result type",
+			input: `async def fetch() -> bytes | DSError:
+    x = 1`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "fetch",
+						Result: &dython.ResultTypeNode{
+							BaseType: &dython.BasicTypeNode{Name: "bytes"},
+						},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{

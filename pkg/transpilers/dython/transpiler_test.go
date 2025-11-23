@@ -20,7 +20,7 @@ func TestTranspiler(t *testing.T) {
     return y
 `,
 			want: `from deepslate import blocks as ds
-def basic_statements() -> ProgramBlock:
+def basic_statements() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (42))),
         ds.sync(lambda ctx: ctx.set_var("y", (10))),
@@ -31,7 +31,7 @@ def basic_statements() -> ProgramBlock:
 		},
 		{
 			name: "expr statements",
-			input: `async def arithmetic_expressions():
+			input: `async def arithmetic_expressions() -> None:
     x: int = 1
     y: int = 2
     a: int = 3
@@ -48,7 +48,7 @@ def basic_statements() -> ProgramBlock:
     _ = True
 `,
 			want: `from deepslate import blocks as ds
-def arithmetic_expressions() -> ProgramBlock:
+def arithmetic_expressions() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (1))),
         ds.sync(lambda ctx: ctx.set_var("y", (2))),
@@ -69,7 +69,7 @@ def arithmetic_expressions() -> ProgramBlock:
 		},
 		{
 			name: "slice literal",
-			input: `async def slice_literals():
+			input: `async def slice_literals() -> None:
     x: int = 10
     y: int = 20
     _ = [1, 2, 3]
@@ -78,7 +78,7 @@ def arithmetic_expressions() -> ProgramBlock:
     _ = [x, y, 42]
 `,
 			want: `from deepslate import blocks as ds
-def slice_literals() -> ProgramBlock:
+def slice_literals() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("y", (20))),
@@ -91,21 +91,18 @@ def slice_literals() -> ProgramBlock:
 		},
 		{
 			name: "function calls",
-			input: `async def effect_functions():
-    data: bytes
+			input: `async def effect_functions() -> None:
+    data: bytes | DSError
     data = http_listen("GET", "http://example.com")
-    data = http_request("POST", "http://api.com", None, data)
     _ = data
     sleep(5.0)
 `,
 			want: `from deepslate import blocks as ds
-def effect_functions() -> ProgramBlock:
+def effect_functions() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("data", (b""))),
-        ds.http_listen(lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value0, value1: (ctx.set_var("__return_15_0__", (value0)))),
-        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_15_0__")))),
-        ds.http_request(lambda ctx: "POST", lambda ctx: "http://api.com", lambda ctx: None, lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_24_0__", (value0)))),
-        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_24_0__")))),
+        ds.http_listen(lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__return_19_0__", (value)))),
+        ds.sync(lambda ctx: ctx.set_var("data", (ctx.get_var("__return_19_0__")))),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("data")))),
         ds.sleep(lambda ctx: 5.0),
     ))
@@ -113,33 +110,54 @@ def effect_functions() -> ProgramBlock:
 		},
 		{
 			name: "json marshal and unmarshal",
-			input: `async def json_operations():
+			input: `async def json_operations() -> None:
     data: list[int] = [1, 2, 3]
-    bytes_data: bytes
+    bytes_data: bytes | DSError
     bytes_data = json_marshal(data)
     _ = bytes_data
     numbers: list[int]
-    numbers = json_unmarshal(bytes_data, list[int])
+    if isinstance(bytes_data, bytes):
+        numbers = json_unmarshal(bytes_data, list[int])
     _ = numbers
 `,
 			want: `from deepslate import blocks as ds
-def json_operations() -> ProgramBlock:
+def json_operations() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("data", ([1, 2, 3]))),
         ds.sync(lambda ctx: ctx.set_var("bytes_data", (b""))),
-        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value0, value1: (ctx.set_var("__return_30_0__", (value0)))),
-        ds.sync(lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_30_0__")))),
+        ds.json_marshal(lambda ctx: ctx.get_var("data"), lambda ctx, value: (ctx.set_var("__return_34_0__", (value)))),
+        ds.sync(lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_34_0__")))),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("bytes_data")))),
         ds.sync(lambda ctx: ctx.set_var("numbers", (None))),
-        ds.json_unmarshal(lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value0, value1: (ctx.set_var("__return_48_0__", (value0)))),
-        ds.sync(lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_48_0__")))),
+        ds.if_(lambda ctx: isinstance(ctx.get_var("bytes_data"), bytes), ds.body(
+            ds.json_unmarshal(lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value: (ctx.set_var("__return_62_0__", (value)))),
+            ds.sync(lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_62_0__")))),
+        ), ds.body(ds.pass_block())),
         ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("numbers")))),
     ))
 `,
 		},
 		{
+			name: "isinstance expression",
+			input: `async def isinstance_check() -> None:
+    value: int = 42
+    result: bool
+    result = isinstance(value, int)
+    _ = result
+`,
+			want: `from deepslate import blocks as ds
+def isinstance_check() -> ds.ProgramBlock:
+    return ds.program(ds.body(
+        ds.sync(lambda ctx: ctx.set_var("value", (42))),
+        ds.sync(lambda ctx: ctx.set_var("result", (False))),
+        ds.sync(lambda ctx: ctx.set_var("result", (isinstance(ctx.get_var("value"), int)))),
+        ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("result")))),
+    ))
+`,
+		},
+		{
 			name: "if statement without else",
-			input: `async def if_without_else():
+			input: `async def if_without_else() -> int:
     x: int = 10
     flag: bool = True
     if flag:
@@ -147,7 +165,7 @@ def json_operations() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def if_without_else() -> ProgramBlock:
+def if_without_else() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("flag", (True))),
@@ -160,7 +178,7 @@ def if_without_else() -> ProgramBlock:
 		},
 		{
 			name: "if statement with else",
-			input: `async def if_with_else():
+			input: `async def if_with_else() -> int:
     x: int = 10
     flag: bool = True
     if flag:
@@ -170,7 +188,7 @@ def if_without_else() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def if_with_else() -> ProgramBlock:
+def if_with_else() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("flag", (True))),
@@ -185,7 +203,7 @@ def if_with_else() -> ProgramBlock:
 		},
 		{
 			name: "if statement with else if",
-			input: `async def if_else_if():
+			input: `async def if_else_if() -> int:
     x: int = 10
     a: bool = True
     b: bool = False
@@ -198,7 +216,7 @@ def if_with_else() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def if_else_if() -> ProgramBlock:
+def if_else_if() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("a", (True))),
@@ -218,7 +236,7 @@ def if_else_if() -> ProgramBlock:
 		},
 		{
 			name: "nested if statement",
-			input: `async def nested_if():
+			input: `async def nested_if() -> int:
     x: int = 10
     a: bool = True
     b: bool = False
@@ -230,7 +248,7 @@ def if_else_if() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def nested_if() -> ProgramBlock:
+def nested_if() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("a", (True))),
@@ -248,7 +266,7 @@ def nested_if() -> ProgramBlock:
 		},
 		{
 			name: "switch statement",
-			input: `async def switch_statement():
+			input: `async def switch_statement() -> int:
     x: int = 10
     match x:
         case 1:
@@ -260,7 +278,7 @@ def nested_if() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def switch_statement() -> ProgramBlock:
+def switch_statement() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.if_(lambda ctx: (ctx.get_var("x")) == (1), ds.body(
@@ -278,7 +296,7 @@ def switch_statement() -> ProgramBlock:
 		},
 		{
 			name: "nested switch statement",
-			input: `async def nested_switch():
+			input: `async def nested_switch() -> int:
     x: int = 10
     y: int = 20
     match x:
@@ -293,7 +311,7 @@ def switch_statement() -> ProgramBlock:
     return x
 `,
 			want: `from deepslate import blocks as ds
-def nested_switch() -> ProgramBlock:
+def nested_switch() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (10))),
         ds.sync(lambda ctx: ctx.set_var("y", (20))),
@@ -316,20 +334,20 @@ def nested_switch() -> ProgramBlock:
 		},
 		{
 			name: "for loop with condition",
-			input: `async def for_with_condition():
+			input: `async def for_with_condition() -> int:
     x: int = 0
     while x < 3:
         x = x + 1
     return x
 `,
 			want: `from deepslate import blocks as ds
-def for_with_condition() -> ProgramBlock:
+def for_with_condition() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("x", (0))),
-        ds.body_labeled("__label_15__",
+        ds.body_labeled("__label_17__",
             ds.if_(lambda ctx: (ctx.get_var("x")) < (3), ds.body(
                 ds.sync(lambda ctx: ctx.set_var("x", ((ctx.get_var("x")) + (1)))),
-                ds.goto("__label_15__"),
+                ds.goto("__label_17__"),
             ), ds.body(ds.pass_block())),
         ),
         ds.ret(lambda ctx: ctx.set_var("__return__", (ctx.get_var("x")))),
@@ -338,7 +356,7 @@ def for_with_condition() -> ProgramBlock:
 		},
 		{
 			name: "for range with single variable",
-			input: `async def range_single_var():
+			input: `async def range_single_var() -> int:
     nums: list[int] = [1, 2, 3]
     sum: int = 0
     for i in nums:
@@ -346,17 +364,17 @@ def for_with_condition() -> ProgramBlock:
     return sum
 `,
 			want: `from deepslate import blocks as ds
-def range_single_var() -> ProgramBlock:
+def range_single_var() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("nums", ([1, 2, 3]))),
         ds.sync(lambda ctx: ctx.set_var("sum", (0))),
         ds.body(
             ds.sync(lambda ctx: ctx.set_var("i", (0))),
-            ds.body_labeled("__label_30__",
+            ds.body_labeled("__label_32__",
                 ds.if_(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("nums"))), ds.body(
                     ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("i"))))),
                     ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
-                    ds.goto("__label_30__"),
+                    ds.goto("__label_32__"),
                 ), ds.body(ds.pass_block())),
             ),
         ),
@@ -366,7 +384,7 @@ def range_single_var() -> ProgramBlock:
 		},
 		{
 			name: "for range with two variables",
-			input: `async def range_two_vars():
+			input: `async def range_two_vars() -> int:
     nums: list[int] = [10, 20, 30]
     sum: int = 0
     for i, v in enumerate(nums):
@@ -375,19 +393,19 @@ def range_single_var() -> ProgramBlock:
     return sum
 `,
 			want: `from deepslate import blocks as ds
-def range_two_vars() -> ProgramBlock:
+def range_two_vars() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("nums", ([10, 20, 30]))),
         ds.sync(lambda ctx: ctx.set_var("sum", (0))),
         ds.body(
             ds.sync(lambda ctx: ctx.set_var("i", (0))),
-            ds.body_labeled("__label_30__",
+            ds.body_labeled("__label_32__",
                 ds.if_(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("nums"))), ds.body(
                     ds.sync(lambda ctx: ctx.set_var("v", (ctx.get_var("nums")[ctx.get_var("i")]))),
                     ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("i")))),
                     ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("v"))))),
                     ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
-                    ds.goto("__label_30__"),
+                    ds.goto("__label_32__"),
                 ), ds.body(ds.pass_block())),
             ),
         ),
@@ -397,7 +415,7 @@ def range_two_vars() -> ProgramBlock:
 		},
 		{
 			name: "nested for range loops",
-			input: `async def nested_range_loops():
+			input: `async def nested_range_loops() -> int:
     grid: list[list[int]] = [[1, 2], [3, 4]]
     sum: int = 0
     for i, row in enumerate(grid):
@@ -408,30 +426,30 @@ def range_two_vars() -> ProgramBlock:
     return sum
 `,
 			want: `from deepslate import blocks as ds
-def nested_range_loops() -> ProgramBlock:
+def nested_range_loops() -> ds.ProgramBlock:
     return ds.program(ds.body(
         ds.sync(lambda ctx: ctx.set_var("grid", ([[1, 2], [3, 4]]))),
         ds.sync(lambda ctx: ctx.set_var("sum", (0))),
         ds.body(
             ds.sync(lambda ctx: ctx.set_var("i", (0))),
-            ds.body_labeled("__label_39__",
+            ds.body_labeled("__label_41__",
                 ds.if_(lambda ctx: (ctx.get_var("i") < len(ctx.get_var("grid"))), ds.body(
                     ds.sync(lambda ctx: ctx.set_var("row", (ctx.get_var("grid")[ctx.get_var("i")]))),
                     ds.body(
                         ds.sync(lambda ctx: ctx.set_var("j", (0))),
-                        ds.body_labeled("__label_51__",
+                        ds.body_labeled("__label_53__",
                             ds.if_(lambda ctx: (ctx.get_var("j") < len(ctx.get_var("row"))), ds.body(
                                 ds.sync(lambda ctx: ctx.set_var("val", (ctx.get_var("row")[ctx.get_var("j")]))),
                                 ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("i")))),
                                 ds.sync(lambda ctx: ctx.set_var("_", (ctx.get_var("j")))),
                                 ds.sync(lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("val"))))),
                                 ds.sync(lambda ctx: ctx.set_var("j", ((ctx.get_var("j") + 1)))),
-                                ds.goto("__label_51__"),
+                                ds.goto("__label_53__"),
                             ), ds.body(ds.pass_block())),
                         ),
                     ),
                     ds.sync(lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
-                    ds.goto("__label_39__"),
+                    ds.goto("__label_41__"),
                 ), ds.body(ds.pass_block())),
             ),
         ),

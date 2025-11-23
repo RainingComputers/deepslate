@@ -40,6 +40,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*UserTypeNode)
 		return ok && isUserTypeNodeEqual(n1, n2)
 
+	case *ResultTypeNode:
+		n2, ok := b.(*ResultTypeNode)
+		return ok && isResultTypeNodeEqual(n1, n2)
+
 	case *BlockNode:
 		n2, ok := b.(*BlockNode)
 		return ok && isBlockNodePtrEqual(n1, n2)
@@ -136,6 +140,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*JsonUnmarshalNode)
 		return ok && isJsonUnmarshalNodeEqual(n1, n2)
 
+	case *IsInstanceNode:
+		n2, ok := b.(*IsInstanceNode)
+		return ok && isIsInstanceNodeEqual(n1, n2)
+
 	case *ListLiteralNode:
 		n2, ok := b.(*ListLiteralNode)
 		return ok && isListLiteralNodeEqual(n1, n2)
@@ -197,6 +205,10 @@ func isQueueTypeNodeEqual(a, b *QueueTypeNode) bool {
 
 func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
 	return a.Name == b.Name
+}
+
+func isResultTypeNodeEqual(a, b *ResultTypeNode) bool {
+	return IsEqualNode(a.BaseType, b.BaseType)
 }
 
 func isBlockNodePtrEqual(a, b *BlockNode) bool {
@@ -381,6 +393,10 @@ func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
 
 func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
 	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
+}
+
+func isIsInstanceNodeEqual(a, b *IsInstanceNode) bool {
+	return IsEqualNode(a.Value, b.Value) && IsEqualNode(a.Type, b.Type)
 }
 
 func isListLiteralNodeEqual(a, b *ListLiteralNode) bool {

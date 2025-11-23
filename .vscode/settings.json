@@ -17,12 +17,14 @@
         "httpaddr",
         "incpc",
         "Instrs",
+        "isinstance",
         "isolatename",
         "isready",
         "itype",
         "millis",
         "msgpack",
         "mypackage",
+        "mypy",
         "nctx",
         "nextval",
         "pgxpool",
@@ -38,7 +40,8 @@
         "testpass",
         "uninter",
         "unmarshal",
-        "varsser"
+        "varsser",
+        "venv"
     ],
     "python.defaultInterpreterPath": "./.venv/bin/python"
 }

@@ -67,14 +67,14 @@ func list(elems []string) string {
 	return "[" + strings.Join(elems, ", ") + "]"
 }
 
-func funcLit(returnType, body string) string {
+func funcLit(body string) string {
 	return fmt.Sprintf("lambda ctx: %s", body)
 }
 
 func retFunc(varName string) string {
 	return fmt.Sprintf(
-		"lambda ctx, value0, value1: (%s)",
-		setVar(varName, "value0"),
+		"lambda ctx, value: (%s)",
+		setVar(varName, "value"),
 	)
 }
 
@@ -84,7 +84,7 @@ func dupherImport() string {
 
 func flowFunc(name, params, body string) string {
 	return fmt.Sprintf(
-		"def %s(%s) -> ProgramBlock:\n    return ds.program(%s)\n",
+		"def %s(%s) -> ds.ProgramBlock:\n    return ds.program(%s)\n",
 		name,
 		params,
 		body,
@@ -141,6 +141,10 @@ func setVar(name string, value string) string {
 	return fmt.Sprintf("ctx.set_var(\"%s\", (%s))", name, value)
 }
 
+func isinstanceCondn(value, typ string) string {
+	return fmt.Sprintf("isinstance(%s, %s)", value, typ)
+}
+
 func emptyBody() string {
 	return "ds.body(ds.pass_block())"
 }
@@ -188,7 +192,7 @@ func argsList(
 			}
 		}
 
-		args = append(args, funcLit(argTypes[i], argNodeStr))
+		args = append(args, funcLit(argNodeStr))
 	}
 
 	var retVarName string

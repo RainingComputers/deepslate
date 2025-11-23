@@ -11,6 +11,11 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/transpilers/dython"
 )
 
+var (
+	mypyPath   string
+	flake8Path string
+)
+
 type parseTestCase struct {
 	name  string
 	input string
@@ -188,6 +193,23 @@ func validatePythonSyntax(t *testing.T, code string, testName string) {
 		t.Errorf("python compilation failed for %s:\n%s", testName, string(compOutput))
 	}
 
+	mypyCmd := exec.Command(mypyPath, tempFile.Name())
+	mypyCmd.Env = append(os.Environ(), "MYPYPATH=../../runtimes/dython")
+	mypyOutput, err := mypyCmd.CombinedOutput()
+	if err != nil {
+		t.Errorf("mypy validation failed for %s:\n%s", testName, string(mypyOutput))
+	}
+
+	flake8Cmd := exec.Command(
+		flake8Path,
+		"--ignore=E501,E302,E128,W391,F841",
+		tempFile.Name(),
+	)
+	flake8Output, err := flake8Cmd.CombinedOutput()
+	if err != nil {
+		t.Errorf("flake8 validation failed for %s:\n%s", testName, string(flake8Output))
+	}
+
 	pycacheDir := filepath.Join(filepath.Dir(tempFile.Name()), "__pycache__")
 	os.RemoveAll(pycacheDir)
 }
@@ -223,4 +245,24 @@ func isEqualWant(a, b any) bool {
 		}
 	}
 	return false
+}
+func getVenvBinPath(tool string) string {
+	venvPath := ".venv/bin/" + tool
+	if _, err := os.Stat(venvPath); err == nil {
+		return venvPath
+	}
+
+	cmd := exec.Command("poetry", "env", "info", "-p")
+	output, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+
+	venvRoot := strings.TrimSpace(string(output))
+	return filepath.Join(venvRoot, "bin", tool)
+}
+
+func init() {
+	mypyPath = getVenvBinPath("mypy")
+	flake8Path = getVenvBinPath("flake8")
 }
