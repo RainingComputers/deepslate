@@ -72,7 +72,9 @@ func funcDecl(node FuncDeclNode) (string, error) {
 		return "", err
 	}
 
-	return flowFunc(node.Name, paramsNodeStr, bodyNodeStr), nil
+	funcName := trimSpecSuffix(node.Name)
+
+	return flowFunc(funcName, paramsNodeStr, bodyNodeStr), nil
 }
 
 func params(ctx *transpileContext, node []ParamNode) (string, error) {

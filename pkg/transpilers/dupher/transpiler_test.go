@@ -573,6 +573,37 @@ func NestedRangeLoops() ds.ProgramBlock {
 }
 `,
 		},
+		{
+			name: "function name with Spec suffix",
+			input: `package main
+
+func fooSpec() {
+}
+
+func barSpec() int {
+	return 42
+}
+
+func baz() {
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func foo() ds.ProgramBlock {
+	return ds.Program(ds.Body(ds.Pass()))
+}
+func bar() ds.ProgramBlock {
+	return ds.Program(ds.Body(
+		ds.Ret(func(ctx ds.Context) { ctx.SetVar("__return__", (42)) }),
+	))
+}
+func baz() ds.ProgramBlock {
+	return ds.Program(ds.Body(ds.Pass()))
+}
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)

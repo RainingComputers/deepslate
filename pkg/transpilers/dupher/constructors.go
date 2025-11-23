@@ -96,6 +96,10 @@ func dupherImport() string {
 	return "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n)\n"
 }
 
+func trimSpecSuffix(name string) string {
+	return strings.TrimSuffix(name, "Spec")
+}
+
 func flowFunc(name, params, body string) string {
 	return fmt.Sprintf(
 		"func %s(%s) ds.ProgramBlock {\n\treturn ds.Program(%s)\n}\n",
