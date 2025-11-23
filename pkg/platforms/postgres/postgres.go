@@ -20,7 +20,7 @@ import (
 )
 
 type Postgres struct {
-	id       int
+	id       uint
 	pool     *pgxpool.Pool
 	addr     string
 	interval uint
@@ -30,7 +30,7 @@ type Postgres struct {
 }
 
 func NewPostgres(
-	id int,
+	id uint,
 	dburl string,
 	addr string,
 	interval uint,
@@ -186,7 +186,7 @@ func (p Postgres) Update(
 		WHERE id = $1
 			AND tick = $2
 			AND status = 'awaiting'
-			AND NOT (ANY(lock) IS NOT NULL)
+			AND -1 = ALL(lock)
 	`, id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer)
 	if err != nil {
@@ -426,7 +426,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 		WHERE status = 'awaiting'
 			AND $1 = ANY(await)
 			AND isolates.subscribed[idx] = true
-			AND isolates.lock[idx] IS NULL
+			AND isolates.lock[idx] = -1
 	`, pgx.RowToStructByName[targetMatchRow], key)
 	if err != nil {
 		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", key, err)
@@ -546,7 +546,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				lock = (
 					SELECT array_agg(
 						CASE
-							WHEN lock[i] IS NULL THEN $2
+							WHEN lock[i] = -1 THEN $2
 							ELSE lock[i]
 						END
 					)
@@ -555,7 +555,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				attempt = (
 					SELECT array_agg(
 						CASE
-							WHEN lock[i] IS NULL THEN attempt[i] + 1
+							WHEN lock[i] = -1 THEN attempt[i] + 1
 							ELSE attempt[i]
 						END
 					)
@@ -564,7 +564,7 @@ func poll(p Postgres) ([]pollResult, error) {
 			WHERE id IN (
 				SELECT id FROM isolates
 				WHERE status = 'awaiting'
-					AND ANY(lock) IS NULL
+					AND -1 = ANY(lock)
 					AND false = ANY(subscribed)
 				FOR UPDATE SKIP LOCKED
 				LIMIT $1
@@ -575,7 +575,7 @@ func poll(p Postgres) ([]pollResult, error) {
 				(
 					SELECT array_agg(i)
 					FROM generate_subscripts(OLD.lock, 1) AS i
-					WHERE OLD.lock[i] IS NULL
+					WHERE OLD.lock[i] = -1
 				) AS acquired_indices
 		)
 		SELECT
@@ -644,9 +644,9 @@ func subscribe(upd pollResult, pool *pgxpool.Pool) {
 
 	count, err := update(pool, `
 		UPDATE isolates
-		SET subscribed[$2] = $3, lock[$2] = NULL
+		SET subscribed[$2] = $3, lock[$2] = -1
 		WHERE id = $1
-			AND lock[$2] IS NOT NULL
+			AND lock[$2] != -1
 			AND subscribed[$2] = FALSE
 	`, upd.id, upd.idx+1, subscribed)
 	if err != nil {
@@ -758,7 +758,7 @@ func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
 			SELECT id
 			FROM timers
 			WHERE fired = false
-				AND lock IS NULL
+				AND lock = -1
 				AND expire <= $1
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2
@@ -798,7 +798,7 @@ func handleTimer(pool *pgxpool.Pool, id string, handler func(id string)) {
 
 	_, err := pool.Exec(context.Background(), `
 		UPDATE timers
-		SET lock = NULL, fired = true
+		SET lock = -1, fired = true
 		WHERE id = $1
 	`, id)
 	if err != nil {
@@ -829,7 +829,7 @@ func requests(
 			SELECT id
 			FROM requests
 			WHERE received = false
-				AND lock IS NULL
+				AND lock = -1
 			FOR UPDATE SKIP LOCKED
 			LIMIT $1
 		)
@@ -918,7 +918,7 @@ func handleRequest(
 
 	_, err := pool.Exec(context.Background(), `
 		UPDATE requests
-		SET lock = NULL, received = true
+		SET lock = -1, received = true
 		WHERE id = $1
 	`, row.ID)
 	if err != nil {
@@ -1031,10 +1031,10 @@ func tracer(
 	}
 }
 
-func clean(pool *pgxpool.Pool, id int) {
+func clean(pool *pgxpool.Pool, id uint) {
 	timersCount, err := update(pool, `
 		UPDATE timers
-		SET lock = NULL
+		SET lock = -1
 		WHERE lock = $1
 	`, id)
 	if err != nil {
@@ -1044,7 +1044,7 @@ func clean(pool *pgxpool.Pool, id int) {
 
 	requestsCount, err := update(pool, `
 		UPDATE requests
-		SET lock = NULL
+		SET lock = -1
 		WHERE lock = $1
 	`, id)
 	if err != nil {
@@ -1057,7 +1057,7 @@ func clean(pool *pgxpool.Pool, id int) {
 		SET lock = (
 			SELECT array_agg(
 				CASE
-					WHEN lock[i] = $1 THEN NULL
+					WHEN lock[i] = $1 THEN -1
 					ELSE lock[i]
 				END
 			)

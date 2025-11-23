@@ -8,7 +8,7 @@ CREATE FUNCTION array_make_bool(arr TEXT[]) RETURNS BOOLEAN[] AS $$
 $$ LANGUAGE SQL IMMUTABLE;
 
 CREATE FUNCTION array_make_int(arr TEXT[]) RETURNS INT[] AS $$
-    SELECT ARRAY_FILL(NULL::INT, ARRAY[COALESCE(array_length(arr, 1), 0)])::INT[];
+    SELECT ARRAY_FILL(-1, ARRAY[COALESCE(array_length(arr, 1), 0)])::INT[];
 $$ LANGUAGE SQL IMMUTABLE;
 
 CREATE TABLE isolates (

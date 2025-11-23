@@ -471,7 +471,7 @@ func transpileFlow(source string) (string, string, error) {
 		return "", "", fmt.Errorf("expected function declaration")
 	}
 
-	flowName := funcDecl.Name
+	flowName := strings.TrimSuffix(funcDecl.Name, "Spec")
 	if flowName == "" || !unicode.IsUpper(rune(flowName[0])) {
 		return "", "", fmt.Errorf(
 			"function name %q must start with a capital letter to be exported",

@@ -133,7 +133,7 @@ func SpawnWorkers(
 /* -=[ Platforms ]=- */
 
 func NewPostgres(
-	id int,
+	id uint,
 	dburl string,
 	addr string,
 	interval uint,
