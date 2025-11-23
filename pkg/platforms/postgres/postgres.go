@@ -1071,6 +1071,6 @@ func clean(pool *pgxpool.Pool, id int) {
 	}
 
 	if timersCount > 0 || requestsCount > 0 || isolatesCount > 0 {
-		log.Printf("platform: warning found orphaned locked worker may have crashed")
+		log.Printf("platform: warning found orphaned locks worker may have crashed")
 	}
 }
