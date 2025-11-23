@@ -77,7 +77,7 @@ func JsonUnmarshal[T any](
 	data func(Context) []byte,
 	ret func(Context, T, *string),
 ) SyncBlock {
-	return runtime.JsonUnmarshal[T](data, ret)
+	return runtime.JsonUnmarshal(data, ret)
 }
 
 type Instruction = runtime.Instruction
@@ -103,6 +103,12 @@ func SpawnWorkers(
 	parallelism uint,
 	platform platforms.Platform,
 	programs map[string][]Instruction,
-) (func(string, string) (uint, bool, error), func(string, string) (any, error), func(string) ([]platforms.Trace, error), context.CancelFunc, error) {
+) (
+	func(string, string) (uint, bool, error),
+	func(string, string) (any, error),
+	func(string) ([]platforms.Trace, error),
+	context.CancelFunc,
+	error,
+) {
 	return runtime.SpawnWorkers(parallelism, platform, programs)
 }

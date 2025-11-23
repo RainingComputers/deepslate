@@ -199,7 +199,7 @@ func addStub(code string, stub string) string {
 }
 
 func stubInput() string {
-	data, err := os.ReadFile("../../stdlib/stubs.go")
+	data, err := os.ReadFile("../../runtimes/dupher/stdlib/stubs.go")
 	if err != nil {
 		panic(err)
 	}
