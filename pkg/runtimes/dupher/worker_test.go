@@ -20,20 +20,24 @@ func Counter() {
 	var oddCount int = 0
 
 	for {
-		var requestData []byte
-		var err error
-		requestData, err = HttpListen("POST", "/numbers")
+		requestData, err := HttpListen("POST", "/numbers")
+		if err != nil {
+			return err
+		}
 
-		var numbers []int
-		numbers, err = JsonUnmarshal[[]int](requestData)
+		numbers, err := JsonUnmarshal[[]int](requestData)
+		if err != nil {
+			return err
+		}
 
 		for _, num := range numbers {
-			if num % 2 == 0 {
+			if num%2 == 0 {
 				evenCount = evenCount + 1
 			} else {
 				oddCount = oddCount + 1
 			}
 		}
+
 	}
 }
 `,
@@ -75,17 +79,17 @@ func Counter() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "/numbers",
-					PC:         4,
+					PC:         2,
 					Terminated: false,
 				},
 				{
 					Key:        "/numbers",
-					PC:         4,
+					PC:         2,
 					Terminated: false,
 				},
 				{
 					Key:        "/numbers",
-					PC:         4,
+					PC:         2,
 					Terminated: false,
 				},
 			},
