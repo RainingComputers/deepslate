@@ -1,76 +1,76 @@
-<program> ::= <decls>
+program ::= decls
 
-<decls> ::= <decl> <decls> | <empty>
-<decl> ::= <func_decl>
+decls ::= decl decls | empty
+decl ::= func_decl
 
-<type> ::= <base_type> | <base_type> "|" "DSError"
-<base_type> ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" <type> "]" | "list" "[" <type> "]" | <ident>
+type ::= base_type | base_type "|" "DSError"
+base_type ::= "int" | "bool" | "str" | "float" | "bytes" | "Queue" "[" type "]" | "list" "[" type "]" | ident
 
-<func_decl> ::= "async" "def" <ident> "(" <params> ")" "->" <type> <block> | "async" "def" <ident> "(" <params> ")" <block>
+func_decl ::= "async" "def" ident "(" params ")" "->" type block | "async" "def" ident "(" params ")" block
 
-<params> ::= <param_list> | <empty>
-<param_list> ::= <param> | <param> "," <param_list>
-<param> ::= <ident> ":" <type>
+params ::= param_list | empty
+param_list ::= param | param "," param_list
+param ::= ident ":" type
 
-<block> ::= ":" INDENT <stmts> DEDENT
-<stmts> ::= <stmt> <stmts> | <empty>
+block ::= ":" INDENT stmts DEDENT
+stmts ::= stmt stmts | empty
 
-<stmt> ::= <var_decl> | <expr> | <create_task_stmt> | <queue_put_stmt> | <assign_stmt> | <if_stmt> | <for_stmt> | <while_stmt> | <match_stmt> | <return_stmt>
+stmt ::= var_decl | expr | create_task_stmt | queue_put_stmt | assign_stmt | if_stmt | for_stmt | while_stmt | match_stmt | return_stmt
 
-<var_decl> ::= <ident> ":" <type> | <ident> ":" <type> "=" <expr>
-<create_task_stmt> ::= "dpslio" "." "create_task" "(" <call_expr> ")"
-<queue_put_stmt> ::= "await" <ident> "." "put" "(" <expr> ")"
-<assign_stmt> ::= <ident> "=" <expr>
-<if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "elif" <if_stmt> | "if" <expr> <block> "else" <block>
-<for_stmt> ::= "for" <ident> "in" <expr> <block> | "for" <ident> "," <ident> "in" "enumerate" "(" <expr> ")" <block>
-<while_stmt> ::= "while" <expr> <block>
-<match_stmt> ::= "match" <expr> ":" INDENT <cases> DEDENT
-<return_stmt> ::= "return" | "return" <expr>
+var_decl ::= ident ":" type | ident ":" type "=" expr
+create_task_stmt ::= "dpslio" "." "create_task" "(" call_expr ")"
+queue_put_stmt ::= "await" ident "." "put" "(" expr ")"
+assign_stmt ::= ident "=" expr
+if_stmt ::= "if" expr block | "if" expr block "elif" if_stmt | "if" expr block "else" block
+for_stmt ::= "for" ident "in" expr block | "for" ident "," ident "in" "enumerate" "(" expr ")" block
+while_stmt ::= "while" expr block
+match_stmt ::= "match" expr ":" INDENT cases DEDENT
+return_stmt ::= "return" | "return" expr
 
-<cases> ::= <case> <cases> | <empty>
-<case> ::= "case" <expr> ":" INDENT <stmts> DEDENT | "case" "_" ":" INDENT <stmts> DEDENT
+cases ::= case cases | empty
+case ::= "case" expr ":" INDENT stmts DEDENT | "case" "_" ":" INDENT stmts DEDENT
 
-<expr> ::= <or_expr>
+expr ::= or_expr
 
-<or_expr> ::= <and_expr> | <or_expr> "or" <and_expr>
-<and_expr> ::= <eq_expr> | <and_expr> "and" <eq_expr>
-<eq_expr> ::= <rel_expr> | <eq_expr> "==" <rel_expr> | <eq_expr> "!=" <rel_expr>
-<rel_expr> ::= <add_expr> | <rel_expr> "<" <add_expr> | <rel_expr> ">" <add_expr>
-<add_expr> ::= <mul_expr> | <add_expr> "+" <mul_expr> | <add_expr> "-" <mul_expr>
-<mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr> | <mul_expr> "%" <unary_expr>
+or_expr ::= and_expr | or_expr "or" and_expr
+and_expr ::= eq_expr | and_expr "and" eq_expr
+eq_expr ::= rel_expr | eq_expr "==" rel_expr | eq_expr "!=" rel_expr
+rel_expr ::= add_expr | rel_expr "<" add_expr | rel_expr ">" add_expr
+add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
+mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
-<unary_expr> ::= "not" <unary_expr> | "-" <unary_expr> | <primary_expr>
-<primary_expr> ::= <ident> | <literal> | <call_expr> | <await_call_expr> | <queue_expr> | <list_literal> | <json_marshal> | <json_unmarshal> | <isinstance_expr> | <queue_get> | "(" <expr> ")"
+unary_expr ::= "not" unary_expr | "-" unary_expr | primary_expr
+primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | list_literal | json_marshal | json_unmarshal | isinstance_expr | queue_get | "(" expr ")"
 
-<call_expr> ::= <ident> "(" <args> ")"
-<await_call_expr> ::= "await" <call_expr>
-<args> ::= <arg_list> | <empty>
-<arg_list> ::= <expr> | <expr> "," <arg_list>
+call_expr ::= ident "(" args ")"
+await_call_expr ::= "await" call_expr
+args ::= arg_list | empty
+arg_list ::= expr | expr "," arg_list
 
-<queue_expr> ::= "dpslio" "." "Queue" "[" <type> "]" "(" ")" | "dpslio" "." "Queue" "[" <type> "]" "(" <expr> ")"
+queue_expr ::= "dpslio" "." "Queue" "[" type "]" "(" ")" | "dpslio" "." "Queue" "[" type "]" "(" expr ")"
 
-<queue_get> ::= "await" <ident> "." "get" "(" ")"
+queue_get ::= "await" ident "." "get" "(" ")"
 
-<json_marshal> ::= "json_marshal" "(" <expr> ")"
-<json_unmarshal> ::= "json_unmarshal" "(" <expr> "," <type> ")"
-<isinstance_expr> ::= "isinstance" "(" <expr> "," <type> ")"
+json_marshal ::= "json_marshal" "(" expr ")"
+json_unmarshal ::= "json_unmarshal" "(" expr "," type ")"
+isinstance_expr ::= "isinstance" "(" expr "," type ")"
 
-<list_literal> ::= "[" <elem_list> "]"
-<elem_list> ::= <expr_list> | <empty>
-<expr_list> ::= <expr> | <expr> "," <expr_list>
+list_literal ::= "[" elem_list "]"
+elem_list ::= expr_list | empty
+expr_list ::= expr | expr "," expr_list
 
-<literal> ::= <int> | <string> | "True" | "False" | <float>
+literal ::= int | string | "True" | "False" | float
 
-<ident> ::= <letter> | <letter> <ident_rest>
-<ident_rest> ::= <letter> <ident_rest> | <digit> <ident_rest> | <empty>
+ident ::= letter | letter ident_rest
+ident_rest ::= letter ident_rest | digit ident_rest | empty
 
-<int> ::= <digit> | <digit> <int>
-<float> ::= <int> "." <int>
-<string> ::= '"' <chars> '"'
-<chars> ::= <char> <chars> | <empty>
+int ::= digit | digit int
+float ::= int "." int
+string ::= '"' chars '"'
+chars ::= char chars | empty
 
-<letter> ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" | "_"
-<digit> ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-<char> ::= <letter> | <digit> | " " | "!" | "#" | "$" | "%" | "&" | "'" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
+letter ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" | "_"
+digit ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+char ::= letter | digit | " " | "!" | "#" | "$" | "%" | "&" | "'" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
 
-<empty> ::=
+empty ::= ""

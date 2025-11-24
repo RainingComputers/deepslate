@@ -1,95 +1,95 @@
-<program> ::= <package_decl> <imports> <decls>
+program ::= package_decl imports decls
 
-<package_decl> ::= "package" <ident>
+package_decl ::= "package" ident
 
-<imports> ::= <import_decl> <imports> | <empty>
-<import_decl> ::= "import" <import_spec>
-<import_spec> ::= <import_item> | "(" <import_list> ")"
-<import_item> ::= <string> | "." <string>
-<import_list> ::= <import_item> <import_list> | <empty>
+imports ::= import_decl imports | empty
+import_decl ::= "import" import_spec
+import_spec ::= import_item | "(" import_list ")"
+import_item ::= string | "." string
+import_list ::= import_item import_list | empty
 
-<decls> ::= <decl> <decls> | <empty>
-<decl> ::= <func_decl>
+decls ::= decl decls | empty
+decl ::= func_decl
 
-<type> ::= "int" | "bool" | "string" | "float64" | "byte" | "error" | "chan" <type> | "[" "]" <type> | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | <ident>
+type ::= "int" | "bool" | "string" | "float64" | "byte" | "error" | "chan" type | "[" "]" type | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | ident
 
-<type_tuple> ::= "(" <type_list> ")"
-<type_list> ::= <type> | <type> "," <type_list>
+type_tuple ::= "(" type_list ")"
+type_list ::= type | type "," type_list
 
-<func_decl> ::= "func" <ident> "(" <params> ")" <type> <block> | "func" <ident> "(" <params> ")" <type_tuple> <block> | "func" <ident> "(" <params> ")" <block>
+func_decl ::= "func" ident "(" params ")" type block | "func" ident "(" params ")" type_tuple block | "func" ident "(" params ")" block
 
-<params> ::= <param_list> | <empty>
-<param_list> ::= <param> | <param> "," <param_list>
-<param> ::= <ident> <type>
+params ::= param_list | empty
+param_list ::= param | param "," param_list
+param ::= ident type
 
-<block> ::= "{" <stmts> "}"
-<stmts> ::= <stmt> <stmts> | <empty>
+block ::= "{" stmts "}"
+stmts ::= stmt stmts | empty
 
-<stmt> ::= <var_decl> | <short_var_decl> | <short_var_tuple_decl> | <expr> | <go_stmt> | <send_stmt> | <assign_stmt> | <assign_tuple_stmt> | <if_stmt> | <for_stmt> | <switch_stmt> | <select_stmt> | <return_stmt> | <return_tuple_stmt>
+stmt ::= var_decl | short_var_decl | short_var_tuple_decl | expr | go_stmt | send_stmt | assign_stmt | assign_tuple_stmt | if_stmt | for_stmt | switch_stmt | select_stmt | return_stmt | return_tuple_stmt
 
-<var_decl> ::= "var" <ident> <type> | "var" <ident> <type> "=" <expr>
-<go_stmt> ::= "go" <call_expr>
-<send_stmt> ::= <ident> "<-" <expr>
-<assign_stmt> ::= <ident> "=" <expr>
-<assign_tuple_stmt> ::= <ident_list> "=" <expr>
-<short_var_decl> ::= <ident> ":=" <expr>
-<short_var_tuple_decl> ::= <ident_list> ":=" <expr>
-<if_stmt> ::= "if" <expr> <block> | "if" <expr> <block> "else" <if_stmt> | "if" <expr> <block> "else" <block>
-<for_stmt> ::= "for" <block> | "for" <expr> <block> | "for" <range_clause> <block>
-<switch_stmt> ::= "switch" <expr> "{" <cases> "}"
-<select_stmt> ::= "select" "{" <select_cases> "}"
-<return_stmt> ::= "return" | "return" <expr>
-<return_tuple_stmt> ::= "return" <expr_list>
+var_decl ::= "var" ident type | "var" ident type "=" expr
+go_stmt ::= "go" call_expr
+send_stmt ::= ident "<-" expr
+assign_stmt ::= ident "=" expr
+assign_tuple_stmt ::= ident_list "=" expr
+short_var_decl ::= ident ":=" expr
+short_var_tuple_decl ::= ident_list ":=" expr
+if_stmt ::= "if" expr block | "if" expr block "else" if_stmt | "if" expr block "else" block
+for_stmt ::= "for" block | "for" expr block | "for" range_clause block
+switch_stmt ::= "switch" expr "{" cases "}"
+select_stmt ::= "select" "{" select_cases "}"
+return_stmt ::= "return" | "return" expr
+return_tuple_stmt ::= "return" expr_list
 
-<ident_list> ::= <ident> "," <ident> | <ident> "," <ident_list>
+ident_list ::= ident "," ident | ident "," ident_list
 
-<range_clause> ::= <ident> ":=" "range" <expr> | <ident> "," <ident> ":=" "range" <expr>
+range_clause ::= ident ":=" "range" expr | ident "," ident ":=" "range" expr
 
-<cases> ::= <case> <cases> | <empty>
-<case> ::= "case" <expr> ":" <stmts> | "default" ":" <stmts>
+cases ::= case cases | empty
+case ::= "case" expr ":" stmts | "default" ":" stmts
 
-<select_cases> ::= <select_case> <select_cases> | <empty>
-<select_case> ::= "case" <channel_op> ":" <stmts> | "default" ":" <stmts>
-<channel_op> ::= <chan_recv> | <send_stmt> | <ident> ":=" <chan_recv>
-<chan_recv> ::= "<-" <ident>
+select_cases ::= select_case select_cases | empty
+select_case ::= "case" channel_op ":" stmts | "default" ":" stmts
+channel_op ::= chan_recv | send_stmt | ident ":=" chan_recv
+chan_recv ::= "<-" ident
 
-<expr> ::= <or_expr>
+expr ::= or_expr
 
-<or_expr> ::= <and_expr> | <or_expr> "||" <and_expr>
-<and_expr> ::= <eq_expr> | <and_expr> "&&" <eq_expr>
-<eq_expr> ::= <rel_expr> | <eq_expr> "==" <rel_expr> | <eq_expr> "!=" <rel_expr>
-<rel_expr> ::= <add_expr> | <rel_expr> "<" <add_expr> | <rel_expr> ">" <add_expr>
-<add_expr> ::= <mul_expr> | <add_expr> "+" <mul_expr> | <add_expr> "-" <mul_expr>
-<mul_expr> ::= <unary_expr> | <mul_expr> "*" <unary_expr> | <mul_expr> "/" <unary_expr> | <mul_expr> "%" <unary_expr>
+or_expr ::= and_expr | or_expr "||" and_expr
+and_expr ::= eq_expr | and_expr "&&" eq_expr
+eq_expr ::= rel_expr | eq_expr "==" rel_expr | eq_expr "!=" rel_expr
+rel_expr ::= add_expr | rel_expr "<" add_expr | rel_expr ">" add_expr
+add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
+mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
-<unary_expr> ::= "!" <unary_expr> | "-" <unary_expr> | <primary_expr>
-<primary_expr> ::= <ident> | <literal> | <call_expr> | <chan_expr> | <slice_literal> | <json_marshal> | <json_unmarshal> | <chan_recv> | "(" <expr> ")"
+unary_expr ::= "!" unary_expr | "-" unary_expr | primary_expr
+primary_expr ::= ident | literal | call_expr | chan_expr | slice_literal | json_marshal | json_unmarshal | chan_recv | "(" expr ")"
 
-<call_expr> ::= <ident> "(" <args> ")"
-<args> ::= <arg_list> | <empty>
-<arg_list> ::= <expr> | <expr> "," <arg_list>
+call_expr ::= ident "(" args ")"
+args ::= arg_list | empty
+arg_list ::= expr | expr "," arg_list
 
-<chan_expr> ::= "make" "(" "chan" <type> ")" | "make" "(" "chan" <type> "," <expr> ")"
+chan_expr ::= "make" "(" "chan" type ")" | "make" "(" "chan" type "," expr ")"
 
-<json_marshal> ::= "JsonMarshal" "(" <expr> ")"
-<json_unmarshal> ::= "JsonUnmarshal" "[" <type> "]" "(" <expr> ")"
+json_marshal ::= "JsonMarshal" "(" expr ")"
+json_unmarshal ::= "JsonUnmarshal" "[" type "]" "(" expr ")"
 
-<slice_literal> ::= "[" "]" <type> "{" <elem_list> "}"
-<elem_list> ::= <expr_list> | <empty>
-<expr_list> ::= <expr> | <expr> "," <expr_list>
+slice_literal ::= "[" "]" type "{" elem_list "}"
+elem_list ::= expr_list | empty
+expr_list ::= expr | expr "," expr_list
 
-<literal> ::= <int> | <string> | "true" | "false" | <float> | "time.Second" | "time.Millisecond" | "time.Minute" | "time.Hour"
+literal ::= int | string | "true" | "false" | float | "time.Second" | "time.Millisecond" | "time.Minute" | "time.Hour"
 
-<ident> ::= <letter> | <letter> <ident_rest>
-<ident_rest> ::= <letter> <ident_rest> | <digit> <ident_rest> | <empty>
+ident ::= letter | letter ident_rest
+ident_rest ::= letter ident_rest | digit ident_rest | empty
 
-<int> ::= <digit> | <digit> <int>
-<float> ::= <int> "." <int>
-<string> ::= '"' <chars> '"'
-<chars> ::= <char> <chars> | <empty>
+int ::= digit | digit int
+float ::= int "." int
+string ::= '"' chars '"'
+chars ::= char chars | empty
 
-<letter> ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" | "_"
-<digit> ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-<char> ::= <letter> | <digit> | " " | "!" | "#" | "$" | "%" | "&" | "'" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
+letter ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" | "_"
+digit ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+char ::= letter | digit | " " | "!" | "#" | "$" | "%" | "&" | "'" | "(" | ")" | "*" | "+" | "," | "-" | "." | "/" | ":" | ";" | "<" | "=" | ">" | "?" | "@" | "[" | "]" | "^" | "_" | "`" | "{" | "|" | "}" | "~"
 
-<empty> ::=
+empty ::= ""
