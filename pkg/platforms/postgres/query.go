@@ -31,31 +31,6 @@ func fetchOneUint(pool *pgxpool.Pool, query string, args ...any) (uint, error) {
 	})
 }
 
-func fetchOneUintBool(
-	pool *pgxpool.Pool,
-	query string,
-	args ...any,
-) (uint, bool, error) {
-	type uintBoolPair struct {
-		id     uint
-		exists bool
-	}
-
-	result, err := withPool(pool, func(conn *pgxpool.Conn) (uintBoolPair, error) {
-		var id uint
-		var exists bool
-
-		err := conn.QueryRow(context.Background(), query, args...).Scan(&id, &exists)
-		if err != nil {
-			return uintBoolPair{}, err
-		}
-
-		return uintBoolPair{id: id, exists: exists}, nil
-	})
-
-	return result.id, result.exists, err
-}
-
 func fetchOneByteSlice(pool *pgxpool.Pool, query string, args ...any) ([]byte, error) {
 	return withPool(pool, func(conn *pgxpool.Conn) ([]byte, error) {
 		var result []byte
@@ -66,6 +41,24 @@ func fetchOneByteSlice(pool *pgxpool.Pool, query string, args ...any) ([]byte, e
 		}
 
 		return result, nil
+	})
+}
+
+func fetchOne[T any](
+	pool *pgxpool.Pool,
+	query string,
+	rowFunc func(pgx.CollectableRow) (T, error),
+	args ...any,
+) (T, error) {
+	return withPool(pool, func(conn *pgxpool.Conn) (T, error) {
+		rows, err := conn.Query(context.Background(), query, args...)
+		if err != nil {
+			var zero T
+			return zero, err
+		}
+		defer rows.Close()
+
+		return pgx.CollectOneRow(rows, rowFunc)
 	})
 }
 
@@ -95,4 +88,13 @@ func update(pool *pgxpool.Pool, query string, args ...any) (int64, error) {
 
 		return result.RowsAffected(), nil
 	})
+}
+
+func updateAndFetchOne[T any](
+	pool *pgxpool.Pool,
+	query string,
+	rowFunc func(pgx.CollectableRow) (T, error),
+	args ...any,
+) (T, error) {
+	return fetchOne(pool, query, rowFunc, args...)
 }

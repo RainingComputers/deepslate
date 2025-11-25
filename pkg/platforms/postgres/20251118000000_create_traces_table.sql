@@ -9,8 +9,8 @@ CREATE TABLE traces (
     terminated BOOLEAN NOT NULL
 );
 
-CREATE INDEX idx_traces_isolate ON traces(isolate);
+CREATE INDEX idx_traces_isolate_updated ON traces(isolate, updated);
 
 -- migrate:down
-DROP INDEX idx_traces_isolate;
+DROP INDEX idx_traces_isolate_updated;
 DROP TABLE traces;

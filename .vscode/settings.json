@@ -27,6 +27,7 @@
         "mypy",
         "nctx",
         "nextval",
+        "Normalise",
         "pgxpool",
         "pycache",
         "Rabbitmq",
@@ -40,6 +41,7 @@
         "testpass",
         "uninter",
         "unmarshal",
+        "upgrader",
         "varsser",
         "venv"
     ],

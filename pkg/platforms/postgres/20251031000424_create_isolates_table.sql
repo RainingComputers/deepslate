@@ -48,8 +48,10 @@ CREATE INDEX idx_isolates_status ON isolates(status);
 CREATE INDEX idx_isolates_await ON isolates USING GIN(await);
 CREATE INDEX idx_isolates_lock ON isolates USING GIN(lock);
 CREATE INDEX idx_isolates_subscribed ON isolates USING GIN(subscribed);
+CREATE INDEX idx_isolates_poll ON isolates(id) WHERE status = 'awaiting';
 
 -- migrate:down
+DROP INDEX idx_isolates_poll;
 DROP INDEX idx_isolates_subscribed;
 DROP INDEX idx_isolates_lock;
 DROP INDEX idx_isolates_await;

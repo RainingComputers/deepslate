@@ -27,6 +27,7 @@ type Postgres struct {
 	timerRes uint
 	limit    uint
 	traceCh  chan platforms.Trace
+	eventCh  chan platforms.PlatformInspectorEvent
 }
 
 func NewPostgres(
@@ -61,6 +62,7 @@ func NewPostgres(
 		timerRes: timerRes,
 		limit:    limit,
 		traceCh:  make(chan platforms.Trace, 1024),
+		eventCh:  make(chan platforms.PlatformInspectorEvent, 1024),
 	}, nil
 }
 
@@ -76,6 +78,11 @@ func (p Postgres) Allocate() (uint, platforms.Context, error) {
 	ctx := platforms.Context{Vars: make(map[string]any)}
 
 	return id, ctx, nil
+}
+
+type isolateStateExistsRow struct {
+	platforms.IsolateState
+	Exists bool `db:"exists"`
 }
 
 func (p Postgres) Create(
@@ -104,7 +111,7 @@ func (p Postgres) Create(
 
 	status, _ := platform_internal.GetStatus(events, isolateErr)
 
-	id, exists, err := fetchOneUintBool(p.pool, `
+	row, err := updateAndFetchOne(p.pool, `
 		WITH insert_attempt AS (
 			INSERT INTO isolates
 				(id, name, program, pc, tick, await, events, status,
@@ -116,14 +123,14 @@ func (p Postgres) Create(
 				array_make_int($6::TEXT[]),
 				$10::BYTEA
 			ON CONFLICT (name) DO NOTHING
-			RETURNING id, false AS exists
+			RETURNING id, name, program, await, status, error, context, false AS exists
 		)
-		SELECT id, exists FROM insert_attempt
+		SELECT id, name, program, await, status, error, context, exists FROM insert_attempt
 		UNION ALL
-		SELECT id, true AS exists FROM isolates
+		SELECT id, name, program, await, status, error, context, true AS exists FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
-	`, allocid, name, program, pc, tick, await, eventsSer,
-		status, errSer, ctxSer)
+	`, pgx.RowToStructByName[isolateStateExistsRow], allocid, name, program, pc, tick, await,
+		eventsSer, status, errSer, ctxSer)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to create isolate %d", allocid),
@@ -131,7 +138,14 @@ func (p Postgres) Create(
 		}
 	}
 
-	return id, exists, nil
+	if !row.Exists {
+		emitEvent(
+			p.eventCh,
+			&platforms.IsolateCreateEvent{IsolateState: row.IsolateState},
+		)
+	}
+
+	return row.ID, row.Exists, nil
 }
 
 func (p Postgres) Update(
@@ -169,7 +183,7 @@ func (p Postgres) Update(
 
 	updated := time.Now().UTC().UnixMilli()
 
-	count, err := update(p.pool, `
+	row, err := updateAndFetchOne(p.pool, `
 		UPDATE isolates
 		SET
 			pc = $4,
@@ -187,7 +201,8 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-	`, id, currTick, nextTick, pc, await, eventsSer,
+		RETURNING id, name, program, await, status, error, context
+	`, pgx.RowToStructByName[platforms.IsolateState], id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer)
 	if err != nil {
 		return &platforms.PlatformError{
@@ -196,12 +211,7 @@ func (p Postgres) Update(
 		}
 	}
 
-	if count == 0 {
-		return &platforms.PlatformError{
-			Message: fmt.Sprintf("update returned zero rows for isolate %d", id),
-		}
-	}
-
+	emitEvent(p.eventCh, &platforms.IsolateUpdateEvent{IsolateState: row})
 	emitTrace(p.traceCh, id, terminated, updated, notification)
 
 	return nil
@@ -276,6 +286,85 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 	return traces, nil
 }
 
+func (p Postgres) InspectorVersion() (string, string) {
+	return "postgres", "v0.0.1"
+}
+
+func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
+	row, err := fetchOne(p.pool, `
+		SELECT
+			COUNT(*)::INT AS total,
+			COUNT(*) FILTER (WHERE status = 'awaiting')::INT AS awaiting,
+			COUNT(*) FILTER (WHERE status = 'done')::INT AS success,
+			COUNT(*) FILTER (WHERE status = 'error')::INT AS error,
+			(SELECT COUNT(*)::INT FROM traces) AS events
+		FROM isolates
+	`, pgx.RowToStructByName[platforms.WorkersSummary])
+	if err != nil {
+		return platforms.WorkersSummary{}, &platforms.PlatformError{
+			Message: "unable to get workers summary",
+			Err:     err,
+		}
+	}
+
+	return row, nil
+}
+
+func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
+	row, err := fetchOne(p.pool, `
+		SELECT id, name, program, await, status, error, context
+		FROM isolates
+		WHERE id = $1
+	`, pgx.RowToStructByName[platforms.IsolateState], id)
+	if err != nil {
+		return platforms.IsolateState{}, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to get isolate %d", id),
+			Err:     err,
+		}
+	}
+
+	return row, nil
+}
+
+func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
+	traces, err := fetchMany(p.pool, `
+		SELECT isolate, key, pc, arrival, updated, terminated
+		FROM traces
+		WHERE isolate = $1
+		ORDER BY updated
+	`, pgx.RowToStructByName[platforms.Trace], id)
+	if err != nil {
+		return nil, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to fetch traces for isolate %d", id),
+			Err:     err,
+		}
+	}
+
+	return traces, nil
+}
+
+func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState, error) {
+	rows, err := fetchMany(p.pool, `
+		SELECT id, name, program, await, status, error, context
+		FROM isolates
+		WHERE id > $1
+		ORDER BY id
+		LIMIT $2
+	`, pgx.RowToStructByName[platforms.IsolateState], last, limit)
+	if err != nil {
+		return nil, &platforms.PlatformError{
+			Message: "unable to list isolates",
+			Err:     err,
+		}
+	}
+
+	return rows, nil
+}
+
+func (p Postgres) InspectorListen() (chan platforms.PlatformInspectorEvent, error) {
+	return p.eventCh, nil
+}
+
 func (p Postgres) Listen(
 	parallelism uint,
 	shutdownCtx context.Context,
@@ -297,7 +386,7 @@ func (p Postgres) Listen(
 		go poller(p, shutdownCtx)
 		go timers(p, timerHandler, shutdownCtx)
 		go requests(p, responseHandler, shutdownCtx)
-		go tracer(p.pool, p.traceCh, shutdownCtx)
+		go tracer(p, shutdownCtx)
 	}
 
 	httpServer := &http.Server{
@@ -992,13 +1081,9 @@ func emitTrace(
 	}
 }
 
-func tracer(
-	pool *pgxpool.Pool,
-	traceCh chan platforms.Trace,
-	shutdownCtx context.Context,
-) {
+func tracer(p Postgres, shutdownCtx context.Context) {
 	sendTrace := func(trace platforms.Trace) {
-		count, err := update(pool, `
+		count, err := update(p.pool, `
 			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
 			VALUES ($1, $2, $3, $4, $5, $6)
 		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, trace.Updated, trace.Terminated)
@@ -1016,7 +1101,10 @@ func tracer(
 				"platform: writing trace returned zero rows for isolate %d",
 				trace.Isolate,
 			)
+			return
 		}
+
+		emitEvent(p.eventCh, &platforms.IsolateTraceEvent{Trace: trace})
 	}
 
 	for {
@@ -1025,9 +1113,25 @@ func tracer(
 			log.Println("platform: tracer shutting down")
 			return
 
-		case trace := <-traceCh:
+		case trace := <-p.traceCh:
 			sendTrace(trace)
 		}
+	}
+}
+
+func emitEvent(
+	eventCh chan platforms.PlatformInspectorEvent,
+	event platforms.PlatformInspectorEvent,
+) {
+	if eventCh == nil {
+		log.Printf("platform: event channel not initialized so dropping event")
+		return
+	}
+
+	select {
+	case eventCh <- event:
+	default:
+		log.Printf("platform: event channel full so dropping event")
 	}
 }
 

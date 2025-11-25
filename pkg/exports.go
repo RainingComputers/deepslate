@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/RainingComputers/deepslate/pkg/inspector"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
 	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
@@ -141,4 +142,16 @@ func NewPostgres(
 	limit uint,
 ) (platforms.Platform, error) {
 	return postgres.NewPostgres(id, dburl, addr, interval, timerRes, limit)
+}
+
+/* -=[ Inspector ]=- */
+
+type PlatformInspector = platforms.PlatformInspector
+
+func SpawnInspector(
+	platform PlatformInspector,
+	addr string,
+	shutdownCtx context.Context,
+) {
+	inspector.SpawnInspector(platform, addr, shutdownCtx)
 }
