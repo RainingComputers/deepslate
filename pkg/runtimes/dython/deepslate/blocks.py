@@ -269,7 +269,7 @@ def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         dur = duration(ctx)
         expire = int(dur * 1000) + ctx.millis_now()
-        key = ctx.gen_key()
+        key = "timer-" + ctx.gen_key()
 
         return TimerEvent(id=key, expire=expire)
 

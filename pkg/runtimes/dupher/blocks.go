@@ -141,7 +141,7 @@ func Sleep(duration func(Context) time.Duration) AwaitBlock {
 		func(ctx Context) (platforms.Event, error) {
 			dur := duration(ctx)
 			expire := dur.Milliseconds() + ctx.MillisNow()
-			key := ctx.GenKey()
+			key := "timer-" + ctx.GenKey()
 
 			return platforms.TimerEvent{Id: key, Expire: uint64(expire)}, nil
 		},
