@@ -14,6 +14,8 @@ type Context struct {
 	Vars    map[string]any    `msgpack:"vars,omitempty"`
 }
 
+type Duration = time.Duration
+
 func (c Context) GenKey() string {
 	return uuid.Must(uuid.NewV7()).String()
 }
@@ -125,6 +127,8 @@ type Trace struct {
 	Isolate    uint   `db:"isolate"`
 	Key        string `db:"key"`
 	PC         int    `db:"pc"`
+	BeforeCtx  []byte `db:"before_ctx"`
+	AfterCtx   []byte `db:"after_ctx"`
 	Arrival    int64  `db:"arrival"`
 	Updated    int64  `db:"updated"`
 	Terminated bool   `db:"terminated"`

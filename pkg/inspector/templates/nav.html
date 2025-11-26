@@ -1,0 +1,11 @@
+{{define "nav"}}
+<nav class="flex between items-center mb pb bb">
+  <div class="flex items-center gap-sm">
+    <img src="/console/static/logo.svg" alt="deepslate" class="logo">
+    <span class="logo-text">deepslate</span>
+  </div>
+  <div class="text-sm text-muted">
+    {{.Version}} | {{.Platform}}
+  </div>
+</nav>
+{{end}}

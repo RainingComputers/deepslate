@@ -4,6 +4,8 @@ CREATE TABLE traces (
     isolate BIGINT NOT NULL,
     key TEXT NOT NULL,
     pc INT NOT NULL,
+    before_ctx BYTEA,
+    after_ctx BYTEA,
     arrival BIGINT NOT NULL,
     updated BIGINT NOT NULL,
     terminated BOOLEAN NOT NULL

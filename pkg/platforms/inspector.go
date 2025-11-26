@@ -9,31 +9,15 @@ type WorkersSummary struct {
 }
 
 type IsolateState struct {
-	ID      uint     `db:"id"`
-	Name    string   `db:"name"`
-	Program string   `db:"program"`
-	Await   []string `db:"await"`
-	Status  string   `db:"status"`
-	Error   string   `db:"error"`
-	Context []byte   `db:"context"`
+	ID        uint     `db:"id"`
+	Name      string   `db:"name"`
+	Program   string   `db:"program"`
+	Await     []string `db:"await"`
+	Status    string   `db:"status"`
+	Error     string   `db:"error"`
+	Context   []byte   `db:"context"`
+	CreatedAt int64    `db:"created_at"`
 }
-
-type PlatformInspectorEvent interface {
-	Type() string
-}
-type IsolateCreateEvent struct {
-	IsolateState
-}
-type IsolateUpdateEvent struct {
-	IsolateState
-}
-type IsolateTraceEvent struct {
-	Trace
-}
-
-func (*IsolateCreateEvent) Type() string { return "IsolateCreateEvent" }
-func (*IsolateUpdateEvent) Type() string { return "IsolateUpdateEvent" }
-func (*IsolateTraceEvent) Type() string  { return "IsolateTraceEvent" }
 
 type PlatformInspector interface {
 	InspectorVersion() (string, string)
@@ -41,5 +25,4 @@ type PlatformInspector interface {
 	InspectorGet(id uint) (IsolateState, error)
 	InspectorTraces(id uint) ([]Trace, error)
 	InspectorList(last uint, limit uint) ([]IsolateState, error)
-	InspectorListen() (chan PlatformInspectorEvent, error)
 }

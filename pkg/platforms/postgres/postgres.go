@@ -16,7 +16,6 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 
 	"github.com/RainingComputers/deepslate/pkg/platforms"
-	platform_internal "github.com/RainingComputers/deepslate/pkg/platforms/internal"
 )
 
 type Postgres struct {
@@ -27,7 +26,6 @@ type Postgres struct {
 	timerRes uint
 	limit    uint
 	traceCh  chan platforms.Trace
-	eventCh  chan platforms.PlatformInspectorEvent
 }
 
 func NewPostgres(
@@ -62,7 +60,6 @@ func NewPostgres(
 		timerRes: timerRes,
 		limit:    limit,
 		traceCh:  make(chan platforms.Trace, 1024),
-		eventCh:  make(chan platforms.PlatformInspectorEvent, 1024),
 	}, nil
 }
 
@@ -85,6 +82,11 @@ type isolateStateExistsRow struct {
 	Exists bool `db:"exists"`
 }
 
+type updateResultRow struct {
+	platforms.IsolateState
+	BeforeCtx []byte `db:"before_ctx"`
+}
+
 func (p Postgres) Create(
 	pc int,
 	tick int,
@@ -95,21 +97,21 @@ func (p Postgres) Create(
 	allocid uint,
 	ctx platforms.Context,
 ) (uint, bool, error) {
-	await := platform_internal.Keys(events)
+	await := platforms.Keys(events)
 
-	eventsSer, err := platform_internal.SerEvents(events)
+	eventsSer, err := platforms.SerEvents(events)
 	if err != nil {
 		return 0, false, err
 	}
 
-	ctxSer, err := platform_internal.SerCtx(ctx)
+	ctxSer, err := platforms.SerCtx(ctx)
 	if err != nil {
 		return 0, false, err
 	}
 
-	errSer := platform_internal.SerErr(isolateErr)
+	errSer := platforms.SerErr(isolateErr)
 
-	status, _ := platform_internal.GetStatus(events, isolateErr)
+	status, _ := platforms.GetStatus(events, isolateErr)
 
 	now := time.Now().UTC().UnixMilli()
 
@@ -140,13 +142,6 @@ func (p Postgres) Create(
 		}
 	}
 
-	if !row.Exists {
-		emitEvent(
-			p.eventCh,
-			&platforms.IsolateCreateEvent{IsolateState: row.IsolateState},
-		)
-	}
-
 	return row.ID, row.Exists, nil
 }
 
@@ -167,25 +162,25 @@ func (p Postgres) Update(
 		}
 	}
 
-	await := platform_internal.Keys(events)
+	await := platforms.Keys(events)
 
-	eventsSer, err := platform_internal.SerEvents(events)
+	eventsSer, err := platforms.SerEvents(events)
 	if err != nil {
 		return err
 	}
 
-	ctxSer, err := platform_internal.SerCtx(ctx)
+	ctxSer, err := platforms.SerCtx(ctx)
 	if err != nil {
 		return err
 	}
 
-	errSer := platform_internal.SerErr(isolateErr)
+	errSer := platforms.SerErr(isolateErr)
 
-	status, terminated := platform_internal.GetStatus(events, isolateErr)
+	status, terminated := platforms.GetStatus(events, isolateErr)
 
 	updated := time.Now().UTC().UnixMilli()
 
-	row, err := updateAndFetchOne(p.pool, `
+	result, err := updateAndFetchOne(p.pool, `
 		UPDATE isolates
 		SET
 			pc = $4,
@@ -203,8 +198,8 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-		RETURNING id, name, program, await, status, error, context, created_at
-	`, pgx.RowToStructByName[platforms.IsolateState], id, currTick, nextTick, pc, await, eventsSer,
+		RETURNING id, name, program, await, status, error, context, created_at, OLD.context as before_ctx
+	`, pgx.RowToStructByName[updateResultRow], id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer, updated)
 	if err != nil {
 		return &platforms.PlatformError{
@@ -213,8 +208,7 @@ func (p Postgres) Update(
 		}
 	}
 
-	emitEvent(p.eventCh, &platforms.IsolateUpdateEvent{IsolateState: row})
-	emitTrace(p.traceCh, id, terminated, updated, notification)
+	emitTrace(p.traceCh, id, terminated, updated, notification, result.BeforeCtx, ctxSer)
 
 	return nil
 }
@@ -239,7 +233,7 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		}
 	}
 
-	ctx, err := platform_internal.DeserCtx(ctxSer)
+	ctx, err := platforms.DeserializeContext(ctxSer)
 	if err != nil {
 		return nil, err
 	}
@@ -330,10 +324,10 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, pc, arrival, updated, terminated
+		SELECT isolate, key, pc, before_ctx, after_ctx, arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
-		ORDER BY updated
+		ORDER BY updated DESC
 	`, pgx.RowToStructByName[platforms.Trace], id)
 	if err != nil {
 		return nil, &platforms.PlatformError{
@@ -349,8 +343,8 @@ func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState
 	rows, err := fetchMany(p.pool, `
 		SELECT id, name, program, await, status, error, context, created_at
 		FROM isolates
-		WHERE id > $1
-		ORDER BY id
+		WHERE $1 = 0 OR id < $1
+		ORDER BY id DESC
 		LIMIT $2
 	`, pgx.RowToStructByName[platforms.IsolateState], last, limit)
 	if err != nil {
@@ -361,10 +355,6 @@ func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState
 	}
 
 	return rows, nil
-}
-
-func (p Postgres) InspectorListen() (chan platforms.PlatformInspectorEvent, error) {
-	return p.eventCh, nil
 }
 
 func (p Postgres) Listen(
@@ -527,7 +517,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 	matches := []targetMatch{}
 
 	for _, row := range rows {
-		ctx, err := platform_internal.DeserCtx(row.CtxSer)
+		ctx, err := platforms.DeserializeContext(row.CtxSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.Target, err)
@@ -689,14 +679,14 @@ func poll(p Postgres) ([]pollResult, error) {
 	updates := []pollResult{}
 
 	for _, row := range rows {
-		ctx, err := platform_internal.DeserCtx(row.CtxSer)
+		ctx, err := platforms.DeserializeContext(row.CtxSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.ID, err)
 			continue
 		}
 
-		events, err := platform_internal.DeserEvents(row.EventsSer)
+		events, err := platforms.DeserEvents(row.EventsSer)
 		if err != nil {
 			log.Printf("platform: unable to deserialize events for isolate %d: %v",
 				row.ID, err)
@@ -1060,6 +1050,8 @@ func emitTrace(
 	terminated bool,
 	updated int64,
 	notification platforms.PlatformNotification,
+	beforeCtx []byte,
+	afterCtx []byte,
 ) {
 	if traceCh == nil {
 		log.Printf(
@@ -1074,6 +1066,8 @@ func emitTrace(
 		Isolate:    id,
 		Key:        notification.Notify.Key(),
 		PC:         notification.PC,
+		BeforeCtx:  beforeCtx,
+		AfterCtx:   afterCtx,
 		Arrival:    notification.Arrival,
 		Updated:    updated,
 		Terminated: terminated,
@@ -1086,9 +1080,10 @@ func emitTrace(
 func tracer(p Postgres, shutdownCtx context.Context) {
 	sendTrace := func(trace platforms.Trace) {
 		count, err := update(p.pool, `
-			INSERT INTO traces (isolate, key, pc, arrival, updated, terminated)
-			VALUES ($1, $2, $3, $4, $5, $6)
-		`, trace.Isolate, trace.Key, trace.PC, trace.Arrival, trace.Updated, trace.Terminated)
+			INSERT INTO traces (isolate, key, pc, before_ctx, after_ctx, arrival, updated, terminated)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		`, trace.Isolate, trace.Key, trace.PC, trace.BeforeCtx, trace.AfterCtx,
+			trace.Arrival, trace.Updated, trace.Terminated)
 		if err != nil {
 			log.Printf(
 				"platform: unable to write trace for isolate %d: %v",
@@ -1105,8 +1100,6 @@ func tracer(p Postgres, shutdownCtx context.Context) {
 			)
 			return
 		}
-
-		emitEvent(p.eventCh, &platforms.IsolateTraceEvent{Trace: trace})
 	}
 
 	for {
@@ -1118,22 +1111,6 @@ func tracer(p Postgres, shutdownCtx context.Context) {
 		case trace := <-p.traceCh:
 			sendTrace(trace)
 		}
-	}
-}
-
-func emitEvent(
-	eventCh chan platforms.PlatformInspectorEvent,
-	event platforms.PlatformInspectorEvent,
-) {
-	if eventCh == nil {
-		log.Printf("platform: event channel not initialized so dropping event")
-		return
-	}
-
-	select {
-	case eventCh <- event:
-	default:
-		log.Printf("platform: event channel full so dropping event")
 	}
 }
 

@@ -1,0 +1,21 @@
+{{define "error"}}
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} - Deepslate Console</title>
+  <link rel="stylesheet" href="/console/static/style.css">
+</head>
+<body class="wide">
+  {{template "nav" .}}
+  <main>
+    <section class="border p">
+      <h2 class="m0">Error {{.Status}}</h2>
+      <p class="text-muted m0 mb">{{.Message}}</p>
+      <a href="/console/isolate">&larr; Back to Isolates</a>
+    </section>
+  </main>
+</body>
+</html>
+{{end}}
