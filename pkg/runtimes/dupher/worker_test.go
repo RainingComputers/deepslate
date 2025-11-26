@@ -79,17 +79,17 @@ func Counter() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "/numbers",
-					PC:         2,
+					BeforePC:   2,
 					Terminated: false,
 				},
 				{
 					Key:        "/numbers",
-					PC:         2,
+					BeforePC:   2,
 					Terminated: false,
 				},
 				{
 					Key:        "/numbers",
-					PC:         2,
+					BeforePC:   2,
 					Terminated: false,
 				},
 			},
@@ -130,12 +130,12 @@ func SleepTest() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "",
-					PC:         2,
+					BeforePC:   2,
 					Terminated: false,
 				},
 				{
 					Key:        "",
-					PC:         4,
+					BeforePC:   4,
 					Terminated: true,
 				},
 			},
@@ -176,7 +176,7 @@ func HttpRequestTest() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
-					PC:         5,
+					BeforePC:   5,
 					Terminated: true,
 				},
 			},

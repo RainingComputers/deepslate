@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"context"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
@@ -22,20 +23,16 @@ func SpawnInspector(
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/console/static/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
 		handleStatic(w, r)
 	})
 
-	mux.HandleFunc("/console/isolate/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/isolate/", func(w http.ResponseWriter, r *http.Request) {
 		handleInspectPage(tmpl, platform, platformName, version, w, r)
 	})
 
-	mux.HandleFunc("/console/isolate", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		handleIsolatesPage(tmpl, platform, platformName, version, w, r)
-	})
-
-	mux.HandleFunc("/console", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/console/isolate", http.StatusFound)
 	})
 
 	server := &http.Server{
@@ -66,7 +63,7 @@ func serve(server *http.Server, shutdownCtx context.Context) {
 }
 
 func handleStatic(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/console/static/")
+	path := strings.TrimPrefix(r.URL.Path, "/static/")
 
 	data, err := content.ReadFile("vendor/" + path)
 	if err != nil {
@@ -148,24 +145,28 @@ func handleIsolatesPage(
 		nextLast = isolates[len(isolates)-1].ID
 	}
 
+	var prevLast uint = 0
+	if last > 0 && len(isolates) > 0 {
+		prevLast = isolates[0].ID + 1
+	}
+
 	data := isolatesPageData{
-		consoleData: consoleData{
+		navData: navData{
 			Title:    "Isolates",
 			Version:  version,
 			Platform: platformName,
 		},
 		Summary:  summary,
 		Isolates: isolates,
-		LastId:   nextLast,
+		Last:     nextLast,
 		Limit:    limit,
 		HasPrev:  last > 0,
 		HasNext:  hasNext,
-		PrevLast: 0,
+		PrevLast: prevLast,
 		NextLast: nextLast,
 	}
 
-	w.Header().Set("Content-Type", "text/html")
-	tmpl.ExecuteTemplate(w, "isolates", data)
+	writeHTML(tmpl, w, "isolates", data)
 }
 
 func handleInspectPage(
@@ -176,7 +177,7 @@ func handleInspectPage(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	path := strings.TrimPrefix(r.URL.Path, "/console/isolate/")
+	path := strings.TrimPrefix(r.URL.Path, "/isolate/")
 
 	id, err := strconv.ParseUint(path, 10, 64)
 	if err != nil {
@@ -193,12 +194,19 @@ func handleInspectPage(
 
 	isolate, err := platform.InspectorGet(uint(id))
 	if err != nil {
+		status := http.StatusInternalServerError
+
+		var notExistErr *platforms.PlatformIsolateDoesNotExistError
+		if errors.As(err, &notExistErr) {
+			status = http.StatusNotFound
+		}
+
 		writeHTMLError(
 			tmpl,
 			w,
 			platformName,
 			version,
-			http.StatusInternalServerError,
+			status,
 			err.Error(),
 		)
 		return
@@ -218,7 +226,7 @@ func handleInspectPage(
 	}
 
 	data := inspectPageData{
-		consoleData: consoleData{
+		navData: navData{
 			Title:    "Inspect #" + path,
 			Version:  version,
 			Platform: platformName,
@@ -228,8 +236,12 @@ func handleInspectPage(
 		Traces:    formatTraces(traces),
 	}
 
+	writeHTML(tmpl, w, "inspect", data)
+}
+
+func writeHTML(tmpl *template.Template, w http.ResponseWriter, name string, data any) {
 	w.Header().Set("Content-Type", "text/html")
-	tmpl.ExecuteTemplate(w, "inspect", data)
+	tmpl.ExecuteTemplate(w, name, data)
 }
 
 func writeHTMLError(
@@ -241,7 +253,7 @@ func writeHTMLError(
 	message string,
 ) {
 	data := errorPageData{
-		consoleData: consoleData{
+		navData: navData{
 			Title:    "Error",
 			Version:  version,
 			Platform: platformName,
@@ -250,7 +262,6 @@ func writeHTMLError(
 		Message: message,
 	}
 
-	w.Header().Set("Content-Type", "text/html")
 	w.WriteHeader(status)
-	tmpl.ExecuteTemplate(w, "error", data)
+	writeHTML(tmpl, w, "error", data)
 }

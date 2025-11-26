@@ -1,6 +1,7 @@
 package inspector
 
 import (
+	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"strconv"
@@ -12,17 +13,20 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
-type consoleData struct {
+//go:embed vendor/* templates/*
+var content embed.FS
+
+type navData struct {
 	Title    string
 	Version  string
 	Platform string
 }
 
 type isolatesPageData struct {
-	consoleData
+	navData
 	Summary  platforms.WorkersSummary
 	Isolates []platforms.IsolateState
-	LastId   uint
+	Last     uint
 	Limit    uint
 	HasPrev  bool
 	HasNext  bool
@@ -30,24 +34,25 @@ type isolatesPageData struct {
 	NextLast uint
 }
 
-type traceView struct {
+type traceData struct {
 	ArrivalUTC string
 	Key        string
-	PC         int
+	BeforePC   int
+	AfterPC    int
 	BeforeVars map[string]string
 	AfterVars  map[string]string
 	UpdatedUTC string
 }
 
 type inspectPageData struct {
-	consoleData
+	navData
 	Isolate   platforms.IsolateState
 	Variables map[string]string
-	Traces    []traceView
+	Traces    []traceData
 }
 
 type errorPageData struct {
-	consoleData
+	navData
 	Status  int
 	Message string
 }
@@ -107,13 +112,14 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatTraces(traces []platforms.Trace) []traceView {
-	result := make([]traceView, len(traces))
+func formatTraces(traces []platforms.Trace) []traceData {
+	result := make([]traceData, len(traces))
 	for i, t := range traces {
-		result[i] = traceView{
+		result[i] = traceData{
 			ArrivalUTC: time.UnixMilli(t.Arrival).UTC().Format(time.RFC3339),
 			Key:        t.Key,
-			PC:         t.PC,
+			BeforePC:   t.BeforePC,
+			AfterPC:    t.AfterPC,
 			UpdatedUTC: time.UnixMilli(t.Updated).UTC().Format(time.RFC3339),
 			BeforeVars: formatContext(t.BeforeCtx),
 			AfterVars:  formatContext(t.AfterCtx),

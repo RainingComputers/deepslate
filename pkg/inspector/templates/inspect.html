@@ -5,15 +5,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} - Deepslate Console</title>
-  <link rel="stylesheet" href="/console/static/style.css">
-  <script src="/console/static/htmx.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js"></script>
 </head>
 <body class="wide">
   {{template "nav" .}}
   <main>
     <h2 class="m0">Isolate #{{.Isolate.ID}} {{.Isolate.Name}}</h2>
     <div class="mb">
-      <a href="/console/isolate">&larr; Back to isolates</a>
+      <a href="/">&larr; Back to isolates</a>
     </div>
 
     <div class="flex gap wrap mb">
@@ -24,6 +24,8 @@
           <span class="kv-value" id="iso-name">{{.Isolate.Name}}</span>
           <span class="kv-key">Program</span>
           <span class="kv-value" id="iso-program">{{.Isolate.Program}}</span>
+          <span class="kv-key">Tick</span>
+          <span class="kv-value" id="iso-tick">{{.Isolate.Tick}}</span>
           <span class="kv-key">Awaiting</span>
           <span class="kv-value" id="iso-await">{{range .Isolate.Await}}{{.}} {{end}}{{if not .Isolate.Await}}-{{end}}</span>
           <span class="kv-key">Status</span>
@@ -47,19 +49,21 @@
 
     <section>
       <h3 class="m0 mb">Events</h3>
-      <div class="accordion-header grid-2212col">
+      <div class="accordion-header grid-a2212col">
         <span></span>
         <span>Timestamp UTC</span>
         <span>Key</span>
-        <span>PC</span>
+        <span>Before PC</span>
+        <span>After PC</span>
         <span>Updated UTC</span>
       </div>
       {{range .Traces}}
       <details class="accordion">
-        <summary class="grid-2212col">
+        <summary class="grid-a2212col">
           <span>{{.ArrivalUTC}}</span>
           <span>{{.Key}}</span>
-          <span>{{.PC}}</span>
+          <span>{{.BeforePC}}</span>
+          <span>{{.AfterPC}}</span>
           <span>{{.UpdatedUTC}}</span>
         </summary>
         <div class="accordion-detail">
@@ -86,7 +90,7 @@
         </div>
       </details>
       {{end}}
-      {{if not .Traces}}<p class="text-muted">No events</p>{{end}}
+      {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
     </section>
   </main>
 </body>

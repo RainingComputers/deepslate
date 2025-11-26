@@ -1,20 +1,20 @@
 package platforms
 
 import (
+	"time"
+
 	"github.com/vmihailenco/msgpack/v5"
 )
 
-// === Types ===
-
 type NormContext struct {
-	Ints      map[string]int      `msgpack:"ints,omitempty"`
-	Durations map[string]Duration `msgpack:"durations,omitempty"`
-	Bools     map[string]bool     `msgpack:"bools,omitempty"`
-	Strs      map[string]string   `msgpack:"strs,omitempty"`
-	Floats    map[string]float64  `msgpack:"floats,omitempty"`
-	Bytes     map[string][]byte   `msgpack:"bytes,omitempty"`
-	Errors    map[string]*string  `msgpack:"errors,omitempty"`
-	Structs   map[string][]byte   `msgpack:"structs,omitempty"`
+	Ints      map[string]int           `msgpack:"ints,omitempty"`
+	Durations map[string]time.Duration `msgpack:"durations,omitempty"`
+	Bools     map[string]bool          `msgpack:"bools,omitempty"`
+	Strs      map[string]string        `msgpack:"strs,omitempty"`
+	Floats    map[string]float64       `msgpack:"floats,omitempty"`
+	Bytes     map[string][]byte        `msgpack:"bytes,omitempty"`
+	Errors    map[string]*string       `msgpack:"errors,omitempty"`
+	Structs   map[string][]byte        `msgpack:"structs,omitempty"`
 }
 
 type EventUnion struct {
@@ -27,12 +27,10 @@ type EventUnion struct {
 	Expire  uint64            `msgpack:"expire,omitempty"`
 }
 
-// === Intermediate (inter/uninter) ===
-
 func interContext(ctx Context) (NormContext, error) {
 	nctx := NormContext{
 		Ints:      make(map[string]int),
-		Durations: make(map[string]Duration),
+		Durations: make(map[string]time.Duration),
 		Bools:     make(map[string]bool),
 		Strs:      make(map[string]string),
 		Floats:    make(map[string]float64),
@@ -55,7 +53,7 @@ func interContext(ctx Context) (NormContext, error) {
 			nctx.Bytes[name] = v
 		case *string:
 			nctx.Errors[name] = v
-		case Duration:
+		case time.Duration:
 			nctx.Durations[name] = v
 		default:
 			data, err := msgpack.Marshal(v)
@@ -175,8 +173,6 @@ func uninterEvents(unions []EventUnion) []Event {
 	return result
 }
 
-// === Serialize ===
-
 func SerCtx(ctx Context) ([]byte, error) {
 	nctx, err := interContext(ctx)
 	if err != nil {
@@ -220,8 +216,6 @@ func SerErr(err error) string {
 	return ""
 }
 
-// === Deserialize ===
-
 func DeserializeContext(ctxSer []byte) (Context, error) {
 	var nctx NormContext
 
@@ -263,8 +257,6 @@ func DeserEvents(eventsSer []byte) ([]Event, error) {
 
 	return events, nil
 }
-
-// === Utilities ===
 
 func GetStatus(await []Event, isolateErr error) (string, bool) {
 	if len(await) > 0 {

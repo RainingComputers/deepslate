@@ -277,7 +277,7 @@ func runWorkerTest(
 			keyMismatch := wantTrace.Key != "" && gotTrace.Key != wantTrace.Key
 
 			if keyMismatch ||
-				gotTrace.PC != wantTrace.PC ||
+				gotTrace.BeforePC != wantTrace.BeforePC ||
 				gotTrace.Terminated != wantTrace.Terminated {
 				t.Errorf(
 					"trace %d mismatch got %v want %v",

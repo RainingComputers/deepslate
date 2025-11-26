@@ -127,11 +127,15 @@ func (p Postgres) Create(
 				array_make_int($6::TEXT[]),
 				$10::BYTEA, $11, $11
 			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, await, status, error, context, created_at, false AS exists
+			RETURNING id, name, program, tick, await, status, error, context,
+				created_at, false AS exists
 		)
-		SELECT id, name, program, await, status, error, context, created_at, exists FROM insert_attempt
+		SELECT id, name, program, tick, await, status, error, context, created_at, exists
+		FROM insert_attempt
 		UNION ALL
-		SELECT id, name, program, await, status, error, context, created_at, true AS exists FROM isolates
+		SELECT id, name, program, tick, await, status, error, context, created_at,
+			true AS exists
+		FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
 	`, pgx.RowToStructByName[isolateStateExistsRow], allocid, name, program, pc, tick, await,
 		eventsSer, status, errSer, ctxSer, now)
@@ -198,7 +202,8 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-		RETURNING id, name, program, await, status, error, context, created_at, OLD.context as before_ctx
+		RETURNING id, name, program, tick, await, status, error, context, created_at,
+			OLD.context as before_ctx
 	`, pgx.RowToStructByName[updateResultRow], id, currTick, nextTick, pc, await, eventsSer,
 		status, errSer, ctxSer, updated)
 	if err != nil {
@@ -208,7 +213,16 @@ func (p Postgres) Update(
 		}
 	}
 
-	emitTrace(p.traceCh, id, terminated, updated, notification, result.BeforeCtx, ctxSer)
+	emitTrace(
+		p.traceCh,
+		id,
+		terminated,
+		updated,
+		pc,
+		notification,
+		result.BeforeCtx,
+		ctxSer,
+	)
 
 	return nil
 }
@@ -267,7 +281,8 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 	}
 
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, pc, arrival, updated, terminated
+		SELECT isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+			arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
 		ORDER BY updated
@@ -308,11 +323,17 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 
 func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 	row, err := fetchOne(p.pool, `
-		SELECT id, name, program, await, status, error, context, created_at
+		SELECT id, name, program, tick, await, status, error, context, created_at
 		FROM isolates
 		WHERE id = $1
 	`, pgx.RowToStructByName[platforms.IsolateState], id)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return platforms.IsolateState{}, &platforms.PlatformIsolateDoesNotExistError{
+				Name: fmt.Sprintf("%d", id),
+			}
+		}
+
 		return platforms.IsolateState{}, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to get isolate %d", id),
 			Err:     err,
@@ -324,7 +345,8 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, pc, before_ctx, after_ctx, arrival, updated, terminated
+		SELECT isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+			arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
 		ORDER BY updated DESC
@@ -341,7 +363,7 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 
 func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState, error) {
 	rows, err := fetchMany(p.pool, `
-		SELECT id, name, program, await, status, error, context, created_at
+		SELECT id, name, program, tick, await, status, error, context, created_at
 		FROM isolates
 		WHERE $1 = 0 OR id < $1
 		ORDER BY id DESC
@@ -1049,6 +1071,7 @@ func emitTrace(
 	id uint,
 	terminated bool,
 	updated int64,
+	afterPC int,
 	notification platforms.PlatformNotification,
 	beforeCtx []byte,
 	afterCtx []byte,
@@ -1065,7 +1088,8 @@ func emitTrace(
 	case traceCh <- platforms.Trace{
 		Isolate:    id,
 		Key:        notification.Notify.Key(),
-		PC:         notification.PC,
+		BeforePC:   notification.PC,
+		AfterPC:    afterPC,
 		BeforeCtx:  beforeCtx,
 		AfterCtx:   afterCtx,
 		Arrival:    notification.Arrival,
@@ -1079,11 +1103,24 @@ func emitTrace(
 
 func tracer(p Postgres, shutdownCtx context.Context) {
 	sendTrace := func(trace platforms.Trace) {
-		count, err := update(p.pool, `
-			INSERT INTO traces (isolate, key, pc, before_ctx, after_ctx, arrival, updated, terminated)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		`, trace.Isolate, trace.Key, trace.PC, trace.BeforeCtx, trace.AfterCtx,
-			trace.Arrival, trace.Updated, trace.Terminated)
+		count, err := update(
+			p.pool,
+			`
+			INSERT INTO traces
+			(isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+				arrival, updated, terminated)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		`,
+			trace.Isolate,
+			trace.Key,
+			trace.BeforePC,
+			trace.AfterPC,
+			trace.BeforeCtx,
+			trace.AfterCtx,
+			trace.Arrival,
+			trace.Updated,
+			trace.Terminated,
+		)
 		if err != nil {
 			log.Printf(
 				"platform: unable to write trace for isolate %d: %v",

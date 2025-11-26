@@ -12,6 +12,7 @@ type IsolateState struct {
 	ID        uint     `db:"id"`
 	Name      string   `db:"name"`
 	Program   string   `db:"program"`
+	Tick      int      `db:"tick"`
 	Await     []string `db:"await"`
 	Status    string   `db:"status"`
 	Error     string   `db:"error"`
