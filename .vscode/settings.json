@@ -39,6 +39,7 @@
         "testcontainers",
         "testdb",
         "testpass",
+        "tmpl",
         "uninter",
         "unmarshal",
         "upgrader",

@@ -25,8 +25,8 @@ CREATE TABLE isolates (
     lock INT[],
     attempt INT[] NOT NULL DEFAULT '{}',
     context BYTEA NOT NULL DEFAULT ''::BYTEA,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
 
     CONSTRAINT await_only_for_awaiting CHECK (
         (status IN ('done', 'error') AND array_length(await, 1) IS NULL AND events = ''::BYTEA) OR

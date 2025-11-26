@@ -111,26 +111,28 @@ func (p Postgres) Create(
 
 	status, _ := platform_internal.GetStatus(events, isolateErr)
 
+	now := time.Now().UTC().UnixMilli()
+
 	row, err := updateAndFetchOne(p.pool, `
 		WITH insert_attempt AS (
 			INSERT INTO isolates
 				(id, name, program, pc, tick, await, events, status,
-				error, subscribed, lock, attempt, context)
+				error, subscribed, lock, attempt, context, created_at, updated_at)
 			SELECT
 				$1, $2, $3, $4, $5, $6::TEXT[], $7::BYTEA, $8::isolate_status, $9::TEXT,
 				array_make_bool($6::TEXT[]),
 				array_make_int($6::TEXT[]),
 				array_make_int($6::TEXT[]),
-				$10::BYTEA
+				$10::BYTEA, $11, $11
 			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, await, status, error, context, false AS exists
+			RETURNING id, name, program, await, status, error, context, created_at, false AS exists
 		)
-		SELECT id, name, program, await, status, error, context, exists FROM insert_attempt
+		SELECT id, name, program, await, status, error, context, created_at, exists FROM insert_attempt
 		UNION ALL
-		SELECT id, name, program, await, status, error, context, true AS exists FROM isolates
+		SELECT id, name, program, await, status, error, context, created_at, true AS exists FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
 	`, pgx.RowToStructByName[isolateStateExistsRow], allocid, name, program, pc, tick, await,
-		eventsSer, status, errSer, ctxSer)
+		eventsSer, status, errSer, ctxSer, now)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to create isolate %d", allocid),
@@ -196,14 +198,14 @@ func (p Postgres) Update(
 			lock = array_make_int($5::TEXT[]),
 			attempt = array_make_int($5::TEXT[]),
 			context = $9::BYTEA,
-			updated_at = NOW()
+			updated_at = $10
 		WHERE id = $1
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-		RETURNING id, name, program, await, status, error, context
+		RETURNING id, name, program, await, status, error, context, created_at
 	`, pgx.RowToStructByName[platforms.IsolateState], id, currTick, nextTick, pc, await, eventsSer,
-		status, errSer, ctxSer)
+		status, errSer, ctxSer, updated)
 	if err != nil {
 		return &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to update isolate %d", id),
@@ -312,7 +314,7 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 
 func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 	row, err := fetchOne(p.pool, `
-		SELECT id, name, program, await, status, error, context
+		SELECT id, name, program, await, status, error, context, created_at
 		FROM isolates
 		WHERE id = $1
 	`, pgx.RowToStructByName[platforms.IsolateState], id)
@@ -345,7 +347,7 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 
 func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState, error) {
 	rows, err := fetchMany(p.pool, `
-		SELECT id, name, program, await, status, error, context
+		SELECT id, name, program, await, status, error, context, created_at
 		FROM isolates
 		WHERE id > $1
 		ORDER BY id
