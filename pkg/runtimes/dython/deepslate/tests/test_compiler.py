@@ -24,7 +24,7 @@ from deepslate.blocks import (
     [
         CompilerTestCase(
             name="empty program",
-            prog=program(body()),
+            prog=program(body(), ""),
             want_instrs=[],
         ),
         CompilerTestCase(
@@ -34,7 +34,8 @@ from deepslate.blocks import (
                     sync(lambda ctx: None),
                     sync(lambda ctx: None),
                     sync(lambda ctx: None),
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Step"),
@@ -44,7 +45,7 @@ from deepslate.blocks import (
         ),
         CompilerTestCase(
             name="ret block",
-            prog=program(body(ret(lambda ctx: None))),
+            prog=program(body(ret(lambda ctx: None)), ""),
             want_instrs=[
                 WantInstruction(type="Step"),
                 WantInstruction(type="Exit"),
@@ -52,7 +53,7 @@ from deepslate.blocks import (
         ),
         CompilerTestCase(
             name="pass block",
-            prog=program(body(pass_block())),
+            prog=program(body(pass_block()), ""),
             want_instrs=[
                 WantInstruction(type="Nop"),
             ],
@@ -66,7 +67,8 @@ from deepslate.blocks import (
                         body(sync(lambda ctx: None)),
                         body(pass_block()),
                     )
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Branch", no=3),
@@ -84,7 +86,8 @@ from deepslate.blocks import (
                         body(sync(lambda ctx: None)),
                         body(sync(lambda ctx: None)),
                     )
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Branch", no=3),
@@ -108,7 +111,8 @@ from deepslate.blocks import (
                         ),
                         body(pass_block()),
                     )
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Branch", no=6),
@@ -127,8 +131,10 @@ from deepslate.blocks import (
                     await_block(
                         lambda ctx: TimerEvent(id="test", expire=0),
                         lambda ctx, notify: None,
+                        0,
                     )
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Select", start_len=1, trigger_len=1),
@@ -143,7 +149,8 @@ from deepslate.blocks import (
                         sync(lambda ctx: None),
                         goto("loop"),
                     )
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Step"),
@@ -160,7 +167,8 @@ from deepslate.blocks import (
                         "end",
                         sync(lambda ctx: None),
                     ),
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Jump", loc=2),
@@ -176,7 +184,8 @@ from deepslate.blocks import (
                     body_labeled("middle", sync(lambda ctx: None)),
                     body_labeled("end", sync(lambda ctx: None)),
                     goto("start"),
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Step"),
@@ -218,7 +227,8 @@ from deepslate.blocks import (
                     ),
                     body_labeled("increment", sync(lambda ctx: None), goto("start")),
                     body_labeled("end", ret(lambda ctx: None)),
-                )
+                ),
+                "",
             ),
             want_instrs=[
                 WantInstruction(type="Step"),

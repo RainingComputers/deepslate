@@ -46,17 +46,19 @@ func Body(stmts ...Block) BodyBlock { return runtime.Body(stmts...) }
 func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
 	return runtime.BodyLabeled(label, stmts...)
 }
-func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
-	return runtime.Await(start, trigger)
+func Await(start StartFunc, trigger TriggerFunc, line int) AwaitBlock {
+	return runtime.Await(start, trigger, line)
 }
 func Sync(stmt func(Context)) SyncBlock { return runtime.Sync(stmt) }
 func Ret(stmt func(Context)) RetBlock   { return runtime.Ret(stmt) }
 func If(expr func(Context) bool, yes Block, no Block) IfBlock {
 	return runtime.If(expr, yes, no)
 }
-func Pass() PassBlock                 { return runtime.Pass() }
-func Goto(name string) GotoBlock      { return runtime.Goto(name) }
-func Program(body Block) ProgramBlock { return runtime.Program(body) }
+func Pass() PassBlock            { return runtime.Pass() }
+func Goto(name string) GotoBlock { return runtime.Goto(name) }
+func Program(body Block, source string) ProgramBlock {
+	return runtime.Program(body, source)
+}
 
 /* -=[ Standard Library Blocks ]=- */
 
@@ -64,8 +66,9 @@ func HttpListen(
 	method func(Context) string,
 	url func(Context) string,
 	ret func(Context, []byte, *string),
+	line int,
 ) AwaitBlock {
-	return runtime.HttpListen(method, url, ret)
+	return runtime.HttpListen(method, url, ret, line)
 }
 func HttpRequest(
 	method func(Context) string,
@@ -73,11 +76,12 @@ func HttpRequest(
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
 	ret func(Context, []byte, *string),
+	line int,
 ) AwaitBlock {
-	return runtime.HttpRequest(method, url, headers, data, ret)
+	return runtime.HttpRequest(method, url, headers, data, ret, line)
 }
-func Sleep(duration func(Context) Duration) AwaitBlock {
-	return runtime.Sleep(duration)
+func Sleep(duration func(Context) Duration, line int) AwaitBlock {
+	return runtime.Sleep(duration, line)
 }
 func JsonMarshal(
 	value func(Context) any,
@@ -120,7 +124,7 @@ func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isol
 func SpawnWorkers(
 	parallelism uint,
 	platform platforms.Platform,
-	programs map[string][]Instruction,
+	transpiled map[string]ProgramBlock,
 ) (
 	func(string, string) (uint, bool, error),
 	func(string, string) (any, error),
@@ -128,7 +132,7 @@ func SpawnWorkers(
 	context.CancelFunc,
 	error,
 ) {
-	return runtime.SpawnWorkers(parallelism, platform, programs)
+	return runtime.SpawnWorkers(parallelism, platform, transpiled)
 }
 
 /* -=[ Platforms ]=- */

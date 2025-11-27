@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"html/template"
 	"strconv"
 	"strings"
 	"time"
@@ -35,20 +36,26 @@ type isolatesPageData struct {
 }
 
 type traceData struct {
-	ArrivalUTC string
-	Key        string
-	BeforePC   int
-	AfterPC    int
-	BeforeVars map[string]string
-	AfterVars  map[string]string
-	UpdatedUTC string
+	ArrivalUTC   string
+	Key          string
+	BeforePC     int
+	AfterPC      int
+	BeforeLine   int
+	AfterLine    int
+	BeforeVars   map[string]string
+	AfterVars    map[string]string
+	BeforeSource template.HTML
+	AfterSource  template.HTML
+	UpdatedUTC   string
 }
 
 type inspectPageData struct {
 	navData
-	Isolate   platforms.IsolateState
-	Variables map[string]string
-	Traces    []traceData
+	Isolate    platforms.IsolateState
+	Variables  map[string]string
+	Traces     []traceData
+	SourceHTML template.HTML
+	HasSource  bool
 }
 
 type errorPageData struct {
@@ -112,18 +119,27 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatTraces(traces []platforms.Trace) []traceData {
+func formatTraces(traces []platforms.Trace, source string, hasSource bool) []traceData {
 	result := make([]traceData, len(traces))
+
 	for i, t := range traces {
 		result[i] = traceData{
 			ArrivalUTC: time.UnixMilli(t.Arrival).UTC().Format(time.RFC3339),
 			Key:        t.Key,
 			BeforePC:   t.BeforePC,
 			AfterPC:    t.AfterPC,
+			BeforeLine: t.LineBefore,
+			AfterLine:  t.LineAfter,
 			UpdatedUTC: time.UnixMilli(t.Updated).UTC().Format(time.RFC3339),
 			BeforeVars: formatContext(t.BeforeCtx),
 			AfterVars:  formatContext(t.AfterCtx),
 		}
+
+		if hasSource {
+			result[i].BeforeSource = highlightSource(source, t.LineBefore)
+			result[i].AfterSource = highlightSource(source, t.LineAfter)
+		}
 	}
+
 	return result
 }

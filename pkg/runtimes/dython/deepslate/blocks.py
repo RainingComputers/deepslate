@@ -6,17 +6,22 @@ from deepslate.errors import DSError
 
 
 class Context(Protocol):
-    def set_var(self, name: str, value: Any) -> None: ...
+    def set_var(self, name: str, value: Any) -> None:
+        ...
 
-    def get_var(self, name: str) -> Any: ...
+    def get_var(self, name: str) -> Any:
+        ...
 
-    def gen_key(self) -> str: ...
+    def gen_key(self) -> str:
+        ...
 
-    def millis_now(self) -> int: ...
+    def millis_now(self) -> int:
+        ...
 
 
 class Event(Protocol):
-    def key(self) -> str: ...
+    def key(self) -> str:
+        ...
 
 
 @dataclass
@@ -49,9 +54,11 @@ class TimerEvent:
 
 
 class EventNotify(Protocol):
-    def target(self) -> int: ...
+    def target(self) -> int:
+        ...
 
-    def index(self) -> int: ...
+    def index(self) -> int:
+        ...
 
 
 @dataclass
@@ -92,7 +99,8 @@ class Future:
 
 
 class Block(Protocol):
-    def is_block(self) -> None: ...
+    def is_block(self) -> None:
+        ...
 
 
 @dataclass
@@ -115,6 +123,7 @@ class BodyLabeledBlock:
 @dataclass
 class AwaitBlock:
     fut: Future
+    line: int
 
     def is_block(self) -> None:
         pass
@@ -163,6 +172,7 @@ class GotoBlock:
 @dataclass
 class ProgramBlock:
     body: Block
+    source: str
 
     def is_block(self) -> None:
         pass
@@ -176,8 +186,8 @@ def body_labeled(label: str, *stmts: Block) -> BodyLabeledBlock:
     return BodyLabeledBlock(label=label, stmts=list(stmts))
 
 
-def await_block(start: StartFunc, trigger: TriggerFunc) -> AwaitBlock:
-    return AwaitBlock(fut=Future(start=start, trigger=trigger))
+def await_block(start: StartFunc, trigger: TriggerFunc, line: int) -> AwaitBlock:
+    return AwaitBlock(fut=Future(start=start, trigger=trigger), line=line)
 
 
 def sync(stmt: Callable[[Context], None]) -> SyncBlock:
@@ -200,8 +210,8 @@ def goto(name: str) -> GotoBlock:
     return GotoBlock(name=name)
 
 
-def program(body_blk: Block) -> ProgramBlock:
-    return ProgramBlock(body=body_blk)
+def program(body_blk: Block, source: str) -> ProgramBlock:
+    return ProgramBlock(body=body_blk, source=source)
 
 
 def err_cast(v: Any) -> DSError | None:
@@ -215,6 +225,7 @@ def http_listen(
     method: Callable[[Context], str],
     url: Callable[[Context], str],
     ret_fn: Callable[[Context, bytes | DSError], None],
+    line: int,
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpListenEvent(
@@ -233,7 +244,7 @@ def http_listen(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(start, trigger)
+    return await_block(start, trigger, line)
 
 
 def http_request(
@@ -242,6 +253,7 @@ def http_request(
     headers: Callable[[Context], dict[str, str]],
     data: Callable[[Context], bytes],
     ret_fn: Callable[[Context, bytes | DSError], None],
+    line: int,
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpRequestEvent(
@@ -262,10 +274,10 @@ def http_request(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(start, trigger)
+    return await_block(start, trigger, line)
 
 
-def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
+def sleep(duration: Callable[[Context], float], line: int) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         dur = duration(ctx)
         expire = int(dur * 1000) + ctx.millis_now()
@@ -282,7 +294,7 @@ def sleep(duration: Callable[[Context], float]) -> AwaitBlock:
 
         return None
 
-    return await_block(start, trigger)
+    return await_block(start, trigger, line)
 
 
 def json_marshal(

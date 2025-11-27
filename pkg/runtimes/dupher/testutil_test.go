@@ -461,7 +461,7 @@ func transpileFlow(source string) (string, string, error) {
 		)
 	}
 
-	transpiled, err := dupher.Transpile(*ast)
+	transpiled, err := dupher.Transpile(*ast, source)
 	if err != nil {
 		return "", "", fmt.Errorf("transpile error %w", err)
 	}
@@ -533,20 +533,6 @@ func binSource(funcCodes []string, flowNames []string) string {
 		)
 	}
 
-	var progMap strings.Builder
-	for i, flowName := range flowNames {
-		if i > 0 {
-			progMap.WriteString("\n\t")
-		}
-		progMap.WriteString(
-			fmt.Sprintf(
-				"programs[\"%s\"] = ds.Compile(programBlocks[\"%s\"])",
-				flowName,
-				flowName,
-			),
-		)
-	}
-
 	return fmt.Sprintf(
 		`
 package main
@@ -601,13 +587,10 @@ func run() error {
 	programBlocks := make(map[string]ds.ProgramBlock)
 	%s
 
-	programs := make(map[string][]ds.Instruction)
-	%s
-
 	create, get, trace, shutdown, err := ds.SpawnWorkers(
 		uint(parallelism),
 		platform,
-		programs,
+		programBlocks,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to spawn workers: %%w", err)
@@ -769,7 +752,6 @@ func main() {
 `,
 		funcs.String(),
 		progBlocks.String(),
-		progMap.String(),
 	)
 }
 

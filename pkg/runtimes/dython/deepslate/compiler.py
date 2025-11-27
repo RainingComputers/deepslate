@@ -44,6 +44,7 @@ class Branch:
 class Select:
     start: list[StartFunc]
     trigger: list[TriggerFunc]
+    line: int
 
     def is_instr(self) -> None:
         pass
@@ -100,6 +101,7 @@ def _compile_block(ctx: _CompileContext, blk: Block) -> None:
             Select(
                 start=[blk.fut.start],
                 trigger=[blk.fut.trigger],
+                line=blk.line,
             )
         )
 

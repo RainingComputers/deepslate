@@ -32,7 +32,8 @@ from deepslate.errors import DSError
                 body(
                     sync(lambda ctx: ctx.set_var("x", 1)),
                     sync(lambda ctx: ctx.set_var("y", 2)),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=1, want_events=0),
@@ -49,7 +50,8 @@ from deepslate.errors import DSError
                         body(sync(lambda ctx: ctx.set_var("result", "yes"))),
                         body(sync(lambda ctx: ctx.set_var("result", "no"))),
                     ),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=1, want_events=0),
@@ -73,7 +75,8 @@ from deepslate.errors import DSError
                         body(sync(lambda ctx: ctx.set_var("result", "yes"))),
                         body(sync(lambda ctx: ctx.set_var("result", "no"))),
                     ),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=1, want_events=0),
@@ -90,7 +93,8 @@ from deepslate.errors import DSError
                     goto("end"),
                     sync(lambda ctx: ctx.set_var("skipped", True)),
                     body_labeled("end", sync(lambda ctx: ctx.set_var("done", True))),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=2, want_events=0),
@@ -111,7 +115,8 @@ from deepslate.errors import DSError
                         sync(lambda ctx: ctx.set_var("x", 1)),
                         goto("loop"),
                     )
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=1, want_events=0),
@@ -127,7 +132,8 @@ from deepslate.errors import DSError
                 body(
                     ret(lambda ctx: ctx.set_var("__return__", 42)),
                     sync(lambda ctx: ctx.set_var("unreachable", True)),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(
@@ -151,9 +157,11 @@ from deepslate.errors import DSError
                             if cast(TimerEventNotify, notify).err is None
                             else None
                         ),
+                        0,
                     ),
                     sync(lambda ctx: ctx.set_var("done", True)),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=0, want_events=1),
@@ -167,7 +175,7 @@ from deepslate.errors import DSError
         ),
         IsolateTestCase(
             name="notify when not awaiting",
-            prog=program(body(sync(lambda ctx: ctx.set_var("x", 1)))),
+            prog=program(body(sync(lambda ctx: ctx.set_var("x", 1))), ""),
             steps=[
                 IsolateTestStep(want_done=True, want_pc=1, want_events=0),
                 IsolateTestStep(
@@ -179,7 +187,7 @@ from deepslate.errors import DSError
         ),
         IsolateTestCase(
             name="notify when done",
-            prog=program(body()),
+            prog=program(body(), ""),
             steps=[
                 IsolateTestStep(want_done=True, want_pc=0, want_events=0),
                 IsolateTestStep(
@@ -196,8 +204,10 @@ from deepslate.errors import DSError
                     await_block(
                         lambda ctx: DSError("start failed"),
                         lambda ctx, notify: None,
+                        0,
                     )
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_err=True, want_err_msg="unable to await"),
@@ -214,8 +224,10 @@ from deepslate.errors import DSError
                             if cast(TimerEventNotify, notify).err is None
                             else None
                         ),
+                        0,
                     )
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=0, want_events=1),
@@ -233,7 +245,7 @@ from deepslate.errors import DSError
                     sync(lambda ctx: ctx.set_var("counter", 0)),
                     body_labeled(
                         "loop",
-                        sleep(lambda ctx: 0.0001),
+                        sleep(lambda ctx: 0.0001, 0),
                         sync(
                             lambda ctx: ctx.set_var(
                                 "counter", ctx.get_var("counter") + 1
@@ -241,7 +253,8 @@ from deepslate.errors import DSError
                         ),
                         goto("loop"),
                     ),
-                )
+                ),
+                "",
             ),
             steps=[
                 IsolateTestStep(want_done=False, want_pc=1, want_events=0),

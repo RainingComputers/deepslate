@@ -2,6 +2,7 @@ package dython
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
@@ -82,12 +83,13 @@ func dupherImport() string {
 	return "from deepslate import blocks as ds\n"
 }
 
-func flowFunc(name, params, body string) string {
+func flowFunc(name, params, body, source string) string {
 	return fmt.Sprintf(
-		"def %s(%s) -> ds.ProgramBlock:\n    return ds.program(%s)\n",
+		"def %s(%s) -> ds.ProgramBlock:\n    return ds.program(%s, %s)\n",
 		name,
 		params,
 		body,
+		strconv.Quote(source),
 	)
 }
 

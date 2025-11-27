@@ -25,7 +25,19 @@ class Isolate:
     def get_context(self) -> Context:
         return self._context
 
-    def run(self, notify: EventNotify | None) -> list[Event] | None | IsolateError:
+    def _last_line(self) -> int:
+        if self._pc >= len(self._instructions):
+            return 0
+
+        instr = self._instructions[self._pc]
+        if isinstance(instr, Select):
+            return instr.line
+
+        return 0
+
+    def run(
+        self, notify: EventNotify | None
+    ) -> tuple[list[Event] | None, int] | IsolateError:
         if notify is not None:
             notify_err = self._notify(notify)
             if notify_err is not None:
@@ -41,7 +53,7 @@ class Isolate:
             done, pending = result
 
             if done or (pending is not None and len(pending) > 0):
-                return pending
+                return pending, self._last_line()
 
     def run_step(
         self, notify: EventNotify | None

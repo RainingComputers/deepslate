@@ -26,6 +26,7 @@ type Postgres struct {
 	timerRes uint
 	limit    uint
 	traceCh  chan platforms.Trace
+	sources  map[string]string
 }
 
 func NewPostgres(
@@ -38,7 +39,7 @@ func NewPostgres(
 ) (platforms.Platform, error) {
 	pool, err := pgxpool.New(context.Background(), dburl)
 	if err != nil {
-		return Postgres{}, &platforms.PlatformError{
+		return nil, &platforms.PlatformError{
 			Message: "unable to connect to database",
 			Err:     err,
 		}
@@ -46,13 +47,13 @@ func NewPostgres(
 
 	err = runMigrations(dburl)
 	if err != nil {
-		return Postgres{}, &platforms.PlatformError{
+		return nil, &platforms.PlatformError{
 			Message: "unable to run migrations",
 			Err:     err,
 		}
 	}
 
-	return Postgres{
+	return &Postgres{
 		id:       id,
 		pool:     pool,
 		addr:     addr,
@@ -89,11 +90,13 @@ type updateResultRow struct {
 
 func (p Postgres) Create(
 	pc int,
+	line int,
 	tick int,
 	events []platforms.Event,
 	isolateErr error,
 	name string,
 	program string,
+	source string,
 	allocid uint,
 	ctx platforms.Context,
 ) (uint, bool, error) {
@@ -118,27 +121,27 @@ func (p Postgres) Create(
 	row, err := updateAndFetchOne(p.pool, `
 		WITH insert_attempt AS (
 			INSERT INTO isolates
-				(id, name, program, pc, tick, await, events, status,
+				(id, name, program, source, pc, line, tick, await, events, status,
 				error, subscribed, lock, attempt, context, created_at, updated_at)
 			SELECT
-				$1, $2, $3, $4, $5, $6::TEXT[], $7::BYTEA, $8::isolate_status, $9::TEXT,
-				array_make_bool($6::TEXT[]),
-				array_make_int($6::TEXT[]),
-				array_make_int($6::TEXT[]),
-				$10::BYTEA, $11, $11
+				$1, $2, $3, $4, $5, $6, $7, $8::TEXT[], $9::BYTEA, $10::isolate_status, $11::TEXT,
+				array_make_bool($8::TEXT[]),
+				array_make_int($8::TEXT[]),
+				array_make_int($8::TEXT[]),
+				$12::BYTEA, $13, $13
 			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, tick, await, status, error, context,
+			RETURNING id, name, program, line, tick, await, status, error, context,
 				created_at, false AS exists
 		)
-		SELECT id, name, program, tick, await, status, error, context, created_at, exists
+		SELECT id, name, program, line, tick, await, status, error, context, created_at, exists
 		FROM insert_attempt
 		UNION ALL
-		SELECT id, name, program, tick, await, status, error, context, created_at,
+		SELECT id, name, program, line, tick, await, status, error, context, created_at,
 			true AS exists
 		FROM isolates
 		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
-	`, pgx.RowToStructByName[isolateStateExistsRow], allocid, name, program, pc, tick, await,
-		eventsSer, status, errSer, ctxSer, now)
+	`, pgx.RowToStructByName[isolateStateExistsRow], allocid, name, program, source, pc, line, tick,
+		await, eventsSer, status, errSer, ctxSer, now)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to create isolate %d", allocid),
@@ -152,6 +155,7 @@ func (p Postgres) Create(
 func (p Postgres) Update(
 	notification platforms.PlatformNotification,
 	pc int,
+	line int,
 	nextTick int,
 	events []platforms.Event,
 	isolateErr error,
@@ -188,23 +192,24 @@ func (p Postgres) Update(
 		UPDATE isolates
 		SET
 			pc = $4,
+			line = $5,
 			tick = $3,
-			await = $5::TEXT[],
-			events = $6::BYTEA,
-			status = $7::isolate_status,
-			error = $8::TEXT,
-			subscribed = array_make_bool($5::TEXT[]),
-			lock = array_make_int($5::TEXT[]),
-			attempt = array_make_int($5::TEXT[]),
-			context = $9::BYTEA,
-			updated_at = $10
+			await = $6::TEXT[],
+			events = $7::BYTEA,
+			status = $8::isolate_status,
+			error = $9::TEXT,
+			subscribed = array_make_bool($6::TEXT[]),
+			lock = array_make_int($6::TEXT[]),
+			attempt = array_make_int($6::TEXT[]),
+			context = $10::BYTEA,
+			updated_at = $11
 		WHERE id = $1
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-		RETURNING id, name, program, tick, await, status, error, context, created_at,
+		RETURNING id, name, program, line, tick, await, status, error, context, created_at,
 			OLD.context as before_ctx
-	`, pgx.RowToStructByName[updateResultRow], id, currTick, nextTick, pc, await, eventsSer,
+	`, pgx.RowToStructByName[updateResultRow], id, currTick, nextTick, pc, line, await, eventsSer,
 		status, errSer, ctxSer, updated)
 	if err != nil {
 		return &platforms.PlatformError{
@@ -219,6 +224,7 @@ func (p Postgres) Update(
 		terminated,
 		updated,
 		pc,
+		line,
 		notification,
 		result.BeforeCtx,
 		ctxSer,
@@ -281,7 +287,7 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 	}
 
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+		SELECT isolate, key, before_pc, after_pc, line_before, line_after, before_ctx, after_ctx,
 			arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
@@ -323,7 +329,7 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 
 func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 	row, err := fetchOne(p.pool, `
-		SELECT id, name, program, tick, await, status, error, context, created_at
+		SELECT id, name, program, line, tick, await, status, error, context, created_at
 		FROM isolates
 		WHERE id = $1
 	`, pgx.RowToStructByName[platforms.IsolateState], id)
@@ -344,8 +350,24 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 }
 
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
+	exists, err := fetchOne(p.pool, `
+		SELECT EXISTS(SELECT 1 FROM isolates WHERE id = $1)
+	`, pgx.RowTo[bool], id)
+	if err != nil {
+		return nil, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to check if isolate %d exists", id),
+			Err:     err,
+		}
+	}
+
+	if !exists {
+		return nil, &platforms.PlatformIsolateDoesNotExistError{
+			Name: fmt.Sprintf("%d", id),
+		}
+	}
+
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+		SELECT isolate, key, before_pc, after_pc, line_before, line_after, before_ctx, after_ctx,
 			arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
@@ -363,7 +385,7 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 
 func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState, error) {
 	rows, err := fetchMany(p.pool, `
-		SELECT id, name, program, tick, await, status, error, context, created_at
+		SELECT id, name, program, line, tick, await, status, error, context, created_at
 		FROM isolates
 		WHERE $1 = 0 OR id < $1
 		ORDER BY id DESC
@@ -379,10 +401,18 @@ func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState
 	return rows, nil
 }
 
-func (p Postgres) Listen(
+func (p Postgres) InspectorGetSource(program string) (bool, string) {
+	source, exists := p.sources[program]
+	return exists, source
+}
+
+func (p *Postgres) Listen(
 	parallelism uint,
+	sources map[string]string,
 	shutdownCtx context.Context,
 ) (chan platforms.PlatformNotification, error) {
+	p.sources = sources
+
 	clean(p.pool, p.id)
 
 	platformCh := make(chan platforms.PlatformNotification, parallelism)
@@ -417,6 +447,7 @@ type targetMatchRow struct {
 	Index     int    `db:"idx"`
 	EventsSer []byte `db:"events"`
 	PC        int    `db:"pc"`
+	Line      int    `db:"line"`
 	Tick      int    `db:"tick"`
 	Program   string `db:"program"`
 	CtxSer    []byte `db:"context"`
@@ -426,6 +457,7 @@ type targetMatch struct {
 	target  uint
 	index   uint
 	pc      int
+	line    int
 	tick    int
 	program string
 	ctx     platforms.Context
@@ -521,6 +553,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 			idx - 1 AS idx,
 			isolates.events,
 			isolates.pc,
+			isolates.line,
 			isolates.tick,
 			isolates.program,
 			isolates.context
@@ -552,6 +585,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 				target:  row.Target,
 				index:   uint(row.Index),
 				pc:      row.PC,
+				line:    row.Line,
 				tick:    row.Tick,
 				program: row.Program,
 				ctx:     ctx,
@@ -585,6 +619,7 @@ func notify(
 			Notify:  notifyEvent,
 			ID:      match.target,
 			PC:      match.pc,
+			Line:    match.line,
 			Tick:    match.tick,
 			Program: match.program,
 			Ctx:     match.ctx,
@@ -615,7 +650,7 @@ type pollResult struct {
 	ctx     platforms.Context
 }
 
-func poller(p Postgres, shutdownCtx context.Context) {
+func poller(p *Postgres, shutdownCtx context.Context) {
 	main := func() {
 		updates, err := poll(p)
 		if err != nil {
@@ -641,7 +676,7 @@ func poller(p Postgres, shutdownCtx context.Context) {
 	}
 }
 
-func poll(p Postgres) ([]pollResult, error) {
+func poll(p *Postgres) ([]pollResult, error) {
 	rows, err := fetchMany(p.pool, `
 		WITH updated AS (
 			UPDATE isolates
@@ -852,7 +887,7 @@ func server(
 	}
 }
 
-func timers(p Postgres, handler func(id string), shutdownCtx context.Context) {
+func timers(p *Postgres, handler func(id string), shutdownCtx context.Context) {
 	main := func() {
 		currentTime := time.Now().UTC().UnixMilli()
 
@@ -922,7 +957,7 @@ type pendingResp struct {
 }
 
 func requests(
-	p Postgres,
+	p *Postgres,
 	handler func(url string, response []byte, responseErr string),
 	shutdownCtx context.Context,
 ) {
@@ -1072,6 +1107,7 @@ func emitTrace(
 	terminated bool,
 	updated int64,
 	afterPC int,
+	afterLine int,
 	notification platforms.PlatformNotification,
 	beforeCtx []byte,
 	afterCtx []byte,
@@ -1090,6 +1126,8 @@ func emitTrace(
 		Key:        notification.Notify.Key(),
 		BeforePC:   notification.PC,
 		AfterPC:    afterPC,
+		LineBefore: notification.Line,
+		LineAfter:  afterLine,
 		BeforeCtx:  beforeCtx,
 		AfterCtx:   afterCtx,
 		Arrival:    notification.Arrival,
@@ -1101,20 +1139,22 @@ func emitTrace(
 	}
 }
 
-func tracer(p Postgres, shutdownCtx context.Context) {
+func tracer(p *Postgres, shutdownCtx context.Context) {
 	sendTrace := func(trace platforms.Trace) {
 		count, err := update(
 			p.pool,
 			`
 			INSERT INTO traces
-			(isolate, key, before_pc, after_pc, before_ctx, after_ctx,
+			(isolate, key, before_pc, after_pc, line_before, line_after, before_ctx, after_ctx,
 				arrival, updated, terminated)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		`,
 			trace.Isolate,
 			trace.Key,
 			trace.BeforePC,
 			trace.AfterPC,
+			trace.LineBefore,
+			trace.LineAfter,
 			trace.BeforeCtx,
 			trace.AfterCtx,
 			trace.Arrival,

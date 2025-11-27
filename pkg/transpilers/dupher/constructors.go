@@ -2,6 +2,7 @@ package dupher
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
@@ -100,12 +101,13 @@ func trimSpecSuffix(name string) string {
 	return strings.TrimSuffix(name, "Spec")
 }
 
-func flowFunc(name, params, body string) string {
+func flowFunc(name, params, body, source string) string {
 	return fmt.Sprintf(
-		"func %s(%s) ds.ProgramBlock {\n\treturn ds.Program(%s)\n}\n",
+		"func %s(%s) ds.ProgramBlock {\n\treturn ds.Program(%s, %s)\n}\n",
 		name,
 		params,
 		body,
+		strconv.Quote(source),
 	)
 }
 

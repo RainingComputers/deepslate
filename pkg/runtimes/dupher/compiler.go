@@ -10,6 +10,7 @@ type Branch struct {
 type Select struct {
 	Start   []StartFunc
 	Trigger []TriggerFunc
+	Line    int
 }
 type Exit struct{}
 type Jump struct{ Loc int }
@@ -58,6 +59,7 @@ func compileBlock(ctx *compileContext, blk Block) {
 		ctx.instructions = append(ctx.instructions, Select{
 			Start:   []StartFunc{b.fut.start},
 			Trigger: []TriggerFunc{b.fut.trigger},
+			Line:    b.line,
 		})
 
 	case SyncBlock:

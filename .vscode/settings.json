@@ -40,6 +40,7 @@
         "testdb",
         "testpass",
         "tmpl",
+        "Tokenise",
         "uninter",
         "unmarshal",
         "upgrader",

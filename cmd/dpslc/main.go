@@ -23,19 +23,21 @@ func run() error {
 		return fmt.Errorf("source file must have .ds.go extension")
 	}
 
-	sourceCode, err := os.ReadFile(sourceFile)
+	sourceBytes, err := os.ReadFile(sourceFile)
 	if err != nil {
 		return err
 	}
 
-	tokens := dupher.Tokenize(string(sourceCode))
+	source := string(sourceBytes)
 
-	ast, err := dupher.Parse(tokens, string(sourceCode))
+	tokens := dupher.Tokenize(source)
+
+	ast, err := dupher.Parse(tokens, source)
 	if err != nil {
 		return err
 	}
 
-	output, err := dupher.Transpile(*ast)
+	output, err := dupher.Transpile(*ast, source)
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -119,7 +120,10 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	validatePythonSyntax(t, addStub(tt.input), tt.name+" input")
-	validatePythonSyntax(t, tt.want, tt.name+" want")
+
+	quotedInput := strconv.Quote(tt.input)
+	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
+	validatePythonSyntax(t, want, tt.name+" want")
 
 	tokens := dython.Tokenize(tt.input)
 	got_ast, err := dython.Parse(tokens, tt.input)
@@ -127,13 +131,13 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	got, err := dython.Transpile(*got_ast)
+	got, err := dython.Transpile(*got_ast, tt.input)
 	if err != nil {
 		t.Fatalf("transpile error %v", err)
 	}
 
-	if got != tt.want {
-		t.Errorf("transpile result mismatch got %q want %q", got, tt.want)
+	if got != want {
+		t.Errorf("transpile result mismatch got %q want %q", got, want)
 	}
 }
 
@@ -144,7 +148,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	_, err = dython.Transpile(*ast)
+	_, err = dython.Transpile(*ast, tt.input)
 	if err == nil {
 		t.Fatalf("expected transpile error but got nil")
 	}

@@ -13,7 +13,7 @@ type transpileContext struct {
 	stmts    []string
 }
 
-func Transpile(node ProgramNode) (string, error) {
+func Transpile(node ProgramNode, source string) (string, error) {
 	if len(node.Decls) == 0 {
 		return "", nil
 	}
@@ -21,7 +21,7 @@ func Transpile(node ProgramNode) (string, error) {
 	program := dupherImport()
 
 	for _, declNode := range node.Decls {
-		declNodeStr, err := decl(declNode)
+		declNodeStr, err := decl(declNode, source)
 		if err != nil {
 			return "", err
 		}
@@ -32,10 +32,10 @@ func Transpile(node ProgramNode) (string, error) {
 	return program, nil
 }
 
-func decl(node DeclNode) (string, error) {
+func decl(node DeclNode, source string) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
-		return funcDecl(*declNode)
+		return funcDecl(*declNode, source)
 	default:
 		return "", &transpilers.TranspileError{
 			Message: "unexpected DeclNode type",
@@ -44,7 +44,7 @@ func decl(node DeclNode) (string, error) {
 	}
 }
 
-func funcDecl(node FuncDeclNode) (string, error) {
+func funcDecl(node FuncDeclNode, source string) (string, error) {
 	ctx := &transpileContext{
 		varTypes: make(map[string]string),
 	}
@@ -68,7 +68,7 @@ func funcDecl(node FuncDeclNode) (string, error) {
 		return "", err
 	}
 
-	return flowFunc(node.Name, paramsNodeStr, bodyNodeStr), nil
+	return flowFunc(node.Name, paramsNodeStr, bodyNodeStr, source), nil
 }
 
 func params(ctx *transpileContext, node []ParamNode) (string, error) {
@@ -698,7 +698,8 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 		return "", "", err
 	}
 
-	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, args))
+	allArgs := append(args, fmt.Sprintf("%d", node.Line))
+	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, allArgs))
 
 	if retVarName == "" {
 		return "", "", nil

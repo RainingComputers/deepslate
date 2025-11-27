@@ -39,11 +39,23 @@ func (i *Isolate) Context() Context {
 	return i.context
 }
 
-func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, error) {
+func (i *Isolate) lastLine() int {
+	if i.pc >= len(i.instructions) {
+		return 0
+	}
+
+	if sel, ok := i.instructions[i.pc].(Select); ok {
+		return sel.Line
+	}
+
+	return 0
+}
+
+func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, int, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
 
@@ -54,14 +66,13 @@ func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, error) {
 	for {
 		done, pending, err = i.step()
 		if err != nil {
-			return pending, err
+			return pending, i.lastLine(), err
 		}
 
 		if done || len(pending) > 0 {
-			return pending, nil
+			return pending, i.lastLine(), nil
 		}
 	}
-
 }
 
 func (i *Isolate) RunStep(notify platforms.EventNotify) (bool, []platforms.Event, error) {

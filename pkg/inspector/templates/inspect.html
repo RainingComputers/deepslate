@@ -16,6 +16,17 @@
       <a href="/">&larr; Back to isolates</a>
     </div>
 
+    <section class="border p mb" id="source-section">
+      <h3 class="m0 mb">Source</h3>
+      {{if .HasSource}}
+      <div class="source-container">
+        {{.SourceHTML}}
+      </div>
+      {{else}}
+      <span class="text-muted">Source not available</span>
+      {{end}}
+    </section>
+
     <div class="flex gap wrap mb">
       <section class="border p card" id="status-section">
         <h3 class="m0 mb">Status</h3>
@@ -68,7 +79,14 @@
         </summary>
         <div class="accordion-detail">
           <div class="accordion-section">
-            <h4>Before</h4>
+            <h4>Before (Line {{.BeforeLine}})</h4>
+            {{if $.HasSource}}
+            <div class="source-container trace-source">
+              {{.BeforeSource}}
+            </div>
+            {{else}}
+            <div class="trace-source text-muted text-sm">Source not available</div>
+            {{end}}
             <div class="kv-grid">
             {{range $k, $v := .BeforeVars}}
               <span class="kv-key">{{$k}}</span>
@@ -78,7 +96,14 @@
             </div>
           </div>
           <div class="accordion-section">
-            <h4>After</h4>
+            <h4>After (Line {{.AfterLine}})</h4>
+            {{if $.HasSource}}
+            <div class="source-container trace-source">
+              {{.AfterSource}}
+            </div>
+            {{else}}
+            <div class="trace-source text-muted text-sm">Source not available</div>
+            {{end}}
             <div class="kv-grid">
             {{range $k, $v := .AfterVars}}
               <span class="kv-key">{{$k}}</span>

@@ -36,7 +36,7 @@ func BasicStatements() ds.ProgramBlock {
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (5)) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 		ds.Ret(func(ctx ds.Context) { ctx.SetVar("__return__", (ds.GetVar[int](ctx, "y"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -81,7 +81,7 @@ func ArithmeticExpressions() ds.ProgramBlock {
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (42)) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ("hello")) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (true)) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -110,7 +110,7 @@ func SliceLiterals() ds.ProgramBlock {
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]int{ds.GetVar[int](ctx, "x"), ds.GetVar[int](ctx, "y"), 42})) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -136,16 +136,16 @@ func EffectFunctions() ds.ProgramBlock {
 	return ds.Program(ds.Body(
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		ds.HttpListen(func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		ds.HttpListen(func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }, 6),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_20_0__"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_20_1__"))) }),
-		ds.HttpRequest(func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		ds.HttpRequest(func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }, 7),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_34_0__"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-		ds.Sleep(func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }),
-	))
+		ds.Sleep(func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }, 10),
+	), <input>)
 }
 `,
 		},
@@ -184,7 +184,7 @@ func JsonOperations() ds.ProgramBlock {
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_52_1__"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "numbers"))) }),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -213,7 +213,7 @@ func IfWithoutElse() ds.ProgramBlock {
 			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
 		), ds.Body(ds.Pass())),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -246,7 +246,7 @@ func IfWithElse() ds.ProgramBlock {
 			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
 		)),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -287,7 +287,7 @@ func IfElseIf() ds.ProgramBlock {
 			)),
 		)),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -326,7 +326,7 @@ func NestedIf() ds.ProgramBlock {
 			)),
 		), ds.Body(ds.Pass())),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -364,7 +364,7 @@ func SwitchStatement() ds.ProgramBlock {
 			)),
 		)),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -411,7 +411,7 @@ func NestedSwitch() ds.ProgramBlock {
 			), ds.Body(ds.Pass())),
 		)),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -441,7 +441,7 @@ func ForWithCondition() ds.ProgramBlock {
 			), ds.Body(ds.Pass())),
 		),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -477,7 +477,7 @@ func RangeSingleVar() ds.ProgramBlock {
 			),
 		),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -516,7 +516,7 @@ func RangeTwoVars() ds.ProgramBlock {
 			),
 		),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -569,7 +569,7 @@ func NestedRangeLoops() ds.ProgramBlock {
 			),
 		),
 		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
-	))
+	), <input>)
 }
 `,
 		},
@@ -592,15 +592,15 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func foo() ds.ProgramBlock {
-	return ds.Program(ds.Body(ds.Pass()))
+	return ds.Program(ds.Body(ds.Pass()), <input>)
 }
 func bar() ds.ProgramBlock {
 	return ds.Program(ds.Body(
 		ds.Ret(func(ctx ds.Context) { ctx.SetVar("__return__", (42)) }),
-	))
+	), <input>)
 }
 func baz() ds.ProgramBlock {
-	return ds.Program(ds.Body(ds.Pass()))
+	return ds.Program(ds.Body(ds.Pass()), <input>)
 }
 `,
 		},

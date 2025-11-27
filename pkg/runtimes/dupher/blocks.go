@@ -30,7 +30,10 @@ type BodyLabeledBlock struct {
 	label string
 	stmts []Block
 }
-type AwaitBlock struct{ fut Future }
+type AwaitBlock struct {
+	line int
+	fut  Future
+}
 type SyncBlock struct{ stmt func(Context) }
 type RetBlock struct{ stmt func(Context) }
 type IfBlock struct {
@@ -40,7 +43,10 @@ type IfBlock struct {
 }
 type PassBlock struct{}
 type GotoBlock struct{ name string }
-type ProgramBlock struct{ body Block }
+type ProgramBlock struct {
+	body   Block
+	source string
+}
 
 func (BodyBlock) isBlock()        {}
 func (BodyLabeledBlock) isBlock() {}
@@ -58,8 +64,12 @@ func Body(stmts ...Block) BodyBlock {
 func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
 	return BodyLabeledBlock{label: label, stmts: stmts}
 }
-func Await(start StartFunc, trigger TriggerFunc) AwaitBlock {
-	return AwaitBlock{fut: Future{start: start, trigger: trigger}}
+func Await(start StartFunc, trigger TriggerFunc, line int) AwaitBlock {
+	return AwaitBlock{line: line, fut: Future{start: start, trigger: trigger}}
+}
+
+func (a AwaitBlock) Line() int {
+	return a.line
 }
 func Sync(stmt func(Context)) SyncBlock {
 	return SyncBlock{stmt: stmt}
@@ -76,14 +86,19 @@ func Pass() PassBlock {
 func Goto(name string) GotoBlock {
 	return GotoBlock{name: name}
 }
-func Program(body Block) ProgramBlock {
-	return ProgramBlock{body: body}
+func Program(body Block, source string) ProgramBlock {
+	return ProgramBlock{body: body, source: source}
+}
+
+func (p ProgramBlock) Source() string {
+	return p.source
 }
 
 func HttpListen(
 	method func(Context) string,
 	url func(Context) string,
 	ret func(Context, []byte, *string),
+	line int,
 ) AwaitBlock {
 	return Await(func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpListenEvent{
@@ -103,7 +118,7 @@ func HttpListen(
 
 		ret(ctx, httpNotify.Response, nil)
 		return nil
-	})
+	}, line)
 }
 
 func HttpRequest(
@@ -112,6 +127,7 @@ func HttpRequest(
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
 	ret func(Context, []byte, *string),
+	line int,
 ) AwaitBlock {
 	return Await(func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpRequestEvent{
@@ -133,10 +149,10 @@ func HttpRequest(
 
 		ret(ctx, httpNotify.Response, nil)
 		return nil
-	})
+	}, line)
 }
 
-func Sleep(duration func(Context) time.Duration) AwaitBlock {
+func Sleep(duration func(Context) time.Duration, line int) AwaitBlock {
 	return Await(
 		func(ctx Context) (platforms.Event, error) {
 			dur := duration(ctx)
@@ -153,6 +169,7 @@ func Sleep(duration func(Context) time.Duration) AwaitBlock {
 
 			return nil
 		},
+		line,
 	)
 }
 

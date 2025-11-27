@@ -21,11 +21,12 @@ func worker(
 				notification.PC,
 				notification.Tick,
 			)
-			events, isolateErr := isolate.Run(notification.Notify)
+			events, line, isolateErr := isolate.Run(notification.Notify)
 
 			err := platform.Update(
 				notification,
 				isolate.Pc(),
+				line,
 				isolate.Tick(),
 				events,
 				isolateErr,
@@ -45,6 +46,7 @@ func create(
 	program string,
 	platform platforms.Platform,
 	programs map[string][]Instruction,
+	sources map[string]string,
 ) (uint, bool, error) {
 	allocid, ctx, err := platform.Allocate()
 	if err != nil {
@@ -52,15 +54,17 @@ func create(
 	}
 
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
-	events, err := isolate.Run(nil)
+	events, line, err := isolate.Run(nil)
 
 	id, exists, err := platform.Create(
 		isolate.pc,
+		line,
 		isolate.tick,
 		events,
 		err,
 		name,
 		program,
+		sources[program],
 		allocid,
 		isolate.context,
 	)
@@ -71,10 +75,24 @@ func create(
 	return id, exists, nil
 }
 
+func compile(
+	transpiled map[string]ProgramBlock,
+) (map[string]string, map[string][]Instruction) {
+	sources := make(map[string]string)
+	programs := make(map[string][]Instruction)
+
+	for name, prog := range transpiled {
+		sources[name] = prog.Source()
+		programs[name] = Compile(prog)
+	}
+
+	return sources, programs
+}
+
 func SpawnWorkers(
 	parallelism uint,
 	platform platforms.Platform,
-	programs map[string][]Instruction,
+	transpiled map[string]ProgramBlock,
 ) (
 	func(string, string) (uint, bool, error),
 	func(string, string) (any, error),
@@ -82,9 +100,11 @@ func SpawnWorkers(
 	context.CancelFunc,
 	error,
 ) {
+	sources, programs := compile(transpiled)
+
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
-	platformCh, err := platform.Listen(parallelism, shutdownCtx)
+	platformCh, err := platform.Listen(parallelism, sources, shutdownCtx)
 	if err != nil {
 		return nil, nil, nil, shutdown, err
 	}
@@ -93,8 +113,8 @@ func SpawnWorkers(
 		go worker(platformCh, platform, programs, shutdownCtx)
 	}
 
-	create := func(name string, program string) (uint, bool, error) {
-		return create(name, program, platform, programs)
+	createFn := func(name string, program string) (uint, bool, error) {
+		return create(name, program, platform, programs, sources)
 	}
 
 	get := func(name string, var_ string) (any, error) {
@@ -105,5 +125,5 @@ func SpawnWorkers(
 		return platform.GetTrace(name)
 	}
 
-	return create, get, trace, shutdown, nil
+	return createFn, get, trace, shutdown, nil
 }

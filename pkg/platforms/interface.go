@@ -126,6 +126,8 @@ type Trace struct {
 	Key        string `db:"key"`
 	BeforePC   int    `db:"before_pc"`
 	AfterPC    int    `db:"after_pc"`
+	LineBefore int    `db:"line_before"`
+	LineAfter  int    `db:"line_after"`
 	BeforeCtx  []byte `db:"before_ctx"`
 	AfterCtx   []byte `db:"after_ctx"`
 	Arrival    int64  `db:"arrival"`
@@ -138,6 +140,7 @@ type PlatformNotification struct {
 	Notify  EventNotify
 	ID      uint
 	PC      int
+	Line    int
 	Tick    int
 	Program string
 	Arrival int64
@@ -148,17 +151,20 @@ type Platform interface {
 	Allocate() (uint, Context, error)
 	Create(
 		pc int,
+		line int,
 		tick int,
 		events []Event,
 		err error,
 		name string,
 		program string,
+		source string,
 		allocid uint,
 		ctx Context,
 	) (uint, bool, error)
 	Update(
 		notification PlatformNotification,
 		pc int,
+		line int,
 		next_tick int,
 		events []Event,
 		err error,
@@ -168,6 +174,7 @@ type Platform interface {
 	GetTrace(name string) ([]Trace, error)
 	Listen(
 		parallelism uint,
+		sources map[string]string,
 		shutdownCtx context.Context,
 	) (chan PlatformNotification, error)
 }

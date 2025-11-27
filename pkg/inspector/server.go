@@ -225,15 +225,24 @@ func handleInspectPage(
 		return
 	}
 
+	hasSource, source := platform.InspectorGetSource(isolate.Program)
+
+	var sourceHTML template.HTML
+	if hasSource {
+		sourceHTML = highlightSource(source, isolate.Line)
+	}
+
 	data := inspectPageData{
 		navData: navData{
 			Title:    "Inspect #" + path,
 			Version:  version,
 			Platform: platformName,
 		},
-		Isolate:   isolate,
-		Variables: formatContext(isolate.Context),
-		Traces:    formatTraces(traces),
+		Isolate:    isolate,
+		Variables:  formatContext(isolate.Context),
+		Traces:     formatTraces(traces, source, hasSource),
+		SourceHTML: sourceHTML,
+		HasSource:  hasSource,
 	}
 
 	writeHTML(tmpl, w, "inspect", data)

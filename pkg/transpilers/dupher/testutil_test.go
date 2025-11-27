@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -114,7 +115,10 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
-	validateGoSyntax(t, addStub(tt.want, stubOutput()), tt.name+" want")
+
+	quotedInput := strconv.Quote(tt.input)
+	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
+	validateGoSyntax(t, addStub(want, stubOutput()), tt.name+" want")
 
 	tokens := dupher.Tokenize(tt.input)
 	got_ast, err := dupher.Parse(tokens, tt.input)
@@ -122,13 +126,13 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	got, err := dupher.Transpile(*got_ast)
+	got, err := dupher.Transpile(*got_ast, tt.input)
 	if err != nil {
 		t.Fatalf("transpile error %v", err)
 	}
 
-	if got != tt.want {
-		t.Errorf("transpile result mismatch got %q want %q", got, tt.want)
+	if got != want {
+		t.Errorf("transpile result mismatch got %q want %q", got, want)
 	}
 }
 
@@ -139,7 +143,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	_, err = dupher.Transpile(*ast)
+	_, err = dupher.Transpile(*ast, tt.input)
 	if err == nil {
 		t.Fatalf("expected transpile error but got nil")
 	}
