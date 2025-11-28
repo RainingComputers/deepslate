@@ -44,11 +44,7 @@ func (i *Isolate) lastLine() int {
 		return 0
 	}
 
-	if sel, ok := i.instructions[i.pc].(Select); ok {
-		return sel.Line
-	}
-
-	return 0
+	return i.instructions[i.pc].InstrLine()
 }
 
 func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, int, error) {

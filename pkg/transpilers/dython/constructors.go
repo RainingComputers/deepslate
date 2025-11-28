@@ -12,18 +12,21 @@ func indent(depth int) string {
 	return strings.Repeat("    ", depth)
 }
 
-func bodyWrap(stmts []string, depth int, label string) string {
+func bodyWrap(stmts []string, depth int, label string, line int) string {
 	var res string
 	if label != "" {
-		res = bodyLabelStartWrap(label)
+		res = bodyLabelStartWrap(label, line)
 	} else {
-		res = "ds.body(\n"
+		res = fmt.Sprintf("ds.body(%d,\n", line)
 	}
 
-	for _, stmt := range stmts {
-		res += stmt + ",\n"
+	for i, stmt := range stmts {
+		if i == len(stmts)-1 {
+			res += stmt + ")"
+		} else {
+			res += stmt + ",\n"
+		}
 	}
-	res += indent(depth-1) + ")"
 
 	return res
 }
@@ -105,21 +108,22 @@ func indentStmt(depth int, stmt string) string {
 	return fmt.Sprintf("%s%s", indent(depth), stmt)
 }
 
-func bodyLabelStartWrap(label string) string {
-	return fmt.Sprintf("ds.body_labeled(\"%s\",\n", label)
+func bodyLabelStartWrap(label string, line int) string {
+	return fmt.Sprintf("ds.body_labeled(%d, \"%s\",\n", line, label)
 }
 
-func syncWrap(stmt string) string {
-	return fmt.Sprintf("ds.sync(lambda ctx: %s)", stmt)
+func syncWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.sync(%d, lambda ctx: %s)", line, stmt)
 }
 
-func retWrap(stmt string) string {
-	return fmt.Sprintf("ds.ret(lambda ctx: %s)", stmt)
+func retWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.ret(%d, lambda ctx: %s)", line, stmt)
 }
 
-func ifWrap(cond string, yes string, no string) string {
+func ifWrap(cond string, yes string, no string, line int) string {
 	return fmt.Sprintf(
-		"ds.if_(lambda ctx: %s, %s, %s)",
+		"ds.if_(%d, lambda ctx: %s, %s, %s)",
+		line,
 		cond,
 		yes,
 		no,
@@ -147,12 +151,12 @@ func isinstanceCondn(value, typ string) string {
 	return fmt.Sprintf("isinstance(%s, %s)", value, typ)
 }
 
-func emptyBody() string {
-	return "ds.body(ds.pass_block())"
+func emptyBody(line int) string {
+	return fmt.Sprintf("ds.body(%d, ds.pass_block(%d))", line, line)
 }
 
-func gotoWrap(name string) string {
-	return fmt.Sprintf("ds.goto(\"%s\")", name)
+func gotoWrap(name string, line int) string {
+	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
 }
 
 func argsList(

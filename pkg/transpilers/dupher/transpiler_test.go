@@ -30,12 +30,12 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func BasicStatements() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (42)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("y", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (5)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-		ds.Ret(func(ctx ds.Context) { ctx.SetVar("__return__", (ds.GetVar[int](ctx, "y"))) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (42)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("y", (10)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (5)) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Ret(8, func(ctx ds.Context) { ctx.SetVar("__return__", (ds.GetVar[int](ctx, "y"))) }),
 	), <input>)
 }
 `,
@@ -66,21 +66,21 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func ArithmeticExpressions() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (1)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("y", (2)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("a", (3)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("b", (4)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("n", (5)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("flag", (false)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "x")) + (ds.GetVar[int](ctx, "y"))))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "a")) * (ds.GetVar[int](ctx, "b"))))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "n")) % (2)))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ((!(ds.GetVar[bool](ctx, "flag"))))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "n"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (42)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ("hello")) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (true)) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (1)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("y", (2)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("a", (3)) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("b", (4)) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("n", (5)) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("flag", (false)) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "x")) + (ds.GetVar[int](ctx, "y"))))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "a")) * (ds.GetVar[int](ctx, "b"))))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("_", (((ds.GetVar[int](ctx, "n")) % (2)))) }),
+		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", ((!(ds.GetVar[bool](ctx, "flag"))))) }),
+		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "n"))) }),
+		ds.Sync(15, func(ctx ds.Context) { ctx.SetVar("_", (42)) }),
+		ds.Sync(16, func(ctx ds.Context) { ctx.SetVar("_", ("hello")) }),
+		ds.Sync(17, func(ctx ds.Context) { ctx.SetVar("_", (true)) }),
 	), <input>)
 }
 `,
@@ -103,13 +103,13 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func SliceLiterals() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("y", (20)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", ([]int{ds.GetVar[int](ctx, "x"), ds.GetVar[int](ctx, "y"), 42})) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("y", (20)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("_", ([]int{1, 2, 3})) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", ([]string{"hello", "world"})) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", ([]bool{true, false})) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", ([]int{ds.GetVar[int](ctx, "x"), ds.GetVar[int](ctx, "y"), 42})) }),
 	), <input>)
 }
 `,
@@ -133,18 +133,18 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func EffectFunctions() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		ds.HttpListen(func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }, 6),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_20_0__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_20_1__"))) }),
-		ds.HttpRequest(func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }, 7),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_34_0__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-		ds.Sleep(func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }, 10),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		ds.HttpListen(6, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_20_0__"))) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_20_1__"))) }),
+		ds.HttpRequest(7, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_34_0__"))) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+		ds.Sleep(10, func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }),
 	), <input>)
 }
 `,
@@ -170,20 +170,20 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func JsonOperations() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("data", ([]int{1, 2, 3})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("bytes", (nil)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		ds.JsonMarshal(func(ctx ds.Context) any { return ds.GetVar[[]int](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("bytes", (ds.GetVar[[]byte](ctx, "__return_36_0__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_36_1__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "bytes"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("numbers", (nil)) }),
-		ds.JsonUnmarshal[[]int](func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "bytes") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("numbers", (ds.GetVar[[]int](ctx, "__return_52_0__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_52_1__"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "numbers"))) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("data", ([]int{1, 2, 3})) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("bytes", (nil)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		ds.JsonMarshal(7, func(ctx ds.Context) any { return ds.GetVar[[]int](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("bytes", (ds.GetVar[[]byte](ctx, "__return_36_0__"))) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_36_1__"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "bytes"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("numbers", (nil)) }),
+		ds.JsonUnmarshal[[]int](10, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "bytes") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("numbers", (ds.GetVar[[]int](ctx, "__return_52_0__"))) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_52_1__"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "numbers"))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
 	), <input>)
 }
 `,
@@ -206,13 +206,13 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func IfWithoutElse() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("flag", (true)) }),
-		ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "flag") }, ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
-		), ds.Body(ds.Pass())),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("flag", (true)) }),
+		ds.If(6, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "flag") }, ds.Body(6,
+			ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
+		), ds.Body(6, ds.Pass(6))),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -237,15 +237,15 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func IfWithElse() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("flag", (true)) }),
-		ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "flag") }, ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
-		), ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("flag", (true)) }),
+		ds.If(6, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "flag") }, ds.Body(6,
+			ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
+		), ds.Body(8,
+			ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
 		)),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -273,20 +273,20 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func IfElseIf() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("a", (true)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("b", (false)) }),
-		ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "a") }, ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
-		), ds.Body(
-			ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "b") }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
-			), ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (40)) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("a", (true)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("b", (false)) }),
+		ds.If(7, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "a") }, ds.Body(7,
+			ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
+		), ds.Body(9,
+			ds.If(9, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "b") }, ds.Body(9,
+				ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
+			), ds.Body(11,
+				ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -314,18 +314,18 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func NestedIf() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("a", (true)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("b", (false)) }),
-		ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "a") }, ds.Body(
-			ds.If(func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "b") }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
-			), ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("a", (true)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("b", (false)) }),
+		ds.If(7, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "a") }, ds.Body(7,
+			ds.If(8, func(ctx ds.Context) bool { return ds.GetVar[bool](ctx, "b") }, ds.Body(8,
+				ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
+			), ds.Body(10,
+				ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
 			)),
-		), ds.Body(ds.Pass())),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		), ds.Body(7, ds.Pass(7))),
+		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -352,18 +352,18 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func SwitchStatement() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (1)) }, ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
-		), ds.Body(
-			ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (2)) }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
-			), ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (40)) }),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.If(6, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (1)) }, ds.Body(6,
+			ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("x", (20)) }),
+		), ds.Body(8,
+			ds.If(8, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (2)) }, ds.Body(8,
+				ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
+			), ds.Body(10,
+				ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("x", (40)) }),
 			)),
 		)),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -394,23 +394,23 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func NestedSwitch() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("y", (20)) }),
-		ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (1)) }, ds.Body(
-			ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "y")) == (10)) }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (100)) }),
-			), ds.Body(
-				ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "y")) == (20)) }, ds.Body(
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (200)) }),
-				), ds.Body(ds.Pass())),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("y", (20)) }),
+		ds.If(7, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (1)) }, ds.Body(7,
+			ds.If(9, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "y")) == (10)) }, ds.Body(9,
+				ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("x", (100)) }),
+			), ds.Body(11,
+				ds.If(11, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "y")) == (20)) }, ds.Body(11,
+					ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("x", (200)) }),
+				), ds.Body(8, ds.Pass(8))),
 			)),
-		), ds.Body(
-			ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (2)) }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
-			), ds.Body(ds.Pass())),
+		), ds.Body(14,
+			ds.If(14, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) == (2)) }, ds.Body(14,
+				ds.Sync(15, func(ctx ds.Context) { ctx.SetVar("x", (30)) }),
+			), ds.Body(6, ds.Pass(6))),
 		)),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Sync(17, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -432,15 +432,15 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func ForWithCondition() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (0)) }),
-		ds.BodyLabeled("__label_13__",
-			ds.If(func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) < (3)) }, ds.Body(
-				ds.Sync(func(ctx ds.Context) { ctx.SetVar("x", (((ds.GetVar[int](ctx, "x")) + (1)))) }),
-				ds.Goto("__label_13__"),
-			), ds.Body(ds.Pass())),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (0)) }),
+		ds.BodyLabeled(5, "__label_13__",
+			ds.If(5, func(ctx ds.Context) bool { return ((ds.GetVar[int](ctx, "x")) < (3)) }, ds.Body(5,
+				ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (((ds.GetVar[int](ctx, "x")) + (1)))) }),
+				ds.Goto(5, "__label_13__"),
+			), ds.Body(5, ds.Pass(5))),
 		),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>)
 }
 `,
@@ -463,20 +463,20 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func RangeSingleVar() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
-		ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
-			ds.BodyLabeled("__label_29__",
-				ds.If(func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[]int](ctx, "nums"))) }, ds.Body(
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "i"))))) }),
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
-					ds.Goto("__label_29__"),
-				), ds.Body(ds.Pass())),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("nums", ([]int{1, 2, 3})) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
+		ds.Body(6,
+			ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
+			ds.BodyLabeled(6, "__label_29__",
+				ds.If(6, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[]int](ctx, "nums"))) }, ds.Body(6,
+					ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "i"))))) }),
+					ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
+					ds.Goto(6, "__label_29__"),
+				), ds.Body(6, ds.Pass(6))),
 			),
 		),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
 	), <input>)
 }
 `,
@@ -500,22 +500,22 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func RangeTwoVars() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
-		ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
-			ds.BodyLabeled("__label_29__",
-				ds.If(func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[]int](ctx, "nums"))) }, ds.Body(
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("v", (ds.GetVar[[]int](ctx, "nums")[ds.GetVar[int](ctx, "i")])) }),
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "i"))) }),
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "v"))))) }),
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
-					ds.Goto("__label_29__"),
-				), ds.Body(ds.Pass())),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("nums", ([]int{10, 20, 30})) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
+		ds.Body(6,
+			ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
+			ds.BodyLabeled(6, "__label_29__",
+				ds.If(6, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[]int](ctx, "nums"))) }, ds.Body(6,
+					ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("v", (ds.GetVar[[]int](ctx, "nums")[ds.GetVar[int](ctx, "i")])) }),
+					ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "i"))) }),
+					ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "v"))))) }),
+					ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
+					ds.Goto(6, "__label_29__"),
+				), ds.Body(6, ds.Pass(6))),
 			),
 		),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
 	), <input>)
 }
 `,
@@ -542,33 +542,33 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func NestedRangeLoops() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("grid", ([][]int{[]int{1, 2}, []int{3, 4}})) }),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
-		ds.Body(
-			ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
-			ds.BodyLabeled("__label_45__",
-				ds.If(func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[][]int](ctx, "grid"))) }, ds.Body(
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("row", (ds.GetVar[[][]int](ctx, "grid")[ds.GetVar[int](ctx, "i")])) }),
-					ds.Body(
-						ds.Sync(func(ctx ds.Context) { ctx.SetVar("j", (0)) }),
-						ds.BodyLabeled("__label_53__",
-							ds.If(func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "j") < len(ds.GetVar[[]int](ctx, "row"))) }, ds.Body(
-								ds.Sync(func(ctx ds.Context) { ctx.SetVar("val", (ds.GetVar[[]int](ctx, "row")[ds.GetVar[int](ctx, "j")])) }),
-								ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "i"))) }),
-								ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "j"))) }),
-								ds.Sync(func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "val"))))) }),
-								ds.Sync(func(ctx ds.Context) { ctx.SetVar("j", ((ds.GetVar[int](ctx, "j") + 1))) }),
-								ds.Goto("__label_53__"),
-							), ds.Body(ds.Pass())),
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("grid", ([][]int{[]int{1, 2}, []int{3, 4}})) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("sum", (0)) }),
+		ds.Body(6,
+			ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", (0)) }),
+			ds.BodyLabeled(6, "__label_45__",
+				ds.If(6, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "i") < len(ds.GetVar[[][]int](ctx, "grid"))) }, ds.Body(6,
+					ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("row", (ds.GetVar[[][]int](ctx, "grid")[ds.GetVar[int](ctx, "i")])) }),
+					ds.Body(7,
+						ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("j", (0)) }),
+						ds.BodyLabeled(7, "__label_53__",
+							ds.If(7, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "j") < len(ds.GetVar[[]int](ctx, "row"))) }, ds.Body(7,
+								ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("val", (ds.GetVar[[]int](ctx, "row")[ds.GetVar[int](ctx, "j")])) }),
+								ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "i"))) }),
+								ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "j"))) }),
+								ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("sum", (((ds.GetVar[int](ctx, "sum")) + (ds.GetVar[int](ctx, "val"))))) }),
+								ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("j", ((ds.GetVar[int](ctx, "j") + 1))) }),
+								ds.Goto(7, "__label_53__"),
+							), ds.Body(7, ds.Pass(7))),
 						),
 					),
-					ds.Sync(func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
-					ds.Goto("__label_45__"),
-				), ds.Body(ds.Pass())),
+					ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("i", ((ds.GetVar[int](ctx, "i") + 1))) }),
+					ds.Goto(6, "__label_45__"),
+				), ds.Body(6, ds.Pass(6))),
 			),
 		),
-		ds.Sync(func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
+		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "sum"))) }),
 	), <input>)
 }
 `,
@@ -592,15 +592,15 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 )
 func foo() ds.ProgramBlock {
-	return ds.Program(ds.Body(ds.Pass()), <input>)
+	return ds.Program(ds.Body(3, ds.Pass(3)), <input>)
 }
 func bar() ds.ProgramBlock {
-	return ds.Program(ds.Body(
-		ds.Ret(func(ctx ds.Context) { ctx.SetVar("__return__", (42)) }),
+	return ds.Program(ds.Body(6,
+		ds.Ret(7, func(ctx ds.Context) { ctx.SetVar("__return__", (42)) }),
 	), <input>)
 }
 func baz() ds.ProgramBlock {
-	return ds.Program(ds.Body(ds.Pass()), <input>)
+	return ds.Program(ds.Body(10, ds.Pass(10)), <input>)
 }
 `,
 		},

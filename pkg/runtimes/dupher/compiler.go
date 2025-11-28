@@ -1,27 +1,38 @@
 package runtime
 
-type Instruction interface{ isInstr() }
+type Instruction interface{ InstrLine() int }
 
-type Step struct{ Stmt func(Context) }
+type Step struct {
+	Stmt func(Context)
+	Line int
+}
 type Branch struct {
 	Pred func(Context) bool
 	No   int
+	Line int
 }
 type Select struct {
 	Start   []StartFunc
 	Trigger []TriggerFunc
 	Line    int
 }
-type Exit struct{}
-type Jump struct{ Loc int }
-type Nop struct{}
+type Exit struct {
+	Line int
+}
+type Jump struct {
+	Loc  int
+	Line int
+}
+type Nop struct {
+	Line int
+}
 
-func (Step) isInstr()   {}
-func (Branch) isInstr() {}
-func (Select) isInstr() {}
-func (Exit) isInstr()   {}
-func (Jump) isInstr()   {}
-func (Nop) isInstr()    {}
+func (s Step) InstrLine() int   { return s.Line }
+func (b Branch) InstrLine() int { return b.Line }
+func (s Select) InstrLine() int { return s.Line }
+func (e Exit) InstrLine() int   { return e.Line }
+func (j Jump) InstrLine() int   { return j.Line }
+func (n Nop) InstrLine() int    { return n.Line }
 
 type compileContext struct {
 	instructions []Instruction
@@ -63,40 +74,41 @@ func compileBlock(ctx *compileContext, blk Block) {
 		})
 
 	case SyncBlock:
-		ctx.instructions = append(ctx.instructions, Step{Stmt: b.stmt})
+		ctx.instructions = append(ctx.instructions, Step{Stmt: b.stmt, Line: b.line})
 
 	case RetBlock:
-		ctx.instructions = append(ctx.instructions, Step{Stmt: b.stmt})
-		ctx.instructions = append(ctx.instructions, Exit{})
+		ctx.instructions = append(ctx.instructions, Step{Stmt: b.stmt, Line: b.line})
+		ctx.instructions = append(ctx.instructions, Exit{Line: b.line})
 
 	case IfBlock:
 		branchIdx := len(ctx.instructions)
-		ctx.instructions = append(ctx.instructions, Nop{})
+		ctx.instructions = append(ctx.instructions, Nop{Line: b.line})
 
 		compileBlock(ctx, b.yes)
 
 		jumpIdx := len(ctx.instructions)
-		ctx.instructions = append(ctx.instructions, Nop{})
+		ctx.instructions = append(ctx.instructions, Nop{Line: b.line})
 
 		noIdx := len(ctx.instructions)
 		compileBlock(ctx, b.no)
 		endIdx := len(ctx.instructions)
 
-		ctx.instructions[branchIdx] = Branch{Pred: b.expr, No: noIdx}
-		ctx.instructions[jumpIdx] = Jump{Loc: endIdx}
+		ctx.instructions[branchIdx] = Branch{Pred: b.expr, No: noIdx, Line: b.line}
+		ctx.instructions[jumpIdx] = Jump{Loc: endIdx, Line: b.line}
 
 	case PassBlock:
-		ctx.instructions = append(ctx.instructions, Nop{})
+		ctx.instructions = append(ctx.instructions, Nop{Line: b.line})
 
 	case GotoBlock:
 		jumpIdx := len(ctx.instructions)
 		ctx.jumps[jumpIdx] = b.name
-		ctx.instructions = append(ctx.instructions, Jump{Loc: -1})
+		ctx.instructions = append(ctx.instructions, Jump{Loc: -1, Line: b.line})
 	}
 }
 
 func patchJumps(ctx *compileContext) {
 	for idx, label := range ctx.jumps {
-		ctx.instructions[idx] = Jump{Loc: ctx.labels[label]}
+		jump := ctx.instructions[idx].(Jump)
+		ctx.instructions[idx] = Jump{Loc: ctx.labels[label], Line: jump.Line}
 	}
 }

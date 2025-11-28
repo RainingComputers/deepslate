@@ -8,12 +8,12 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
-func bodyWrap(stmts []string, depth int, label string) string {
+func bodyWrap(stmts []string, depth int, label string, line int) string {
 	var res string
 	if label != "" {
-		res = bodyLabelStartWrap(label)
+		res = bodyLabelStartWrap(label, line)
 	} else {
-		res = "ds.Body(\n"
+		res = fmt.Sprintf("ds.Body(%d,\n", line)
 	}
 
 	for _, stmt := range stmts {
@@ -127,21 +127,22 @@ func elemWithComma(elem string) string {
 	return fmt.Sprintf("%s, ", elem)
 }
 
-func bodyLabelStartWrap(label string) string {
-	return fmt.Sprintf("ds.BodyLabeled(\"%s\",\n", label)
+func bodyLabelStartWrap(label string, line int) string {
+	return fmt.Sprintf("ds.BodyLabeled(%d, \"%s\",\n", line, label)
 }
 
-func syncWrap(stmt string) string {
-	return fmt.Sprintf("ds.Sync(func(ctx ds.Context) { %s })", stmt)
+func syncWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.Sync(%d, func(ctx ds.Context) { %s })", line, stmt)
 }
 
-func retWrap(stmt string) string {
-	return fmt.Sprintf("ds.Ret(func(ctx ds.Context) { %s })", stmt)
+func retWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.Ret(%d, func(ctx ds.Context) { %s })", line, stmt)
 }
 
-func ifWrap(cond string, yes string, no string) string {
+func ifWrap(cond string, yes string, no string, line int) string {
 	return fmt.Sprintf(
-		"ds.If(func(ctx ds.Context) bool { return %s }, %s, %s)",
+		"ds.If(%d, func(ctx ds.Context) bool { return %s }, %s, %s)",
+		line,
 		cond,
 		yes,
 		no,
@@ -165,12 +166,12 @@ func setVar(name string, value string) string {
 	return fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", name, value)
 }
 
-func emptyBody() string {
-	return "ds.Body(ds.Pass())"
+func emptyBody(line int) string {
+	return fmt.Sprintf("ds.Body(%d, ds.Pass(%d))", line, line)
 }
 
-func gotoWrap(name string) string {
-	return fmt.Sprintf("ds.Goto(\"%s\")", name)
+func gotoWrap(name string, line int) string {
+	return fmt.Sprintf("ds.Goto(%d, \"%s\")", line, name)
 }
 
 func argsList(

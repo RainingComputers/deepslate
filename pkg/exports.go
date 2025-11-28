@@ -42,20 +42,20 @@ type PassBlock = runtime.PassBlock
 type GotoBlock = runtime.GotoBlock
 type ProgramBlock = runtime.ProgramBlock
 
-func Body(stmts ...Block) BodyBlock { return runtime.Body(stmts...) }
-func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
-	return runtime.BodyLabeled(label, stmts...)
+func Body(line int, stmts ...Block) BodyBlock { return runtime.Body(line, stmts...) }
+func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {
+	return runtime.BodyLabeled(line, label, stmts...)
 }
-func Await(start StartFunc, trigger TriggerFunc, line int) AwaitBlock {
-	return runtime.Await(start, trigger, line)
+func Await(line int, start StartFunc, trigger TriggerFunc) AwaitBlock {
+	return runtime.Await(line, start, trigger)
 }
-func Sync(stmt func(Context)) SyncBlock { return runtime.Sync(stmt) }
-func Ret(stmt func(Context)) RetBlock   { return runtime.Ret(stmt) }
-func If(expr func(Context) bool, yes Block, no Block) IfBlock {
-	return runtime.If(expr, yes, no)
+func Sync(line int, stmt func(Context)) SyncBlock { return runtime.Sync(line, stmt) }
+func Ret(line int, stmt func(Context)) RetBlock   { return runtime.Ret(line, stmt) }
+func If(line int, expr func(Context) bool, yes Block, no Block) IfBlock {
+	return runtime.If(line, expr, yes, no)
 }
-func Pass() PassBlock            { return runtime.Pass() }
-func Goto(name string) GotoBlock { return runtime.Goto(name) }
+func Pass(line int) PassBlock              { return runtime.Pass(line) }
+func Goto(line int, name string) GotoBlock { return runtime.Goto(line, name) }
 func Program(body Block, source string) ProgramBlock {
 	return runtime.Program(body, source)
 }
@@ -63,37 +63,39 @@ func Program(body Block, source string) ProgramBlock {
 /* -=[ Standard Library Blocks ]=- */
 
 func HttpListen(
+	line int,
 	method func(Context) string,
 	url func(Context) string,
 	ret func(Context, []byte, *string),
-	line int,
 ) AwaitBlock {
-	return runtime.HttpListen(method, url, ret, line)
+	return runtime.HttpListen(line, method, url, ret)
 }
 func HttpRequest(
+	line int,
 	method func(Context) string,
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
 	ret func(Context, []byte, *string),
-	line int,
 ) AwaitBlock {
-	return runtime.HttpRequest(method, url, headers, data, ret, line)
+	return runtime.HttpRequest(line, method, url, headers, data, ret)
 }
-func Sleep(duration func(Context) Duration, line int) AwaitBlock {
-	return runtime.Sleep(duration, line)
+func Sleep(line int, duration func(Context) Duration) AwaitBlock {
+	return runtime.Sleep(line, duration)
 }
 func JsonMarshal(
+	line int,
 	value func(Context) any,
 	ret func(Context, []byte, *string),
 ) SyncBlock {
-	return runtime.JsonMarshal(value, ret)
+	return runtime.JsonMarshal(line, value, ret)
 }
 func JsonUnmarshal[T any](
+	line int,
 	data func(Context) []byte,
 	ret func(Context, T, *string),
 ) SyncBlock {
-	return runtime.JsonUnmarshal(data, ret)
+	return runtime.JsonUnmarshal(line, data, ret)
 }
 
 /* -=[ Compilation and Instructions ]=- */

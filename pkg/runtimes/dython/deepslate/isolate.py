@@ -30,7 +30,18 @@ class Isolate:
             return 0
 
         instr = self._instructions[self._pc]
-        if isinstance(instr, Select):
+
+        if isinstance(instr, Step):
+            return instr.line
+        elif isinstance(instr, Branch):
+            return instr.line
+        elif isinstance(instr, Select):
+            return instr.line
+        elif isinstance(instr, Exit):
+            return instr.line
+        elif isinstance(instr, Jump):
+            return instr.line
+        elif isinstance(instr, Nop):
             return instr.line
 
         return 0

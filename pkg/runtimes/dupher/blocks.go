@@ -25,24 +25,40 @@ type Future struct {
 }
 
 type Block interface{ isBlock() }
-type BodyBlock struct{ stmts []Block }
+type BodyBlock struct {
+	line  int
+	stmts []Block
+}
 type BodyLabeledBlock struct {
 	label string
+	line  int
 	stmts []Block
 }
 type AwaitBlock struct {
 	line int
 	fut  Future
 }
-type SyncBlock struct{ stmt func(Context) }
-type RetBlock struct{ stmt func(Context) }
+type SyncBlock struct {
+	line int
+	stmt func(Context)
+}
+type RetBlock struct {
+	line int
+	stmt func(Context)
+}
 type IfBlock struct {
+	line int
 	expr func(Context) bool
 	yes  Block
 	no   Block
 }
-type PassBlock struct{}
-type GotoBlock struct{ name string }
+type PassBlock struct {
+	line int
+}
+type GotoBlock struct {
+	line int
+	name string
+}
 type ProgramBlock struct {
 	body   Block
 	source string
@@ -58,33 +74,29 @@ func (PassBlock) isBlock()        {}
 func (GotoBlock) isBlock()        {}
 func (ProgramBlock) isBlock()     {}
 
-func Body(stmts ...Block) BodyBlock {
-	return BodyBlock{stmts: stmts}
+func Body(line int, stmts ...Block) BodyBlock {
+	return BodyBlock{line: line, stmts: stmts}
 }
-func BodyLabeled(label string, stmts ...Block) BodyLabeledBlock {
-	return BodyLabeledBlock{label: label, stmts: stmts}
+func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {
+	return BodyLabeledBlock{label: label, line: line, stmts: stmts}
 }
-func Await(start StartFunc, trigger TriggerFunc, line int) AwaitBlock {
+func Await(line int, start StartFunc, trigger TriggerFunc) AwaitBlock {
 	return AwaitBlock{line: line, fut: Future{start: start, trigger: trigger}}
 }
-
-func (a AwaitBlock) Line() int {
-	return a.line
+func Sync(line int, stmt func(Context)) SyncBlock {
+	return SyncBlock{line: line, stmt: stmt}
 }
-func Sync(stmt func(Context)) SyncBlock {
-	return SyncBlock{stmt: stmt}
+func Ret(line int, stmt func(Context)) RetBlock {
+	return RetBlock{line: line, stmt: stmt}
 }
-func Ret(stmt func(Context)) RetBlock {
-	return RetBlock{stmt: stmt}
+func If(line int, expr func(Context) bool, yes Block, no Block) IfBlock {
+	return IfBlock{line: line, expr: expr, yes: yes, no: no}
 }
-func If(expr func(Context) bool, yes Block, no Block) IfBlock {
-	return IfBlock{expr: expr, yes: yes, no: no}
+func Pass(line int) PassBlock {
+	return PassBlock{line: line}
 }
-func Pass() PassBlock {
-	return PassBlock{}
-}
-func Goto(name string) GotoBlock {
-	return GotoBlock{name: name}
+func Goto(line int, name string) GotoBlock {
+	return GotoBlock{line: line, name: name}
 }
 func Program(body Block, source string) ProgramBlock {
 	return ProgramBlock{body: body, source: source}
@@ -95,12 +107,12 @@ func (p ProgramBlock) Source() string {
 }
 
 func HttpListen(
+	line int,
 	method func(Context) string,
 	url func(Context) string,
 	ret func(Context, []byte, *string),
-	line int,
 ) AwaitBlock {
-	return Await(func(ctx Context) (platforms.Event, error) {
+	return Await(line, func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpListenEvent{
 			Method: method(ctx),
 			Url:    url(ctx),
@@ -118,18 +130,18 @@ func HttpListen(
 
 		ret(ctx, httpNotify.Response, nil)
 		return nil
-	}, line)
+	})
 }
 
 func HttpRequest(
+	line int,
 	method func(Context) string,
 	url func(Context) string,
 	headers func(Context) map[string]string,
 	data func(Context) []byte,
 	ret func(Context, []byte, *string),
-	line int,
 ) AwaitBlock {
-	return Await(func(ctx Context) (platforms.Event, error) {
+	return Await(line, func(ctx Context) (platforms.Event, error) {
 		return platforms.HttpRequestEvent{
 			Method:  method(ctx),
 			Url:     url(ctx),
@@ -149,11 +161,12 @@ func HttpRequest(
 
 		ret(ctx, httpNotify.Response, nil)
 		return nil
-	}, line)
+	})
 }
 
-func Sleep(duration func(Context) time.Duration, line int) AwaitBlock {
+func Sleep(line int, duration func(Context) time.Duration) AwaitBlock {
 	return Await(
+		line,
 		func(ctx Context) (platforms.Event, error) {
 			dur := duration(ctx)
 			expire := dur.Milliseconds() + ctx.MillisNow()
@@ -169,15 +182,15 @@ func Sleep(duration func(Context) time.Duration, line int) AwaitBlock {
 
 			return nil
 		},
-		line,
 	)
 }
 
 func JsonMarshal(
+	line int,
 	value func(Context) any,
 	ret func(Context, []byte, *string),
 ) SyncBlock {
-	return Sync(func(ctx Context) {
+	return Sync(line, func(ctx Context) {
 		v := value(ctx)
 		bytes, err := json.Marshal(v)
 
@@ -192,10 +205,11 @@ func JsonMarshal(
 }
 
 func JsonUnmarshal[T any](
+	line int,
 	data func(Context) []byte,
 	ret func(Context, T, *string),
 ) SyncBlock {
-	return Sync(func(ctx Context) {
+	return Sync(line, func(ctx Context) {
 		bytes := data(ctx)
 		var result T
 		err := json.Unmarshal(bytes, &result)

@@ -139,7 +139,7 @@ func type_(node TypeNode) (string, error) {
 }
 
 func block(ctx *transpileContext, node BlockNode, depth int) (string, error) {
-	return blockWrap(ctx, node, depth, nil, nil, "")
+	return blockWrap(ctx, node, depth, nil, nil, "", node.Line)
 }
 
 func blockWrap(
@@ -149,6 +149,7 @@ func blockWrap(
 	before []string,
 	after []string,
 	label string,
+	line int,
 ) (string, error) {
 	stmtStrs, err := stmts(ctx, node, depth)
 	if err != nil {
@@ -166,10 +167,10 @@ func blockWrap(
 	}
 
 	if len(allStmts) == 0 {
-		return emptyBody(), nil
+		return emptyBody(line), nil
 	}
 
-	return bodyWrap(allStmts, depth, label), nil
+	return bodyWrap(allStmts, depth, label, line), nil
 }
 
 func stmts(ctx *transpileContext, node BlockNode, depth int) ([]string, error) {
@@ -254,7 +255,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, zeroVal(varType))))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, zeroVal(varType)), node.Line))
 		return nil
 	}
 
@@ -274,7 +275,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr)))
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr), node.Line))
 	return nil
 }
 
@@ -310,7 +311,7 @@ func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) error {
 
 	ctx.varTypes[node.Name] = initType
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr)))
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr), node.Line))
 	return nil
 }
 
@@ -329,7 +330,7 @@ func assign(ctx *transpileContext, node AssignStmtNode) error {
 
 	ctx.varTypes[node.Lhs] = rhsType
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Lhs, rhsNodeStr)))
+	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Lhs, rhsNodeStr), node.Line))
 	return nil
 }
 
@@ -362,7 +363,7 @@ func shortVarTupleDecl(
 
 	for i, name := range node.Names {
 		ctx.varTypes[name] = initType[i]
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, initNodeStr[i])))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, initNodeStr[i]), node.Line))
 	}
 
 	return nil
@@ -394,7 +395,7 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 
 	for i, name := range node.Lhs {
 		ctx.varTypes[name] = rhsType[i]
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, rhsNodeStr[i])))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, rhsNodeStr[i]), node.Line))
 	}
 
 	return nil
@@ -417,7 +418,7 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return__", retNodeStr)))
+	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return__", retNodeStr), node.Line))
 	return nil
 }
 
@@ -449,7 +450,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 
 	for i, retExpr := range retNodeStrs {
 		varName := fmt.Sprintf("__return_%d__", i)
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(varName, retExpr)))
+		ctx.stmts = append(ctx.stmts, syncWrap(setVar(varName, retExpr), node.Line))
 	}
 
 	return nil
@@ -478,7 +479,7 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 
 	var noBodyStr string
 	if node.Else == nil {
-		noBodyStr = emptyBody()
+		noBodyStr = emptyBody(node.Line)
 	} else {
 		noBodyStr, err = block(ctx, *node.Else, depth+1)
 		if err != nil {
@@ -486,7 +487,7 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, ifWrap(condNodeStr, yesBodyStr, noBodyStr))
+	ctx.stmts = append(ctx.stmts, ifWrap(condNodeStr, yesBodyStr, noBodyStr, node.Line))
 	return nil
 }
 
@@ -500,7 +501,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 	var caseNodes []*CaseClauseNode
 	for _, caseNode := range node.Cases {
 		if caseNode.Default {
-			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
+			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line}
 		} else {
 			caseNodes = append(caseNodes, &caseNode)
 		}
@@ -513,7 +514,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 			return err
 		}
 	} else {
-		defaultNodeStr = emptyBody()
+		defaultNodeStr = emptyBody(node.Line)
 	}
 
 	res := ""
@@ -541,7 +542,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 
 		yesBodyStr, err := block(
 			ctx,
-			BlockNode{Stmts: caseNode.Body, Position: caseNode.Position},
+			BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line},
 			depth+i+1,
 		)
 		if err != nil {
@@ -552,10 +553,11 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
-			noBodyStr = bodyWrap([]string{indentStmt(depth+1, res)}, depth+1, "")
+			nextCaseLine := caseNodes[i+1].Line
+			noBodyStr = bodyWrap([]string{indentStmt(depth+1, res)}, depth+1, "", nextCaseLine)
 		}
 
-		res = ifWrap(condStr, yesBodyStr, noBodyStr)
+		res = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
 	}
 
 	ctx.stmts = append(ctx.stmts, res)
@@ -574,9 +576,9 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 
 func forEverStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
-	after := []string{gotoWrap(labelName)}
+	after := []string{gotoWrap(labelName, node.Line)}
 
-	blockStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, labelName)
+	blockStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, labelName, node.Line)
 	if err != nil {
 		return err
 	}
@@ -603,15 +605,15 @@ func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		}
 	}
 
-	after := []string{gotoWrap(labelName)}
-	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, "")
+	after := []string{gotoWrap(labelName, node.Line)}
+	loopBodyStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, "", node.Line)
 	if err != nil {
 		return err
 	}
 
-	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody())
+	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody(node.Line), node.Line)
 	before := []string{ifStmt}
-	blockStr, err := blockWrap(ctx, BlockNode{}, depth+1, before, nil, labelName)
+	blockStr, err := blockWrap(ctx, BlockNode{Line: node.Line}, depth+1, before, nil, labelName, node.Line)
 	if err != nil {
 		return err
 	}
@@ -641,40 +643,41 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	before := []string{}
 	if node.Range.Value != nil {
 		indexExpr := subscript(rangeExprNodeStr, getVar(node.Range.Key, "int"))
-		before = append(before, syncWrap(setVar(*node.Range.Value, indexExpr)))
+		before = append(before, syncWrap(setVar(*node.Range.Value, indexExpr), node.Line))
 	}
 
 	after := []string{
-		syncWrap(setVar(node.Range.Key, addOp(getVar(node.Range.Key, "int")))),
-		gotoWrap(labelName),
+		syncWrap(setVar(node.Range.Key, addOp(getVar(node.Range.Key, "int"))), node.Line),
+		gotoWrap(labelName, node.Line),
 	}
 
-	loopBodyStr, err := blockWrap(ctx, node.Body, depth+3, before, after, "")
+	loopBodyStr, err := blockWrap(ctx, node.Body, depth+3, before, after, "", node.Line)
 	if err != nil {
 		return err
 	}
 
 	condStr := lenCompare(getVar(node.Range.Key, "int"), rangeExprNodeStr)
-	ifStmt := ifWrap(condStr, loopBodyStr, emptyBody())
+	ifStmt := ifWrap(condStr, loopBodyStr, emptyBody(node.Line), node.Line)
 
 	labeledBefore := []string{ifStmt}
 	labeledBody, err := blockWrap(
 		ctx,
-		BlockNode{},
+		BlockNode{Line: node.Line},
 		depth+2,
 		labeledBefore,
 		nil,
 		labelName,
+		node.Line,
 	)
 	if err != nil {
 		return err
 	}
 
 	outerBefore := []string{
-		syncWrap(setVar(node.Range.Key, "0")),
+		syncWrap(setVar(node.Range.Key, "0"), node.Line),
 		labeledBody,
 	}
-	blockStr, err := blockWrap(ctx, BlockNode{}, depth+1, outerBefore, nil, "")
+	blockStr, err := blockWrap(ctx, BlockNode{Line: node.Line}, depth+1, outerBefore, nil, "", node.Line)
 	if err != nil {
 		return err
 	}
@@ -915,7 +918,7 @@ func callExprMaybeTuple(
 		return nil, nil, err
 	}
 
-	allArgs := append(args, fmt.Sprintf("%d", node.Line))
+	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
 	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, allArgs))
 
 	if len(retVarNames) == 0 {
@@ -944,7 +947,7 @@ func jsonMarshal(
 	retTypes := []string{"[]byte", "*string"}
 	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
 
-	args := []string{valueArg, retFunc(retVarNames, retTypes)}
+	args := []string{fmt.Sprintf("%d", node.Line), valueArg, retFunc(retVarNames, retTypes)}
 
 	ctx.stmts = append(ctx.stmts, funcCall("JsonMarshal", args))
 
@@ -982,7 +985,7 @@ func jsonUnmarshal(
 	retTypes := []string{targetType, "*string"}
 	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
 
-	args := []string{dataArg, retFunc(retVarNames, retTypes)}
+	args := []string{fmt.Sprintf("%d", node.Line), dataArg, retFunc(retVarNames, retTypes)}
 
 	funcName := fmt.Sprintf("JsonUnmarshal[%s]", targetType)
 	ctx.stmts = append(ctx.stmts, funcCall(funcName, args))

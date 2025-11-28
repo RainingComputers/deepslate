@@ -26,6 +26,7 @@ class Instruction(Protocol):
 @dataclass
 class Step:
     stmt: Callable[[Context], None]
+    line: int
 
     def is_instr(self) -> None:
         pass
@@ -35,6 +36,7 @@ class Step:
 class Branch:
     pred: Callable[[Context], bool]
     no: int
+    line: int
 
     def is_instr(self) -> None:
         pass
@@ -52,6 +54,8 @@ class Select:
 
 @dataclass
 class Exit:
+    line: int
+
     def is_instr(self) -> None:
         pass
 
@@ -59,6 +63,7 @@ class Exit:
 @dataclass
 class Jump:
     loc: int
+    line: int
 
     def is_instr(self) -> None:
         pass
@@ -66,6 +71,8 @@ class Jump:
 
 @dataclass
 class Nop:
+    line: int
+
     def is_instr(self) -> None:
         pass
 
@@ -106,37 +113,39 @@ def _compile_block(ctx: _CompileContext, blk: Block) -> None:
         )
 
     elif isinstance(blk, SyncBlock):
-        ctx.instructions.append(Step(stmt=blk.stmt))
+        ctx.instructions.append(Step(stmt=blk.stmt, line=blk.line))
 
     elif isinstance(blk, RetBlock):
-        ctx.instructions.append(Step(stmt=blk.stmt))
-        ctx.instructions.append(Exit())
+        ctx.instructions.append(Step(stmt=blk.stmt, line=blk.line))
+        ctx.instructions.append(Exit(line=blk.line))
 
     elif isinstance(blk, IfBlock):
         branch_idx = len(ctx.instructions)
-        ctx.instructions.append(Nop())
+        ctx.instructions.append(Nop(line=blk.line))
 
         _compile_block(ctx, blk.yes)
 
         jump_idx = len(ctx.instructions)
-        ctx.instructions.append(Nop())
+        ctx.instructions.append(Nop(line=blk.line))
 
         no_idx = len(ctx.instructions)
         _compile_block(ctx, blk.no)
         end_idx = len(ctx.instructions)
 
-        ctx.instructions[branch_idx] = Branch(pred=blk.expr, no=no_idx)
-        ctx.instructions[jump_idx] = Jump(loc=end_idx)
+        ctx.instructions[branch_idx] = Branch(pred=blk.expr, no=no_idx, line=blk.line)
+        ctx.instructions[jump_idx] = Jump(loc=end_idx, line=blk.line)
 
     elif isinstance(blk, PassBlock):
-        ctx.instructions.append(Nop())
+        ctx.instructions.append(Nop(line=blk.line))
 
     elif isinstance(blk, GotoBlock):
         jump_idx = len(ctx.instructions)
         ctx.jumps[jump_idx] = blk.name
-        ctx.instructions.append(Jump(loc=-1))
+        ctx.instructions.append(Jump(loc=-1, line=blk.line))
 
 
 def _patch_jumps(ctx: _CompileContext) -> None:
     for idx, label in ctx.jumps.items():
-        ctx.instructions[idx] = Jump(loc=ctx.labels[label])
+        jump = ctx.instructions[idx]
+        assert isinstance(jump, Jump)
+        ctx.instructions[idx] = Jump(loc=ctx.labels[label], line=jump.line)

@@ -105,6 +105,7 @@ class Block(Protocol):
 
 @dataclass
 class BodyBlock:
+    line: int
     stmts: list[Block]
 
     def is_block(self) -> None:
@@ -114,6 +115,7 @@ class BodyBlock:
 @dataclass
 class BodyLabeledBlock:
     label: str
+    line: int
     stmts: list[Block]
 
     def is_block(self) -> None:
@@ -132,6 +134,7 @@ class AwaitBlock:
 @dataclass
 class SyncBlock:
     stmt: Callable[[Context], None]
+    line: int
 
     def is_block(self) -> None:
         pass
@@ -140,6 +143,7 @@ class SyncBlock:
 @dataclass
 class RetBlock:
     stmt: Callable[[Context], None]
+    line: int
 
     def is_block(self) -> None:
         pass
@@ -150,6 +154,7 @@ class IfBlock:
     expr: Callable[[Context], bool]
     yes: Block
     no: Block
+    line: int
 
     def is_block(self) -> None:
         pass
@@ -157,6 +162,8 @@ class IfBlock:
 
 @dataclass
 class PassBlock:
+    line: int
+
     def is_block(self) -> None:
         pass
 
@@ -164,6 +171,7 @@ class PassBlock:
 @dataclass
 class GotoBlock:
     name: str
+    line: int
 
     def is_block(self) -> None:
         pass
@@ -178,36 +186,36 @@ class ProgramBlock:
         pass
 
 
-def body(*stmts: Block) -> BodyBlock:
-    return BodyBlock(stmts=list(stmts))
+def body(line: int, *stmts: Block) -> BodyBlock:
+    return BodyBlock(line=line, stmts=list(stmts))
 
 
-def body_labeled(label: str, *stmts: Block) -> BodyLabeledBlock:
-    return BodyLabeledBlock(label=label, stmts=list(stmts))
+def body_labeled(line: int, label: str, *stmts: Block) -> BodyLabeledBlock:
+    return BodyLabeledBlock(label=label, line=line, stmts=list(stmts))
 
 
-def await_block(start: StartFunc, trigger: TriggerFunc, line: int) -> AwaitBlock:
+def await_block(line: int, start: StartFunc, trigger: TriggerFunc) -> AwaitBlock:
     return AwaitBlock(fut=Future(start=start, trigger=trigger), line=line)
 
 
-def sync(stmt: Callable[[Context], None]) -> SyncBlock:
-    return SyncBlock(stmt=stmt)
+def sync(line: int, stmt: Callable[[Context], None]) -> SyncBlock:
+    return SyncBlock(stmt=stmt, line=line)
 
 
-def ret(stmt: Callable[[Context], None]) -> RetBlock:
-    return RetBlock(stmt=stmt)
+def ret(line: int, stmt: Callable[[Context], None]) -> RetBlock:
+    return RetBlock(stmt=stmt, line=line)
 
 
-def if_(expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
-    return IfBlock(expr=expr, yes=yes, no=no)
+def if_(line: int, expr: Callable[[Context], bool], yes: Block, no: Block) -> IfBlock:
+    return IfBlock(expr=expr, yes=yes, no=no, line=line)
 
 
-def pass_block() -> PassBlock:
-    return PassBlock()
+def pass_block(line: int) -> PassBlock:
+    return PassBlock(line=line)
 
 
-def goto(name: str) -> GotoBlock:
-    return GotoBlock(name=name)
+def goto(line: int, name: str) -> GotoBlock:
+    return GotoBlock(name=name, line=line)
 
 
 def program(body_blk: Block, source: str) -> ProgramBlock:
@@ -222,10 +230,10 @@ def err_cast(v: Any) -> DSError | None:
 
 
 def http_listen(
+    line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
     ret_fn: Callable[[Context, bytes | DSError], None],
-    line: int,
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpListenEvent(
@@ -244,16 +252,16 @@ def http_listen(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(start, trigger, line)
+    return await_block(line, start, trigger)
 
 
 def http_request(
+    line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
     headers: Callable[[Context], dict[str, str]],
     data: Callable[[Context], bytes],
     ret_fn: Callable[[Context, bytes | DSError], None],
-    line: int,
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpRequestEvent(
@@ -274,10 +282,10 @@ def http_request(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(start, trigger, line)
+    return await_block(line, start, trigger)
 
 
-def sleep(duration: Callable[[Context], float], line: int) -> AwaitBlock:
+def sleep(line: int, duration: Callable[[Context], float]) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         dur = duration(ctx)
         expire = int(dur * 1000) + ctx.millis_now()
@@ -294,10 +302,11 @@ def sleep(duration: Callable[[Context], float], line: int) -> AwaitBlock:
 
         return None
 
-    return await_block(start, trigger, line)
+    return await_block(line, start, trigger)
 
 
 def json_marshal(
+    line: int,
     value: Callable[[Context], Any],
     ret_fn: Callable[[Context, bytes | DSError], None],
 ) -> SyncBlock:
@@ -309,10 +318,11 @@ def json_marshal(
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 
-    return sync(stmt)
+    return sync(line, stmt)
 
 
 def json_unmarshal(
+    line: int,
     data: Callable[[Context], bytes],
     ret_fn: Callable[[Context, Any | DSError], None],
 ) -> SyncBlock:
@@ -324,4 +334,4 @@ def json_unmarshal(
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 
-    return sync(stmt)
+    return sync(line, stmt)
