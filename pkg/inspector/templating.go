@@ -118,7 +118,12 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatTraces(traces []platforms.Trace, source string, hasSource bool, dark bool) []traceData {
+func formatTraces(
+	traces []platforms.Trace,
+	source string,
+	hasSource bool,
+	dark bool,
+) []traceData {
 	result := make([]traceData, len(traces))
 
 	for i, t := range traces {
