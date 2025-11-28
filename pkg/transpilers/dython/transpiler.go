@@ -222,7 +222,10 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, zeroVal(varType)), node.Line))
+		ctx.stmts = append(
+			ctx.stmts,
+			syncWrap(setVar(node.Name, zeroVal(varType)), node.Line),
+		)
 		return nil
 	}
 
@@ -504,7 +507,15 @@ func whileStmt(ctx *transpileContext, node WhileStmtNode, depth int) error {
 
 	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody(node.Line), node.Line)
 	before := []string{ifStmt}
-	blockStr, err := blockWrap(ctx, BlockNode{}, depth+1, before, nil, labelName, node.Line)
+	blockStr, err := blockWrap(
+		ctx,
+		BlockNode{},
+		depth+1,
+		before,
+		nil,
+		labelName,
+		node.Line,
+	)
 	if err != nil {
 		return err
 	}

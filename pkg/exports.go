@@ -152,12 +152,10 @@ func NewPostgres(
 
 /* -=[ Inspector ]=- */
 
-type PlatformInspector = platforms.PlatformInspector
-
 func SpawnInspector(
-	platform PlatformInspector,
+	platform platforms.Platform,
 	addr string,
-	shutdownCtx context.Context,
-) {
-	inspector.SpawnInspector(platform, addr, shutdownCtx)
+
+) context.CancelFunc {
+	return inspector.SpawnInspector(platform, addr)
 }

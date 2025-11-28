@@ -13,11 +13,8 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
-func SpawnInspector(
-	platform platforms.PlatformInspector,
-	addr string,
-	shutdownCtx context.Context,
-) {
+func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc {
+
 	tmpl := template.Must(template.ParseFS(content, "templates/*.html"))
 	platformName, version := platform.InspectorVersion()
 
@@ -40,7 +37,11 @@ func SpawnInspector(
 		Handler: mux,
 	}
 
+	shutdownCtx, shutdown := context.WithCancel(context.Background())
+
 	go serve(server, shutdownCtx)
+
+	return shutdown
 }
 
 func serve(server *http.Server, shutdownCtx context.Context) {
@@ -87,7 +88,7 @@ func handleStatic(w http.ResponseWriter, r *http.Request) {
 
 func handleIsolatesPage(
 	tmpl *template.Template,
-	platform platforms.PlatformInspector,
+	platform platforms.Platform,
 	platformName string,
 	version string,
 	w http.ResponseWriter,
@@ -162,7 +163,7 @@ func handleIsolatesPage(
 
 func handleInspectPage(
 	tmpl *template.Template,
-	platform platforms.PlatformInspector,
+	platform platforms.Platform,
 	platformName string,
 	version string,
 	w http.ResponseWriter,
