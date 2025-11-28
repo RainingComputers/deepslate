@@ -14,7 +14,7 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
-//go:embed vendor/* templates/*
+//go:embed templates/*
 var content embed.FS
 
 type navData struct {
