@@ -10,7 +10,7 @@ type sourceError interface {
 	GetMessage() string
 	GetLine() int
 	GetColumn() int
-	InspectorGetSource() string
+	GetSource() string
 }
 
 func caret(sourceLine string, column int) string {
@@ -33,7 +33,7 @@ func format(err sourceError, prefix string) string {
 	message := err.GetMessage()
 	line := err.GetLine()
 	column := err.GetColumn()
-	source := err.InspectorGetSource()
+	source := err.GetSource()
 
 	if source == "" {
 		return fmt.Sprintf("%s: line %d:%d: %s", prefix, line, column, message)
@@ -72,7 +72,7 @@ func (e *ParseError) GetLine() int { return e.Line }
 
 func (e *ParseError) GetColumn() int { return e.Column }
 
-func (e *ParseError) InspectorGetSource() string { return e.Source }
+func (e *ParseError) GetSource() string { return e.Source }
 
 func (e *ParseError) Error() string {
 	return format(e, "parse error")
@@ -103,7 +103,7 @@ func (e *TranspileError) GetColumn() int {
 	return column
 }
 
-func (e *TranspileError) InspectorGetSource() string { return e.Source }
+func (e *TranspileError) GetSource() string { return e.Source }
 
 func (e *TranspileError) Error() string {
 	if e.Node == nil {

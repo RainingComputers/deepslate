@@ -36,7 +36,7 @@ func highlightSource(
 	if dark {
 		highlightColor = "bg:#2d2610"
 	}
-	customStyle, _ := style.Builder().Add(chroma.LineHighlight, highlightColor).Build()
+	style, _ = style.Builder().Add(chroma.LineHighlight, highlightColor).Build()
 
 	formatter := html.New(
 		html.WithLineNumbers(true),
@@ -44,8 +44,6 @@ func highlightSource(
 		html.LineNumbersInTable(true),
 		html.WithClasses(false),
 	)
-
-	style = customStyle
 
 	iterator, err := lexer.Tokenise(nil, source)
 	if err != nil {
