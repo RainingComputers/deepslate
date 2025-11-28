@@ -17,7 +17,7 @@ func Counter() ds.ProgramBlock {
 					ctx.SetVar("__return_30_0__", (value0))
 					ctx.SetVar("__return_30_1__", (value1))
 				},
-				0,
+				13,
 			),
 			ds.Sync(
 				func(ctx ds.Context) { ctx.SetVar("requestData", (ds.GetVar[[]byte](ctx, "__return_30_0__"))) },
@@ -90,5 +90,5 @@ func Counter() ds.ProgramBlock {
 			),
 			ds.Goto("__label_24__"),
 		),
-	), "")
+	), "//go:generate dpslc $GOFILE\n\npackage flows\n\n//lint:ignore ST1001 dot import required for deepslate\nimport . \"github.com/RainingComputers/deepslate/prelude\"\n\nfunc CounterSpec() error {\n\tvar evenCount int = 0\n\tvar oddCount int = 0\n\n\tfor {\n\t\trequestData, err := HttpListen(\"POST\", \"/numbers\")\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\n\t\tnumbers, err := JsonUnmarshal[[]int](requestData)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\n\t\tfor _, num := range numbers {\n\t\t\tif num%2 == 0 {\n\t\t\t\tevenCount = evenCount + 1\n\t\t\t} else {\n\t\t\t\toddCount = oddCount + 1\n\t\t\t}\n\t\t}\n\n\t}\n}\n")
 }

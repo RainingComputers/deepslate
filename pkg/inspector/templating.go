@@ -118,12 +118,7 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatTraces(
-	traces []platforms.Trace,
-	source string,
-	hasSource bool,
-	dark bool,
-) []traceData {
+func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData {
 	result := make([]traceData, len(traces))
 
 	for i, t := range traces {
@@ -139,9 +134,22 @@ func formatTraces(
 			AfterVars:  formatContext(t.AfterCtx),
 		}
 
-		if hasSource {
-			result[i].BeforeSource = highlightSource(source, t.LineBefore, dark)
-			result[i].AfterSource = highlightSource(source, t.LineAfter, dark)
+		if t.BeforeSource != "" {
+			result[i].BeforeSource = highlightSource(
+				t.BeforeSource,
+				lang,
+				t.LineBefore,
+				dark,
+			)
+		}
+
+		if t.AfterSource != "" {
+			result[i].AfterSource = highlightSource(
+				t.AfterSource,
+				lang,
+				t.LineAfter,
+				dark,
+			)
 		}
 	}
 

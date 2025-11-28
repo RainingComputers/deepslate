@@ -122,17 +122,19 @@ func (e HttpListenEventNotify) Key() string  { return e.Url }
 func (e TimerEventNotify) Key() string       { return e.Id }
 
 type Trace struct {
-	Isolate    uint   `db:"isolate"`
-	Key        string `db:"key"`
-	BeforePC   int    `db:"before_pc"`
-	AfterPC    int    `db:"after_pc"`
-	LineBefore int    `db:"line_before"`
-	LineAfter  int    `db:"line_after"`
-	BeforeCtx  []byte `db:"before_ctx"`
-	AfterCtx   []byte `db:"after_ctx"`
-	Arrival    int64  `db:"arrival"`
-	Updated    int64  `db:"updated"`
-	Terminated bool   `db:"terminated"`
+	Isolate      uint   `db:"isolate"`
+	Key          string `db:"key"`
+	BeforePC     int    `db:"before_pc"`
+	AfterPC      int    `db:"after_pc"`
+	LineBefore   int    `db:"line_before"`
+	LineAfter    int    `db:"line_after"`
+	BeforeSource string `db:"before_source"`
+	AfterSource  string `db:"after_source"`
+	BeforeCtx    []byte `db:"before_ctx"`
+	AfterCtx     []byte `db:"after_ctx"`
+	Arrival      int64  `db:"arrival"`
+	Updated      int64  `db:"updated"`
+	Terminated   bool   `db:"terminated"`
 }
 
 type PlatformNotification struct {
@@ -158,6 +160,7 @@ type Platform interface {
 		name string,
 		program string,
 		source string,
+		lang string,
 		allocid uint,
 		ctx Context,
 	) (uint, bool, error)
@@ -168,13 +171,13 @@ type Platform interface {
 		next_tick int,
 		events []Event,
 		err error,
+		source string,
 		ctx Context,
 	) error
 	GetVar(name string, var_ string) (any, error)
 	GetTrace(name string) ([]Trace, error)
 	Listen(
 		parallelism uint,
-		sources map[string]string,
 		shutdownCtx context.Context,
 	) (chan PlatformNotification, error)
 }

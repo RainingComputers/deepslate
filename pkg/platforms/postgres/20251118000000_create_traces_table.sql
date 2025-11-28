@@ -7,6 +7,8 @@ CREATE TABLE traces (
     after_pc INT NOT NULL,
     line_before INT NOT NULL DEFAULT 0,
     line_after INT NOT NULL DEFAULT 0,
+    before_source TEXT NOT NULL,
+    after_source TEXT NOT NULL,
     before_ctx BYTEA,
     after_ctx BYTEA,
     arrival BIGINT NOT NULL,

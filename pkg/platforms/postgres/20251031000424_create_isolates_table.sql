@@ -16,6 +16,7 @@ CREATE TABLE isolates (
     name TEXT NOT NULL UNIQUE,
     program TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT '',
+    lang TEXT NOT NULL,
     pc INT NOT NULL,
     line INT NOT NULL DEFAULT 0,
     tick INT NOT NULL CHECK (tick >= 0),

@@ -10,8 +10,13 @@ import (
 	"github.com/alecthomas/chroma/v2/styles"
 )
 
-func highlightSource(source string, highlightLine int, dark bool) template.HTML {
-	lexer := lexers.Get("go")
+func highlightSource(
+	source string,
+	lang string,
+	highlightLine int,
+	dark bool,
+) template.HTML {
+	lexer := lexers.Get(lang)
 	if lexer == nil {
 		lexer = lexers.Fallback
 	}

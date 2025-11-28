@@ -216,12 +216,12 @@ func handleInspectPage(
 		return
 	}
 
-	hasSource, source := platform.InspectorGetSource(isolate.Program)
 	dark := isDarkTheme(r)
+	hasSource := isolate.Source != ""
 
 	var sourceHTML template.HTML
 	if hasSource {
-		sourceHTML = highlightSource(source, isolate.Line, dark)
+		sourceHTML = highlightSource(isolate.Source, isolate.Lang, isolate.Line, dark)
 	}
 
 	data := inspectPageData{
@@ -232,7 +232,7 @@ func handleInspectPage(
 		},
 		Isolate:    isolate,
 		Variables:  formatContext(isolate.Context),
-		Traces:     formatTraces(traces, source, hasSource, dark),
+		Traces:     formatTraces(traces, isolate.Lang, dark),
 		SourceHTML: sourceHTML,
 		HasSource:  hasSource,
 	}

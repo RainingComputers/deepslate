@@ -12,6 +12,8 @@ type IsolateState struct {
 	ID        uint     `db:"id"`
 	Name      string   `db:"name"`
 	Program   string   `db:"program"`
+	Source    string   `db:"source"`
+	Lang      string   `db:"lang"`
 	Line      int      `db:"line"`
 	Tick      int      `db:"tick"`
 	Await     []string `db:"await"`
@@ -35,5 +37,4 @@ type PlatformInspector interface {
 	InspectorGet(id uint) (IsolateState, error)
 	InspectorTraces(id uint) ([]Trace, error)
 	InspectorList(before uint, after uint, limit uint) (IsolateListResult, error)
-	InspectorGetSource(program string) (bool, string)
 }

@@ -10,6 +10,7 @@ func worker(
 	platformCh chan platforms.PlatformNotification,
 	platform platforms.Platform,
 	programs map[string][]Instruction,
+	sources map[string]string,
 	shutdownCtx context.Context,
 ) {
 	for {
@@ -30,6 +31,7 @@ func worker(
 				isolate.Tick(),
 				events,
 				isolateErr,
+				sources[notification.Program],
 				isolate.Context(),
 			)
 			notification.Ack(err)
@@ -38,7 +40,6 @@ func worker(
 			return
 		}
 	}
-
 }
 
 func create(
@@ -65,6 +66,7 @@ func create(
 		name,
 		program,
 		sources[program],
+		"go",
 		allocid,
 		isolate.context,
 	)
@@ -104,13 +106,13 @@ func SpawnWorkers(
 
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
-	platformCh, err := platform.Listen(parallelism, sources, shutdownCtx)
+	platformCh, err := platform.Listen(parallelism, shutdownCtx)
 	if err != nil {
 		return nil, nil, nil, shutdown, err
 	}
 
 	for range parallelism {
-		go worker(platformCh, platform, programs, shutdownCtx)
+		go worker(platformCh, platform, programs, sources, shutdownCtx)
 	}
 
 	createFn := func(name string, program string) (uint, bool, error) {
