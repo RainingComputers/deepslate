@@ -25,14 +25,13 @@ type navData struct {
 
 type isolatesPageData struct {
 	navData
-	Summary  platforms.WorkersSummary
-	Isolates []platforms.IsolateState
-	Last     uint
-	Limit    uint
-	HasPrev  bool
-	HasNext  bool
-	PrevLast uint
-	NextLast uint
+	Summary    platforms.WorkersSummary
+	Isolates   []platforms.IsolateState
+	Limit      uint
+	HasPrev    bool
+	HasNext    bool
+	PrevAfter  uint
+	NextBefore uint
 }
 
 type traceData struct {
@@ -119,7 +118,7 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatTraces(traces []platforms.Trace, source string, hasSource bool) []traceData {
+func formatTraces(traces []platforms.Trace, source string, hasSource bool, dark bool) []traceData {
 	result := make([]traceData, len(traces))
 
 	for i, t := range traces {
@@ -136,8 +135,8 @@ func formatTraces(traces []platforms.Trace, source string, hasSource bool) []tra
 		}
 
 		if hasSource {
-			result[i].BeforeSource = highlightSource(source, t.LineBefore)
-			result[i].AfterSource = highlightSource(source, t.LineAfter)
+			result[i].BeforeSource = highlightSource(source, t.LineBefore, dark)
+			result[i].AfterSource = highlightSource(source, t.LineAfter, dark)
 		}
 	}
 

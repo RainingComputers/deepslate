@@ -93,15 +93,22 @@ func handleIsolatesPage(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	lastStr := r.URL.Query().Get("last")
+	beforeStr := r.URL.Query().Get("before")
+	afterStr := r.URL.Query().Get("after")
 	limitStr := r.URL.Query().Get("limit")
 
-	var last uint = 0
+	var before uint = 0
+	var after uint = 0
 	var limit uint = 16
 
-	if lastStr != "" {
-		parsed, _ := strconv.ParseUint(lastStr, 10, 64)
-		last = uint(parsed)
+	if beforeStr != "" {
+		parsed, _ := strconv.ParseUint(beforeStr, 10, 64)
+		before = uint(parsed)
+	}
+
+	if afterStr != "" {
+		parsed, _ := strconv.ParseUint(afterStr, 10, 64)
+		after = uint(parsed)
 	}
 
 	if limitStr != "" {
@@ -122,7 +129,7 @@ func handleIsolatesPage(
 		return
 	}
 
-	isolates, err := platform.InspectorList(last, limit+1)
+	result, err := platform.InspectorList(before, after, limit)
 	if err != nil {
 		writeHTMLError(
 			tmpl,
@@ -135,35 +142,19 @@ func handleIsolatesPage(
 		return
 	}
 
-	hasNext := len(isolates) > int(limit)
-	if hasNext {
-		isolates = isolates[:limit]
-	}
-
-	var nextLast uint = 0
-	if len(isolates) > 0 {
-		nextLast = isolates[len(isolates)-1].ID
-	}
-
-	var prevLast uint = 0
-	if last > 0 && len(isolates) > 0 {
-		prevLast = isolates[0].ID + 1
-	}
-
 	data := isolatesPageData{
 		navData: navData{
 			Title:    "Isolates",
 			Version:  version,
 			Platform: platformName,
 		},
-		Summary:  summary,
-		Isolates: isolates,
-		Last:     nextLast,
-		Limit:    limit,
-		HasPrev:  last > 0,
-		HasNext:  hasNext,
-		PrevLast: prevLast,
-		NextLast: nextLast,
+		Summary:    summary,
+		Isolates:   result.Isolates,
+		Limit:      limit,
+		HasPrev:    result.HasPrev,
+		HasNext:    result.HasNext,
+		PrevAfter:  result.PrevAfter,
+		NextBefore: result.NextBefore,
 	}
 
 	writeHTML(tmpl, w, "isolates", data)
@@ -226,10 +217,11 @@ func handleInspectPage(
 	}
 
 	hasSource, source := platform.InspectorGetSource(isolate.Program)
+	dark := isDarkTheme(r)
 
 	var sourceHTML template.HTML
 	if hasSource {
-		sourceHTML = highlightSource(source, isolate.Line)
+		sourceHTML = highlightSource(source, isolate.Line, dark)
 	}
 
 	data := inspectPageData{
@@ -240,7 +232,7 @@ func handleInspectPage(
 		},
 		Isolate:    isolate,
 		Variables:  formatContext(isolate.Context),
-		Traces:     formatTraces(traces, source, hasSource),
+		Traces:     formatTraces(traces, source, hasSource, dark),
 		SourceHTML: sourceHTML,
 		HasSource:  hasSource,
 	}
@@ -273,4 +265,13 @@ func writeHTMLError(
 
 	w.WriteHeader(status)
 	writeHTML(tmpl, w, "error", data)
+}
+
+func isDarkTheme(r *http.Request) bool {
+	cookie, err := r.Cookie("theme")
+	if err != nil {
+		return false
+	}
+
+	return cookie.Value == "dark"
 }

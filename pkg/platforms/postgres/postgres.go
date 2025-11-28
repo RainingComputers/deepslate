@@ -383,22 +383,56 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	return traces, nil
 }
 
-func (p Postgres) InspectorList(last uint, limit uint) ([]platforms.IsolateState, error) {
+type isolateListRow struct {
+	platforms.IsolateState
+	HasPrev bool `db:"has_prev"`
+	HasNext bool `db:"has_next"`
+}
+
+func (p Postgres) InspectorList(
+	before uint,
+	after uint,
+	limit uint,
+) (platforms.IsolateListResult, error) {
 	rows, err := fetchMany(p.pool, `
-		SELECT id, name, program, line, tick, await, status, error, context, created_at
-		FROM isolates
-		WHERE $1 = 0 OR id < $1
-		ORDER BY id DESC
-		LIMIT $2
-	`, pgx.RowToStructByName[platforms.IsolateState], last, limit)
+		WITH page AS (
+			SELECT id, name, program, line, tick, await, status, error, context, created_at
+			FROM isolates
+			WHERE ($1 = 0 OR id < $1) AND ($2 = 0 OR id > $2)
+			ORDER BY id DESC
+			LIMIT $3
+		)
+		SELECT
+			p.*,
+			EXISTS(SELECT 1 FROM isolates WHERE id > p.id) AS has_prev,
+			EXISTS(SELECT 1 FROM isolates WHERE id < p.id) AS has_next
+		FROM page p
+		ORDER BY p.id DESC
+	`, pgx.RowToStructByName[isolateListRow], before, after, limit)
+
 	if err != nil {
-		return nil, &platforms.PlatformError{
+		return platforms.IsolateListResult{}, &platforms.PlatformError{
 			Message: "unable to list isolates",
 			Err:     err,
 		}
 	}
 
-	return rows, nil
+	if len(rows) == 0 {
+		return platforms.IsolateListResult{}, nil
+	}
+
+	isolates := make([]platforms.IsolateState, len(rows))
+	for i, r := range rows {
+		isolates[i] = r.IsolateState
+	}
+
+	return platforms.IsolateListResult{
+		Isolates:   isolates,
+		HasPrev:    rows[0].HasPrev,
+		HasNext:    rows[len(rows)-1].HasNext,
+		PrevAfter:  rows[0].ID,
+		NextBefore: rows[len(rows)-1].ID,
+	}, nil
 }
 
 func (p Postgres) InspectorGetSource(program string) (bool, string) {

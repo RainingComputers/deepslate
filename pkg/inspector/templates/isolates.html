@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} - Deepslate Console</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/theme.js"></script>
   <script src="/static/htmx.min.js"></script>
 </head>
 <body class="wide">
@@ -31,29 +32,31 @@
     </section>
 
     <section>
-      <table>
-        <thead>
-          <tr><th>ID</th><th>Name</th><th>Program</th><th>Tick</th><th>Status</th></tr>
-        </thead>
-        <tbody id="isolates-table">
-          {{range .Isolates}}
-          <tr class="clickable" onclick="window.location='/isolate/{{.ID}}'">
-            <td>{{.ID}}</td>
-            <td>{{.Name}}</td>
-            <td>{{.Program}}</td>
-            <td>{{.Tick}}</td>
-            <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Program</th><th>Tick</th><th>Status</th></tr>
+          </thead>
+          <tbody id="isolates-table">
+            {{range .Isolates}}
+            <tr class="clickable" onclick="window.location='/isolate/{{.ID}}'">
+              <td>{{.ID}}</td>
+              <td>{{.Name}}</td>
+              <td>{{.Program}}</td>
+              <td>{{.Tick}}</td>
+              <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
       {{if not .Isolates}}<p class="text-muted text-center">No isolates yet</p>{{end}}
       <div class="flex between py">
         {{if .HasPrev}}
-        <a href="/?last={{.PrevLast}}&limit={{.Limit}}">&larr; Prev</a>
+        <a href="/?after={{.PrevAfter}}&limit={{.Limit}}">&larr; Prev</a>
         {{else}}<span></span>{{end}}
         {{if .HasNext}}
-        <a href="/?last={{.NextLast}}&limit={{.Limit}}">Next &rarr;</a>
+        <a href="/?before={{.NextBefore}}&limit={{.Limit}}">Next &rarr;</a>
         {{end}}
       </div>
     </section>

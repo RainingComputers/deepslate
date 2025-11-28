@@ -1,123 +1,165 @@
 {{define "inspect"}}
 <!DOCTYPE html>
 <html>
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Title}} - Deepslate Console</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/htmx.min.js"></script>
+    <meta charset="utf-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+    <title>{{.Title}} - Deepslate Console</title>
+    <link
+        rel="stylesheet"
+        href="/static/style.css"
+    >
+    <script src="/static/theme.js"></script>
+    <script src="/static/htmx.min.js"></script>
 </head>
+
 <body class="wide">
-  {{template "nav" .}}
-  <main>
-    <h2 class="m0">Isolate #{{.Isolate.ID}} {{.Isolate.Name}}</h2>
-    <div class="mb">
-      <a href="/">&larr; Back to isolates</a>
-    </div>
-
-    <section class="border p mb" id="source-section">
-      <h3 class="m0 mb">Source</h3>
-      {{if .HasSource}}
-      <div class="source-container">
-        {{.SourceHTML}}
-      </div>
-      {{else}}
-      <span class="text-muted">Source not available</span>
-      {{end}}
-    </section>
-
-    <div class="flex gap wrap mb">
-      <section class="border p card" id="status-section">
-        <h3 class="m0 mb">Status</h3>
-        <div class="kv-grid">
-          <span class="kv-key">Name</span>
-          <span class="kv-value" id="iso-name">{{.Isolate.Name}}</span>
-          <span class="kv-key">Program</span>
-          <span class="kv-value" id="iso-program">{{.Isolate.Program}}</span>
-          <span class="kv-key">Tick</span>
-          <span class="kv-value" id="iso-tick">{{.Isolate.Tick}}</span>
-          <span class="kv-key">Awaiting</span>
-          <span class="kv-value" id="iso-await">{{range .Isolate.Await}}{{.}} {{end}}{{if not .Isolate.Await}}-{{end}}</span>
-          <span class="kv-key">Status</span>
-          <span class="kv-value"><span id="iso-status" class="status status-{{.Isolate.Status}}">{{.Isolate.Status}}</span></span>
-          <span class="kv-key">Error</span>
-          <span class="kv-value" id="iso-error">{{if .Isolate.Error}}<span class="text-error">{{.Isolate.Error}}</span>{{else}}-{{end}}</span>
+    {{template "nav" .}}
+    <main class="pb-16">
+        <h1 class="m0">Isolate #{{.Isolate.ID}} {{.Isolate.Name}}</h1>
+        <div class="mb pb">
+            <a href="/">&larr; Back to isolates</a>
         </div>
-      </section>
 
-      <section class="border p card" id="variables-section">
-        <h3 class="m0 mb">Variables</h3>
-        <div class="kv-grid" id="variables-container">
-        {{range $k, $v := .Variables}}
-          <span class="kv-key">{{$k}}</span>
-          <code class="kv-value">{{$v}}</code>
-        {{end}}
-        {{if not .Variables}}<span class="text-muted col-full">No variables</span>{{end}}
+        <div class="flex gap wrap mb">
+            <section
+                class="card border p"
+                id="status-section"
+            >
+                <h2 class="m0 mb">Status</h2>
+                <div class="kv-grid">
+                    <span class="kv-key">Name</span>
+                    <span
+                        class="kv-value"
+                        id="iso-name"
+                    >{{.Isolate.Name}}</span>
+                    <span class="kv-key">Program</span>
+                    <span
+                        class="kv-value"
+                        id="iso-program"
+                    >{{.Isolate.Program}}</span>
+                    <span class="kv-key">Tick</span>
+                    <span
+                        class="kv-value"
+                        id="iso-tick"
+                    >{{.Isolate.Tick}}</span>
+                    <span class="kv-key">Awaiting</span>
+                    <span
+                        class="kv-value"
+                        id="iso-await"
+                    >{{range .Isolate.Await}}{{.}} {{end}}{{if not .Isolate.Await}}-{{end}}</span>
+                    <span class="kv-key">Status</span>
+                    <span class="kv-value"><span
+                            id="iso-status"
+                            class="status status-{{.Isolate.Status}}"
+                        >{{.Isolate.Status}}</span></span>
+                    <span class="kv-key">Error</span>
+                    <span
+                        class="kv-value"
+                        id="iso-error"
+                    >{{if .Isolate.Error}}<span class="text-error">{{.Isolate.Error}}</span>{{else}}-{{end}}</span>
+                </div>
+            </section>
+
+            <section
+                class="card border p"
+                id="variables-section"
+            >
+                <h2 class="m0 mb">Variables</h2>
+                <div
+                    class="kv-grid"
+                    id="variables-container"
+                >
+                    {{range $k, $v := .Variables}}
+                    <span class="kv-key">{{$k}}</span>
+                    <code class="kv-value">{{$v}}</code>
+                    {{end}}
+                    {{if not .Variables}}<span class="text-muted col-full">No variables</span>{{end}}
+                </div>
+            </section>
         </div>
-      </section>
-    </div>
 
-    <section>
-      <h3 class="m0 mb">Events</h3>
-      <div class="accordion-header grid-a2212col">
-        <span></span>
-        <span>Timestamp UTC</span>
-        <span>Key</span>
-        <span>Before PC</span>
-        <span>After PC</span>
-        <span>Updated UTC</span>
-      </div>
-      {{range .Traces}}
-      <details class="accordion">
-        <summary class="grid-a2212col">
-          <span>{{.ArrivalUTC}}</span>
-          <span>{{.Key}}</span>
-          <span>{{.BeforePC}}</span>
-          <span>{{.AfterPC}}</span>
-          <span>{{.UpdatedUTC}}</span>
-        </summary>
-        <div class="accordion-detail">
-          <div class="accordion-section">
-            <h4>Before (Line {{.BeforeLine}})</h4>
-            {{if $.HasSource}}
-            <div class="source-container trace-source">
-              {{.BeforeSource}}
+        <section
+            class="border p mb"
+            id="source-section"
+        >
+            <h2 class="m0 mb">Source</h2>
+            {{if .HasSource}}
+            <div class="source max-h-400 overflow-y-auto">
+                {{.SourceHTML}}
             </div>
             {{else}}
-            <div class="trace-source text-muted text-sm">Source not available</div>
+            <span class="text-muted">Source not available</span>
             {{end}}
-            <div class="kv-grid">
-            {{range $k, $v := .BeforeVars}}
-              <span class="kv-key">{{$k}}</span>
-              <code class="kv-value">{{$v}}</code>
-            {{end}}
-            {{if not .BeforeVars}}<span class="text-muted col-full">No variables</span>{{end}}
+        </section>
+
+        <section class="p">
+            <h2 class="m0 mb">Events</h2>
+            <div class="table-wrap">
+                <div class="accordion-header grid-a2212col">
+                    <span></span>
+                    <span>Timestamp UTC</span>
+                    <span>Key</span>
+                    <span>Before Line</span>
+                    <span>After Line</span>
+                    <span>Updated UTC</span>
+                </div>
+                {{range .Traces}}
+                <details class="accordion">
+                    <summary class="grid-a2212col">
+                        <span>{{.ArrivalUTC}}</span>
+                        <span>{{.Key}}</span>
+                        <span>{{.BeforeLine}}</span>
+                        <span>{{.AfterLine}}</span>
+                        <span>{{.UpdatedUTC}}</span>
+                    </summary>
+                    <div class="accordion-detail">
+                        <div class="flex-1">
+                            <h4 class="m0 mb">Before (Line {{.BeforeLine}})</h4>
+                            {{if $.HasSource}}
+                            <div class="source max-h-300 overflow-y-auto mb">
+                                {{.BeforeSource}}
+                            </div>
+                            {{else}}
+                            <div class="mb text-muted">Source not available</div>
+                            {{end}}
+                            <div class="kv-grid">
+                                {{range $k, $v := .BeforeVars}}
+                                <span class="kv-key">{{$k}}</span>
+                                <code class="kv-value">{{$v}}</code>
+                                {{end}}
+                                {{if not .BeforeVars}}<span class="text-muted col-full">No variables</span>{{end}}
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="m0 mb">After (Line {{.AfterLine}})</h4>
+                            {{if $.HasSource}}
+                            <div class="source max-h-300 overflow-y-auto mb">
+                                {{.AfterSource}}
+                            </div>
+                            {{else}}
+                            <div class="mb text-muted">Source not available</div>
+                            {{end}}
+                            <div class="kv-grid">
+                                {{range $k, $v := .AfterVars}}
+                                <span class="kv-key">{{$k}}</span>
+                                <code class="kv-value">{{$v}}</code>
+                                {{end}}
+                                {{if not .AfterVars}}<span class="text-muted col-full">No variables</span>{{end}}
+                            </div>
+                        </div>
+                    </div>
+                </details>
+                {{end}}
             </div>
-          </div>
-          <div class="accordion-section">
-            <h4>After (Line {{.AfterLine}})</h4>
-            {{if $.HasSource}}
-            <div class="source-container trace-source">
-              {{.AfterSource}}
-            </div>
-            {{else}}
-            <div class="trace-source text-muted text-sm">Source not available</div>
-            {{end}}
-            <div class="kv-grid">
-            {{range $k, $v := .AfterVars}}
-              <span class="kv-key">{{$k}}</span>
-              <code class="kv-value">{{$v}}</code>
-            {{end}}
-            {{if not .AfterVars}}<span class="text-muted col-full">No variables</span>{{end}}
-            </div>
-          </div>
-        </div>
-      </details>
-      {{end}}
-      {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
-    </section>
-  </main>
+            {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
+        </section>
+    </main>
 </body>
+
 </html>
 {{end}}

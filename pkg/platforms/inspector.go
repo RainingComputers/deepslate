@@ -21,11 +21,19 @@ type IsolateState struct {
 	CreatedAt int64    `db:"created_at"`
 }
 
+type IsolateListResult struct {
+	Isolates   []IsolateState
+	HasPrev    bool
+	HasNext    bool
+	PrevAfter  uint
+	NextBefore uint
+}
+
 type PlatformInspector interface {
 	InspectorVersion() (string, string)
 	InspectorSummary() (WorkersSummary, error)
 	InspectorGet(id uint) (IsolateState, error)
 	InspectorTraces(id uint) ([]Trace, error)
-	InspectorList(last uint, limit uint) ([]IsolateState, error)
+	InspectorList(before uint, after uint, limit uint) (IsolateListResult, error)
 	InspectorGetSource(program string) (bool, string)
 }

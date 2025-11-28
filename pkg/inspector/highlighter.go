@@ -10,17 +10,28 @@ import (
 	"github.com/alecthomas/chroma/v2/styles"
 )
 
-func highlightSource(source string, highlightLine int) template.HTML {
+func highlightSource(source string, highlightLine int, dark bool) template.HTML {
 	lexer := lexers.Get("go")
 	if lexer == nil {
 		lexer = lexers.Fallback
 	}
 	lexer = chroma.Coalesce(lexer)
 
-	style := styles.Get("github")
+	styleName := "github"
+	if dark {
+		styleName = "github-dark"
+	}
+
+	style := styles.Get(styleName)
 	if style == nil {
 		style = styles.Fallback
 	}
+
+	highlightColor := "bg:#fff8c5"
+	if dark {
+		highlightColor = "bg:#2d2610"
+	}
+	customStyle, _ := style.Builder().Add(chroma.LineHighlight, highlightColor).Build()
 
 	formatter := html.New(
 		html.WithLineNumbers(true),
@@ -28,6 +39,8 @@ func highlightSource(source string, highlightLine int) template.HTML {
 		html.LineNumbersInTable(true),
 		html.WithClasses(false),
 	)
+
+	style = customStyle
 
 	iterator, err := lexer.Tokenise(nil, source)
 	if err != nil {
