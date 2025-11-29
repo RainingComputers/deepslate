@@ -48,11 +48,11 @@ class Isolate:
 
     def run(
         self, notify: EventNotify | None
-    ) -> tuple[list[Event] | None, int] | IsolateError:
+    ) -> tuple[list[Event] | None, int] | tuple[IsolateError, int]:
         if notify is not None:
             notify_err = self._notify(notify)
             if notify_err is not None:
-                return notify_err
+                return notify_err, self._last_line()
 
         done = False
         pending: list[Event] | None = None
@@ -60,7 +60,7 @@ class Isolate:
         while True:
             result = self._step()
             if isinstance(result, IsolateError):
-                return result
+                return result, self._last_line()
             done, pending = result
 
             if done or (pending is not None and len(pending) > 0):
@@ -68,13 +68,17 @@ class Isolate:
 
     def run_step(
         self, notify: EventNotify | None
-    ) -> tuple[bool, list[Event] | None] | IsolateError:
+    ) -> tuple[bool, list[Event] | None] | tuple[IsolateError, int]:
         if notify is not None:
             err = self._notify(notify)
             if err is not None:
-                return err
+                return err, self._last_line()
 
-        return self._step()
+        result = self._step()
+        if isinstance(result, IsolateError):
+            return result, self._last_line()
+
+        return result
 
     def _step(
         self,

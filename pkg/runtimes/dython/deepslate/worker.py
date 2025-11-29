@@ -1,0 +1,212 @@
+from typing import Callable, Any
+import logging
+import threading
+
+import msgpack
+from deepslate import libdpsl
+
+from deepslate.blocks import ProgramBlock
+from deepslate.platform import Context, Event
+from deepslate.serialize import (
+    ser_ctx,
+    ser_events,
+    deser_notification,
+)
+from deepslate.compiler import compile, Instruction
+from deepslate.isolate import new_isolate
+from deepslate.errors import IsolateError
+
+logger = logging.getLogger(__name__)
+
+
+def _log_error(err: Exception) -> None:
+    logger.error("worker error: %s", err)
+
+
+def _worker(
+    listen_handle: int,
+    platform_handle: int,
+    programs: dict[str, list[Instruction]],
+    sources: dict[str, str],
+    shutdown_event: threading.Event,
+) -> None:
+    while not shutdown_event.is_set():
+        try:
+            result_bytes = libdpsl.listen_recv(listen_handle)
+        except libdpsl.PlatformShutdownError:
+            continue
+        except libdpsl.PlatformError as error:
+            _log_error(error)
+            continue
+
+        (
+            ack_id,
+            isolate_id,
+            pc,
+            _,
+            tick,
+            program_name,
+            _,
+            ctx,
+            notify,
+        ) = deser_notification(result_bytes)
+
+        try:
+            instructions = programs[program_name]
+        except KeyError as error:
+            _log_error(error)
+            continue
+
+        isolate = new_isolate(ctx, instructions, pc, tick)
+
+        result = isolate.run(notify)
+
+        if isinstance(result[0], IsolateError):
+            err, line = result
+            err_msg = err.message
+            events: list[Event] | None = None
+        else:
+            events, line = result
+            err_msg = ""
+
+        events_bytes = ser_events(events if events else [])
+        context_bytes = ser_ctx(ctx)
+
+        try:
+            source = sources[program_name]
+        except KeyError as error:
+            _log_error(error)
+            continue
+
+        try:
+            libdpsl.platform_update(
+                platform_handle,
+                result_bytes,
+                isolate_id,
+                tick,
+                isolate.get_pc(),
+                line,
+                isolate.get_tick(),
+                events_bytes,
+                err_msg,
+                source,
+                context_bytes,
+            )
+        except libdpsl.PlatformShutdownError:
+            continue
+        except libdpsl.PlatformError as error:
+            _log_error(error)
+            continue
+
+        try:
+            libdpsl.listen_ack(ack_id, "")
+        except libdpsl.PlatformShutdownError:
+            continue
+        except libdpsl.PlatformError as error:
+            _log_error(error)
+            continue
+
+
+def _create(
+    name: str,
+    program: str,
+    platform_handle: int,
+    programs: dict[str, list[Instruction]],
+    sources: dict[str, str],
+) -> tuple[int, bool]:
+    alloc_id = libdpsl.platform_allocate(platform_handle)
+
+    ctx = Context()
+    instructions = programs[program]
+    isolate = new_isolate(ctx, instructions, 0, 0)
+
+    result = isolate.run(None)
+
+    if isinstance(result[0], IsolateError):
+        err, line = result
+        err_msg = err.message
+        events: list[Event] | None = None
+    else:
+        events, line = result
+        err_msg = ""
+
+    events_bytes = ser_events(events if events else [])
+    context_bytes = ser_ctx(ctx)
+
+    id_, exists = libdpsl.platform_create(
+        platform_handle,
+        isolate.get_pc(),
+        line,
+        isolate.get_tick(),
+        events_bytes,
+        err_msg,
+        name,
+        program,
+        sources[program],
+        "python",
+        alloc_id,
+        context_bytes,
+    )
+
+    return id_, bool(exists)
+
+
+def _compile(
+    transpiled: dict[str, ProgramBlock],
+) -> tuple[dict[str, str], dict[str, list[Instruction]]]:
+    sources: dict[str, str] = {}
+    programs: dict[str, list[Instruction]] = {}
+
+    for name, prog in transpiled.items():
+        sources[name] = prog.source
+        programs[name] = compile(prog)
+
+    return sources, programs
+
+
+CreateFn = Callable[[str, str], tuple[int, bool]]
+GetFn = Callable[[str, str], Any]
+TraceFn = Callable[[str], list[dict[str, Any]]]
+ShutdownFn = Callable[[], None]
+
+
+def spawn_workers(
+    parallelism: int,
+    platform_handle: int,
+    transpiled: dict[str, ProgramBlock],
+) -> tuple[CreateFn, GetFn, TraceFn, ShutdownFn]:
+    sources, programs = _compile(transpiled)
+
+    shutdown_event = threading.Event()
+
+    listen_handle = libdpsl.platform_listen(platform_handle, parallelism)
+
+    threads: list[threading.Thread] = []
+    for _ in range(parallelism):
+        t = threading.Thread(
+            target=_worker,
+            args=(listen_handle, platform_handle, programs, sources, shutdown_event),
+            daemon=True,
+        )
+        t.start()
+        threads.append(t)
+
+    def create_fn(name: str, program: str) -> tuple[int, bool]:
+        return _create(name, program, platform_handle, programs, sources)
+
+    def get_fn(name: str, var_name: str) -> Any:
+        result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
+        return msgpack.unpackb(result_bytes)
+
+    def trace_fn(name: str) -> list[dict[str, Any]]:
+        result_bytes = libdpsl.platform_get_trace(platform_handle, name)
+        return msgpack.unpackb(result_bytes)
+
+    def shutdown_fn() -> None:
+        shutdown_event.set()
+        libdpsl.close_handle(listen_handle)
+
+        for t in threads:
+            t.join(timeout=5.0)
+
+    return create_fn, get_fn, trace_fn, shutdown_fn

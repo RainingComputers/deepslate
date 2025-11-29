@@ -8,3 +8,10 @@ docs/_build/
 docs/_static/
 docs/_templates/
 dist/
+build/
+*.egg-info/
+pkg/libdpsl/libdpsl.a
+pkg/runtimes/dython/deepslate/libdpsl.so
+pkg/runtimes/dython/deepslate/libdpsl.so.dSYM/
+.mypy_cache/
+.pytest_cache/

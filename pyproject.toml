@@ -1,41 +1,61 @@
-[tool.poetry]
+[project]
 name = "deepslate"
 version = "0.0.1"
 description = "Durable execution framework to work with Deepslate"
 license = "MIT"
-authors = ["RainingComputers <vishnu.vish.shankar@gmail.com>"]
+authors = [
+    { name = "RainingComputers", email = "vishnu.vish.shankar@gmail.com" },
+]
 readme = "README.md"
-homepage = "https://github.com/RainingComputers/deepslate"
-repository = "https://github.com/RainingComputers/deepslate"
 keywords = ["deepslate", "durable", "workflow", "orchestration", "execution"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Development Status :: 3 - Alpha",
 ]
-packages = [{ include = "deepslate", from = "pkg/runtimes/dython" }]
+requires-python = ">=3.12"
+dependencies = ["msgpack>=1.0.0"]
 
-[tool.poetry.dependencies]
-python = "^3.9"
+[dependency-groups]
+dev = [
+    "black>=23.1.0",
+    "pytest>=7.2.2",
+    "flake8>=6.0.0",
+    "mypy>=1.1.1",
+    "types-requests>=2.31.0.1",
+    "types-setuptools>=69.0.0",
+    "sphinx>=7.2.5",
+    "sphinx-markdown-builder>=0.6.5",
+    "sphinx-rtd-theme>=1.3.0",
+    "sphinx-toolbox>=3.5.0",
+    "pybindgen>=0.22.1",
+    "testcontainers>=4.0.0",
+    "requests>=2.31.0",
+    "build>=1.0.0",
+    "twine>=4.0.0",
+]
 
-
-[tool.poetry.group.dev.dependencies]
-black = "^23.1.0"
-pytest = "^7.2.2"
-flake8 = "^6.0.0"
-mypy = "^1.1.1"
-types-requests = "^2.31.0.1"
-sphinx = "^7.2.5"
-sphinx-markdown-builder = "^0.6.5"
-sphinx-rtd-theme = "^1.3.0"
-sphinx-toolbox = "^3.5.0"
-pybindgen = "^0.22.1"
-
+[project.urls]
+Homepage = "https://github.com/RainingComputers/deepslate"
+Repository = "https://github.com/RainingComputers/deepslate"
 
 [tool.black]
 line-length = 90
 
+[tool.mypy]
+mypy_path = "deepslate"
+
+[tool.setuptools]
+package-dir = { "" = "pkg/runtimes/dython" }
+
+[tool.setuptools.packages.find]
+where = ["pkg/runtimes/dython"]
+include = ["deepslate*"]
+
+[tool.setuptools.package-data]
+deepslate = ["*.pyi", "*.so", "py.typed"]
+
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"

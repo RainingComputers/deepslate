@@ -1,0 +1,501 @@
+package main
+
+/*
+#include <stdlib.h>
+*/
+import "C"
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"unsafe"
+
+	"github.com/RainingComputers/deepslate/pkg/inspector"
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dython"
+	"github.com/vmihailenco/msgpack/v5"
+)
+
+//export DSTranspilePython
+func DSTranspilePython(
+	source *C.char,
+	result **C.char,
+	errOut **C.char,
+) C.int {
+	goSource := C.GoString(source)
+
+	tokens := dython.Tokenize(goSource)
+
+	ast, err := dython.Parse(tokens, goSource)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	output, err := dython.Transpile(*ast, goSource)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*result = C.CString(output)
+	return 1
+}
+
+//export DSTranspileGo
+func DSTranspileGo(
+	source *C.char,
+	result **C.char,
+	errOut **C.char,
+) C.int {
+	goSource := C.GoString(source)
+
+	tokens := dupher.Tokenize(goSource)
+
+	ast, err := dupher.Parse(tokens, goSource)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	output, err := dupher.Transpile(*ast, goSource)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*result = C.CString(output)
+	return 1
+}
+
+//export DSNewPostgres
+func DSNewPostgres(
+	id C.ulong,
+	dburl *C.char,
+	addr *C.char,
+	interval C.ulong,
+	timerRes C.ulong,
+	limit C.ulong,
+	handle *C.ulonglong,
+	errOut **C.char,
+) C.int {
+	platform, err := postgres.NewPostgres(
+		uint(id),
+		C.GoString(dburl),
+		C.GoString(addr),
+		uint(interval),
+		uint(timerRes),
+		uint(limit),
+	)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	h := storeHandle(platform)
+	*handle = C.ulonglong(h)
+	return 1
+}
+
+//export DSSpawnInspector
+func DSSpawnInspector(
+	platformHandle C.ulonglong,
+	addr *C.char,
+	cancelHandle *C.ulonglong,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	cancel := inspector.SpawnInspector(platform, C.GoString(addr))
+
+	h := storeHandle(cancel)
+	*cancelHandle = C.ulonglong(h)
+	return 1
+}
+
+type listenHandle struct {
+	ch          chan platforms.PlatformNotification
+	shutdownCtx context.Context
+	shutdown    context.CancelFunc
+}
+
+//export DSPlatformListen
+func DSPlatformListen(
+	platformHandle C.ulonglong,
+	parallelism C.ulong,
+	listenHandleOut *C.ulonglong,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	shutdownCtx, shutdown := context.WithCancel(context.Background())
+
+	ch, err := platform.Listen(uint(parallelism), shutdownCtx)
+	if err != nil {
+		shutdown()
+		setError(errOut, err)
+		return 0
+	}
+
+	lh := &listenHandle{
+		ch:          ch,
+		shutdownCtx: shutdownCtx,
+		shutdown:    shutdown,
+	}
+
+	h := storeHandle(lh)
+	*listenHandleOut = C.ulonglong(h)
+	return 1
+}
+
+//export DSPlatformAllocate
+func DSPlatformAllocate(
+	platformHandle C.ulonglong,
+	allocID *C.ulonglong,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	id, _, err := platform.Allocate()
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*allocID = C.ulonglong(id)
+	return 1
+}
+
+//export DSPlatformCreate
+func DSPlatformCreate(
+	platformHandle C.ulonglong,
+	pc C.int,
+	line C.int,
+	tick C.int,
+	eventsBytes *C.char,
+	eventsLen C.int,
+	errMsg *C.char,
+	name *C.char,
+	program *C.char,
+	source *C.char,
+	lang *C.char,
+	allocID C.ulonglong,
+	contextBytes *C.char,
+	contextLen C.int,
+	idOut *C.ulonglong,
+	existsOut *C.int,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	eventsSer := C.GoBytes(unsafe.Pointer(eventsBytes), C.int(eventsLen))
+	events, err := platforms.DeserEvents(eventsSer)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
+	ctx, err := platforms.DeserializeContext(ctxSer)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	var isolateErr error
+	errMsgStr := C.GoString(errMsg)
+	if errMsgStr != "" {
+		isolateErr = &FFIWorkerError{Message: errMsgStr}
+	}
+
+	id, exists, err := platform.Create(
+		int(pc),
+		int(line),
+		int(tick),
+		events,
+		isolateErr,
+		C.GoString(name),
+		C.GoString(program),
+		C.GoString(source),
+		C.GoString(lang),
+		uint(allocID),
+		ctx,
+	)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*idOut = C.ulonglong(id)
+	if exists {
+		*existsOut = 1
+	} else {
+		*existsOut = 0
+	}
+
+	return 1
+}
+
+//export DSPlatformUpdate
+func DSPlatformUpdate(
+	platformHandle C.ulonglong,
+	notificationBytes *C.char,
+	notificationLen C.int,
+	isolateID C.ulonglong,
+	currTick C.int,
+	pc C.int,
+	line C.int,
+	nextTick C.int,
+	eventsBytes *C.char,
+	eventsLen C.int,
+	errMsg *C.char,
+	source *C.char,
+	contextBytes *C.char,
+	contextLen C.int,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	notificationSer := C.GoBytes(
+		unsafe.Pointer(notificationBytes),
+		C.int(notificationLen),
+	)
+	notification, err := platforms.DeserNotification(notificationSer)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	eventsSer := C.GoBytes(unsafe.Pointer(eventsBytes), C.int(eventsLen))
+	events, err := platforms.DeserEvents(eventsSer)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
+	ctx, err := platforms.DeserializeContext(ctxSer)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	var isolateErr error
+	errMsgStr := C.GoString(errMsg)
+	if errMsgStr != "" {
+		isolateErr = &FFIWorkerError{Message: errMsgStr}
+	}
+
+	err = platform.Update(
+		notification,
+		int(pc),
+		int(line),
+		int(nextTick),
+		events,
+		isolateErr,
+		C.GoString(source),
+		ctx,
+	)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	return 1
+}
+
+//export DSPlatformGetVar
+func DSPlatformGetVar(
+	platformHandle C.ulonglong,
+	name *C.char,
+	varName *C.char,
+	resultOut **C.char,
+	resultLen *C.int,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	value, err := platform.GetVar(C.GoString(name), C.GoString(varName))
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	data, err := msgpack.Marshal(value)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*resultOut = C.CString(string(data))
+	*resultLen = C.int(len(data))
+	return 1
+}
+
+//export DSPlatformGetTrace
+func DSPlatformGetTrace(
+	platformHandle C.ulonglong,
+	name *C.char,
+	resultOut **C.char,
+	resultLen *C.int,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	traces, err := platform.GetTrace(C.GoString(name))
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	data, err := msgpack.Marshal(traces)
+	if err != nil {
+		setError(errOut, err)
+		return 0
+	}
+
+	*resultOut = C.CString(string(data))
+	*resultLen = C.int(len(data))
+	return 1
+}
+
+//export DSListenRecv
+func DSListenRecv(
+	listenHandleID C.ulonglong,
+	resultOut **C.char,
+	resultLen *C.int,
+	errOut **C.char,
+) C.int {
+	lh, ok := getHandle[*listenHandle](uint64(listenHandleID))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	select {
+	case notification := <-lh.ch:
+		ackID := storeHandle(notification.Ack)
+
+		data, err := platforms.SerNotification(ackID, notification)
+		if err != nil {
+			setError(errOut, err)
+			return 0
+		}
+
+		*resultOut = C.CString(string(data))
+		*resultLen = C.int(len(data))
+		return 1
+
+	case <-lh.shutdownCtx.Done():
+		setError(errOut, &FFIWorkerError{Message: "shutdown"})
+		return 0
+	}
+}
+
+//export DSListenAck
+func DSListenAck(
+	ackID C.ulonglong,
+	errMsg *C.char,
+	errOut **C.char,
+) C.int {
+	ack, ok := getHandle[func(error)](uint64(ackID))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	deleteHandle(uint64(ackID))
+
+	var ackErr error
+	errMsgStr := C.GoString(errMsg)
+	if errMsgStr != "" {
+		ackErr = &FFIWorkerError{Message: errMsgStr}
+	}
+
+	ack(ackErr)
+	return 1
+}
+
+//export DSCloseHandle
+func DSCloseHandle(handle C.ulonglong) {
+	id := uint64(handle)
+
+	if lh, ok := getHandle[*listenHandle](id); ok {
+		lh.shutdown()
+		deleteHandle(id)
+		return
+	}
+
+	if cancel, ok := getHandle[context.CancelFunc](id); ok {
+		cancel()
+		deleteHandle(id)
+		return
+	}
+
+	deleteHandle(id)
+}
+
+var handleCounter uint64
+var handles sync.Map
+
+func storeHandle(obj any) uint64 {
+	id := atomic.AddUint64(&handleCounter, 1)
+	handles.Store(id, obj)
+
+	return id
+}
+
+func getHandle[T any](id uint64) (T, bool) {
+	v, ok := handles.Load(id)
+	if !ok {
+		var zero T
+		return zero, false
+	}
+
+	return v.(T), true
+}
+
+func deleteHandle(id uint64) {
+	handles.Delete(id)
+}
+
+func setError(errOut **C.char, err error) {
+	if err == nil {
+		*errOut = C.CString("unknown error")
+		return
+	}
+	*errOut = C.CString(err.Error())
+}
+
+func main() {}

@@ -250,20 +250,23 @@ func isEqualWant(a, b any) bool {
 	}
 	return false
 }
+
 func getVenvBinPath(tool string) string {
-	venvPath := ".venv/bin/" + tool
-	if _, err := os.Stat(venvPath); err == nil {
-		return venvPath
+	dir, _ := os.Getwd()
+	for {
+		venvPath := filepath.Join(dir, ".venv", "bin", tool)
+		if _, err := os.Stat(venvPath); err == nil {
+			return venvPath
+		}
+
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
 	}
 
-	cmd := exec.Command("poetry", "env", "info", "-p")
-	output, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-
-	venvRoot := strings.TrimSpace(string(output))
-	return filepath.Join(venvRoot, "bin", tool)
+	return ""
 }
 
 func init() {

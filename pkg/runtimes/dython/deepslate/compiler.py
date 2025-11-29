@@ -19,8 +19,7 @@ from deepslate.blocks import (
 
 
 class Instruction(Protocol):
-    def is_instr(self) -> None:
-        ...
+    def is_instr(self) -> None: ...
 
 
 @dataclass

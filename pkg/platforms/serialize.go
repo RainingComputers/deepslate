@@ -27,6 +27,28 @@ type EventUnion struct {
 	Expire  uint64            `msgpack:"expire,omitempty"`
 }
 
+type EventNotifyUnion struct {
+	Type     string `msgpack:"type,omitempty"`
+	Targ     uint   `msgpack:"targ,omitempty"`
+	Idx      uint   `msgpack:"idx,omitempty"`
+	Url      string `msgpack:"url,omitempty"`
+	Id       string `msgpack:"id,omitempty"`
+	Response []byte `msgpack:"response,omitempty"`
+	Err      string `msgpack:"err,omitempty"`
+}
+
+type NotificationUnion struct {
+	AckID   uint64            `msgpack:"ack_id,omitempty"`
+	ID      uint              `msgpack:"id,omitempty"`
+	PC      int               `msgpack:"pc,omitempty"`
+	Line    int               `msgpack:"line,omitempty"`
+	Tick    int               `msgpack:"tick,omitempty"`
+	Program string            `msgpack:"program,omitempty"`
+	Arrival int64             `msgpack:"arrival,omitempty"`
+	Ctx     []byte            `msgpack:"ctx,omitempty"`
+	Notify  *EventNotifyUnion `msgpack:"notify,omitempty"`
+}
+
 func interContext(ctx Context) (NormContext, error) {
 	nctx := NormContext{
 		Ints:      make(map[string]int),
@@ -77,7 +99,7 @@ func interContext(ctx Context) (NormContext, error) {
 	return nctx, nil
 }
 
-func UninterContext(nctx NormContext) Context {
+func uninterContext(nctx NormContext) Context {
 	ctx := Context{
 		Vars:    make(map[string]any),
 		VarsSer: make(map[string][]byte),
@@ -229,7 +251,7 @@ func DeserializeContext(ctxSer []byte) (Context, error) {
 		}
 	}
 
-	ctx := UninterContext(nctx)
+	ctx := uninterContext(nctx)
 
 	return ctx, nil
 }
@@ -277,4 +299,125 @@ func Keys(events []Event) []string {
 	}
 
 	return keys
+}
+
+func interEventNotify(notify EventNotify) *EventNotifyUnion {
+	if notify == nil {
+		return nil
+	}
+
+	switch n := notify.(type) {
+	case HttpListenEventNotify:
+		return &EventNotifyUnion{
+			Type:     "HttpListenEventNotify",
+			Targ:     n.Targ,
+			Idx:      n.Idx,
+			Url:      n.Url,
+			Response: n.Response,
+			Err:      n.Err,
+		}
+
+	case TimerEventNotify:
+		return &EventNotifyUnion{
+			Type: "TimerEventNotify",
+			Targ: n.Targ,
+			Idx:  n.Idx,
+			Id:   n.Id,
+			Err:  n.Err,
+		}
+	}
+
+	return nil
+}
+
+func uninterEventNotify(u *EventNotifyUnion) EventNotify {
+	if u == nil {
+		return nil
+	}
+
+	switch u.Type {
+	case "HttpListenEventNotify":
+		return HttpListenEventNotify{
+			Targ:     u.Targ,
+			Idx:      u.Idx,
+			Url:      u.Url,
+			Response: u.Response,
+			Err:      u.Err,
+		}
+
+	case "TimerEventNotify":
+		return TimerEventNotify{
+			Targ: u.Targ,
+			Idx:  u.Idx,
+			Id:   u.Id,
+			Err:  u.Err,
+		}
+	}
+
+	return nil
+}
+
+func interNotification(
+	ackID uint64,
+	notification PlatformNotification,
+) (NotificationUnion, error) {
+	ctxBytes, err := SerCtx(notification.Ctx)
+	if err != nil {
+		return NotificationUnion{}, err
+	}
+
+	return NotificationUnion{
+		AckID:   ackID,
+		ID:      notification.ID,
+		PC:      notification.PC,
+		Line:    notification.Line,
+		Tick:    notification.Tick,
+		Program: notification.Program,
+		Arrival: notification.Arrival,
+		Ctx:     ctxBytes,
+		Notify:  interEventNotify(notification.Notify),
+	}, nil
+}
+
+func uninterNotification(u NotificationUnion) PlatformNotification {
+	return PlatformNotification{
+		ID:      u.ID,
+		PC:      u.PC,
+		Line:    u.Line,
+		Tick:    u.Tick,
+		Program: u.Program,
+		Arrival: u.Arrival,
+		Notify:  uninterEventNotify(u.Notify),
+	}
+}
+
+func SerNotification(ackID uint64, notification PlatformNotification) ([]byte, error) {
+	u, err := interNotification(ackID, notification)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := msgpack.Marshal(u)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize notification",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserNotification(data []byte) (PlatformNotification, error) {
+	var u NotificationUnion
+
+	err := msgpack.Unmarshal(data, &u)
+	if err != nil {
+		return PlatformNotification{}, &PlatformError{
+			Message: "unable to deserialize notification",
+			Err:     err,
+		}
+	}
+
+	return uninterNotification(u), nil
 }

@@ -3,89 +3,16 @@ from dataclasses import dataclass
 import json
 
 from deepslate.errors import DSError
-
-
-class Context(Protocol):
-    def set_var(self, name: str, value: Any) -> None:
-        ...
-
-    def get_var(self, name: str) -> Any:
-        ...
-
-    def gen_key(self) -> str:
-        ...
-
-    def millis_now(self) -> int:
-        ...
-
-
-class Event(Protocol):
-    def key(self) -> str:
-        ...
-
-
-@dataclass
-class HttpRequestEvent:
-    method: str
-    url: str
-    headers: dict[str, str]
-    data: bytes
-
-    def key(self) -> str:
-        return self.url
-
-
-@dataclass
-class HttpListenEvent:
-    method: str
-    url: str
-
-    def key(self) -> str:
-        return self.url
-
-
-@dataclass
-class TimerEvent:
-    id: str
-    expire: int
-
-    def key(self) -> str:
-        return self.id
-
-
-class EventNotify(Protocol):
-    def target(self) -> int:
-        ...
-
-    def index(self) -> int:
-        ...
-
-
-@dataclass
-class HttpListenEventNotify:
-    targ: int
-    idx: int
-    response: bytes
-    err: str | None
-
-    def target(self) -> int:
-        return self.targ
-
-    def index(self) -> int:
-        return self.idx
-
-
-@dataclass
-class TimerEventNotify:
-    targ: int
-    idx: int
-    err: str | None
-
-    def target(self) -> int:
-        return self.targ
-
-    def index(self) -> int:
-        return self.idx
+from deepslate.platform import (
+    Context,
+    Event,
+    EventNotify,
+    HttpRequestEvent,
+    HttpListenEvent,
+    TimerEvent,
+    HttpListenEventNotify,
+    TimerEventNotify,
+)
 
 
 StartFunc = Callable[[Context], Event | DSError]
@@ -99,8 +26,7 @@ class Future:
 
 
 class Block(Protocol):
-    def is_block(self) -> None:
-        ...
+    def is_block(self) -> None: ...
 
 
 @dataclass
@@ -259,8 +185,8 @@ def http_request(
     line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    headers: Callable[[Context], dict[str, str]],
-    data: Callable[[Context], bytes],
+    headers: Callable[[Context], dict[str, str] | None],
+    data: Callable[[Context], bytes | None],
     ret_fn: Callable[[Context, bytes | DSError], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
