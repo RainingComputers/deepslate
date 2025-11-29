@@ -13,6 +13,8 @@
         "Dupher",
         "dython",
         "Elif",
+        "gofmt",
+        "golines",
         "healthcheck",
         "httpaddr",
         "incpc",
@@ -31,6 +33,7 @@
         "pgxpool",
         "pycache",
         "Rabbitmq",
+        "sharedlib",
         "sslmode",
         "stdlib",
         "stmts",
@@ -47,5 +50,6 @@
         "varsser",
         "venv"
     ],
-    "python.defaultInterpreterPath": "./.venv/bin/python"
+    "python.defaultInterpreterPath": "./.venv/bin/python",
+    "python.terminal.activateEnvironment": false
 }

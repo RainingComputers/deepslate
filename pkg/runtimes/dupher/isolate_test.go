@@ -35,15 +35,15 @@ func TestIsolate(t *testing.T) {
 					func(ctx runtime.Context) bool {
 						return runtime.GetVar[bool](ctx, "flag")
 					},
-					runtime.Body(0,
+					runtime.Body(3,
 						runtime.Sync(
-							3,
+							4,
 							func(ctx runtime.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					runtime.Body(0,
+					runtime.Body(5,
 						runtime.Sync(
-							5,
+							6,
 							func(ctx runtime.Context) { ctx.SetVar("result", "no") },
 						),
 					),
@@ -70,15 +70,15 @@ func TestIsolate(t *testing.T) {
 					func(ctx runtime.Context) bool {
 						return platforms.GetVar[bool](ctx, "flag")
 					},
-					runtime.Body(0,
+					runtime.Body(3,
 						runtime.Sync(
-							3,
+							4,
 							func(ctx runtime.Context) { ctx.SetVar("result", "yes") },
 						),
 					),
-					runtime.Body(0,
+					runtime.Body(5,
 						runtime.Sync(
-							5,
+							6,
 							func(ctx runtime.Context) { ctx.SetVar("result", "no") },
 						),
 					),
@@ -104,9 +104,9 @@ func TestIsolate(t *testing.T) {
 					func(ctx runtime.Context) { ctx.SetVar("skipped", true) },
 				),
 				runtime.BodyLabeled(
-					0, "end",
+					3, "end",
 					runtime.Sync(
-						3,
+						4,
 						func(ctx runtime.Context) { ctx.SetVar("done", true) },
 					),
 				),
@@ -124,9 +124,9 @@ func TestIsolate(t *testing.T) {
 		{
 			name: "jump backward",
 			prog: runtime.Program(runtime.Body(0,
-				runtime.BodyLabeled(0, "loop",
-					runtime.Sync(1, func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
-					runtime.Goto(2, "loop"),
+				runtime.BodyLabeled(1, "loop",
+					runtime.Sync(2, func(ctx runtime.Context) { ctx.SetVar("x", 1) }),
+					runtime.Goto(3, "loop"),
 				),
 			), ""),
 			steps: []isolateTestStep{
@@ -267,17 +267,17 @@ func TestIsolate(t *testing.T) {
 					func(ctx runtime.Context) { ctx.SetVar("counter", 0) },
 				),
 				runtime.BodyLabeled(
-					0, "loop",
+					2, "loop",
 					runtime.Sleep(
-						2,
+						3,
 						func(ctx runtime.Context) time.Duration {
 							return 100 * time.Millisecond
 						},
 					),
-					runtime.Sync(3, func(ctx runtime.Context) {
+					runtime.Sync(4, func(ctx runtime.Context) {
 						ctx.SetVar("counter", runtime.GetVar[int](ctx, "counter")+1)
 					}),
-					runtime.Goto(4, "loop"),
+					runtime.Goto(5, "loop"),
 				),
 			), ""),
 			steps: []isolateTestStep{

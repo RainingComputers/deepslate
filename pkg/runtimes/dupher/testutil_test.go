@@ -227,6 +227,7 @@ func runWorkerTest(
 			if err != nil {
 				t.Fatalf("step %d failed to send request %v", stepIdx, err)
 			}
+
 			resp.Body.Close()
 			time.Sleep(200 * time.Millisecond)
 		}

@@ -70,9 +70,7 @@ def assert_isolate_step(
     result = iso.run_step(step.notify)
 
     if step.want_err:
-        assert isinstance(
-            result, IsolateError
-        ), f"step {step_num} expected error got nil"
+        assert isinstance(result, IsolateError), f"step {step_num} expected error got nil"
         if step.want_err_msg:
             assert step.want_err_msg in result.message, (
                 f"step {step_num} error message mismatch "

@@ -30,8 +30,9 @@ from deepslate.errors import DSError
             name="basic steps",
             prog=program(
                 body(
-                    sync(lambda ctx: ctx.set_var("x", 1)),
-                    sync(lambda ctx: ctx.set_var("y", 2)),
+                    0,
+                    sync(1, lambda ctx: ctx.set_var("x", 1)),
+                    sync(2, lambda ctx: ctx.set_var("y", 2)),
                 ),
                 "",
             ),
@@ -44,11 +45,13 @@ from deepslate.errors import DSError
             name="branch taken",
             prog=program(
                 body(
-                    sync(lambda ctx: ctx.set_var("flag", True)),
+                    0,
+                    sync(1, lambda ctx: ctx.set_var("flag", True)),
                     if_(
+                        2,
                         lambda ctx: ctx.get_var("flag"),
-                        body(sync(lambda ctx: ctx.set_var("result", "yes"))),
-                        body(sync(lambda ctx: ctx.set_var("result", "no"))),
+                        body(3, sync(4, lambda ctx: ctx.set_var("result", "yes"))),
+                        body(5, sync(6, lambda ctx: ctx.set_var("result", "no"))),
                     ),
                 ),
                 "",
@@ -69,11 +72,13 @@ from deepslate.errors import DSError
             name="branch not taken",
             prog=program(
                 body(
-                    sync(lambda ctx: ctx.set_var("flag", False)),
+                    0,
+                    sync(1, lambda ctx: ctx.set_var("flag", False)),
                     if_(
+                        2,
                         lambda ctx: ctx.get_var("flag"),
-                        body(sync(lambda ctx: ctx.set_var("result", "yes"))),
-                        body(sync(lambda ctx: ctx.set_var("result", "no"))),
+                        body(3, sync(4, lambda ctx: ctx.set_var("result", "yes"))),
+                        body(5, sync(6, lambda ctx: ctx.set_var("result", "no"))),
                     ),
                 ),
                 "",
@@ -90,9 +95,12 @@ from deepslate.errors import DSError
             name="jump forward",
             prog=program(
                 body(
-                    goto("end"),
-                    sync(lambda ctx: ctx.set_var("skipped", True)),
-                    body_labeled("end", sync(lambda ctx: ctx.set_var("done", True))),
+                    0,
+                    goto(1, "end"),
+                    sync(2, lambda ctx: ctx.set_var("skipped", True)),
+                    body_labeled(
+                        3, "end", sync(4, lambda ctx: ctx.set_var("done", True))
+                    ),
                 ),
                 "",
             ),
@@ -110,11 +118,13 @@ from deepslate.errors import DSError
             name="jump backward",
             prog=program(
                 body(
+                    0,
                     body_labeled(
+                        1,
                         "loop",
-                        sync(lambda ctx: ctx.set_var("x", 1)),
-                        goto("loop"),
-                    )
+                        sync(2, lambda ctx: ctx.set_var("x", 1)),
+                        goto(3, "loop"),
+                    ),
                 ),
                 "",
             ),
@@ -130,8 +140,9 @@ from deepslate.errors import DSError
             name="exit",
             prog=program(
                 body(
-                    ret(lambda ctx: ctx.set_var("__return__", 42)),
-                    sync(lambda ctx: ctx.set_var("unreachable", True)),
+                    0,
+                    ret(1, lambda ctx: ctx.set_var("__return__", 42)),
+                    sync(2, lambda ctx: ctx.set_var("unreachable", True)),
                 ),
                 "",
             ),
@@ -150,16 +161,17 @@ from deepslate.errors import DSError
             name="await with notify",
             prog=program(
                 body(
+                    0,
                     await_block(
+                        1,
                         lambda ctx: TimerEvent(id="timer1", expire=2000),
                         lambda ctx, notify: (
                             ctx.set_var("triggered", True)
                             if cast(TimerEventNotify, notify).err is None
                             else None
                         ),
-                        0,
                     ),
-                    sync(lambda ctx: ctx.set_var("done", True)),
+                    sync(2, lambda ctx: ctx.set_var("done", True)),
                 ),
                 "",
             ),
@@ -175,7 +187,7 @@ from deepslate.errors import DSError
         ),
         IsolateTestCase(
             name="notify when not awaiting",
-            prog=program(body(sync(lambda ctx: ctx.set_var("x", 1))), ""),
+            prog=program(body(0, sync(1, lambda ctx: ctx.set_var("x", 1))), ""),
             steps=[
                 IsolateTestStep(want_done=True, want_pc=1, want_events=0),
                 IsolateTestStep(
@@ -187,7 +199,7 @@ from deepslate.errors import DSError
         ),
         IsolateTestCase(
             name="notify when done",
-            prog=program(body(), ""),
+            prog=program(body(0), ""),
             steps=[
                 IsolateTestStep(want_done=True, want_pc=0, want_events=0),
                 IsolateTestStep(
@@ -201,11 +213,12 @@ from deepslate.errors import DSError
             name="await error",
             prog=program(
                 body(
+                    0,
                     await_block(
+                        1,
                         lambda ctx: DSError("start failed"),
                         lambda ctx, notify: None,
-                        0,
-                    )
+                    ),
                 ),
                 "",
             ),
@@ -217,15 +230,16 @@ from deepslate.errors import DSError
             name="trigger error",
             prog=program(
                 body(
+                    0,
                     await_block(
+                        1,
                         lambda ctx: TimerEvent(id="timer2", expire=1000),
                         lambda ctx, notify: (
                             DSError("trigger failed")
                             if cast(TimerEventNotify, notify).err is None
                             else None
                         ),
-                        0,
-                    )
+                    ),
                 ),
                 "",
             ),
@@ -242,16 +256,19 @@ from deepslate.errors import DSError
             name="complex workflow with sleep and goto",
             prog=program(
                 body(
-                    sync(lambda ctx: ctx.set_var("counter", 0)),
+                    0,
+                    sync(1, lambda ctx: ctx.set_var("counter", 0)),
                     body_labeled(
+                        2,
                         "loop",
-                        sleep(lambda ctx: 0.0001, 0),
+                        sleep(3, lambda ctx: 0.0001),
                         sync(
+                            4,
                             lambda ctx: ctx.set_var(
                                 "counter", ctx.get_var("counter") + 1
-                            )
+                            ),
                         ),
-                        goto("loop"),
+                        goto(5, "loop"),
                     ),
                 ),
                 "",

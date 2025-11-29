@@ -14,7 +14,6 @@ import (
 )
 
 func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc {
-
 	tmpl := template.Must(template.ParseFS(content, "templates/*.html"))
 	platformName, version := platform.InspectorVersion()
 
@@ -193,14 +192,7 @@ func handleInspectPage(
 			status = http.StatusNotFound
 		}
 
-		writeHTMLError(
-			tmpl,
-			w,
-			platformName,
-			version,
-			status,
-			err.Error(),
-		)
+		writeHTMLError(tmpl, w, platformName, version, status, err.Error())
 		return
 	}
 
@@ -217,7 +209,7 @@ func handleInspectPage(
 		return
 	}
 
-	dark := isDarkTheme(r)
+	dark := dark(r)
 	hasSource := isolate.Source != ""
 
 	var sourceHTML template.HTML
@@ -268,7 +260,7 @@ func writeHTMLError(
 	writeHTML(tmpl, w, "error", data)
 }
 
-func isDarkTheme(r *http.Request) bool {
+func dark(r *http.Request) bool {
 	cookie, err := r.Cookie("theme")
 	if err != nil {
 		return false

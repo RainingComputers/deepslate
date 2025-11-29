@@ -1,4 +1,0 @@
-#!/bin/bash
-
-gofmt -w .
-golines --max-len=90 -w .

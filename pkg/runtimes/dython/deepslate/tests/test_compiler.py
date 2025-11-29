@@ -24,16 +24,17 @@ from deepslate.blocks import (
     [
         CompilerTestCase(
             name="empty program",
-            prog=program(body(), ""),
+            prog=program(body(0), ""),
             want_instrs=[],
         ),
         CompilerTestCase(
             name="multiple sync blocks",
             prog=program(
                 body(
-                    sync(lambda ctx: None),
-                    sync(lambda ctx: None),
-                    sync(lambda ctx: None),
+                    0,
+                    sync(1, lambda ctx: None),
+                    sync(2, lambda ctx: None),
+                    sync(3, lambda ctx: None),
                 ),
                 "",
             ),
@@ -45,7 +46,7 @@ from deepslate.blocks import (
         ),
         CompilerTestCase(
             name="ret block",
-            prog=program(body(ret(lambda ctx: None)), ""),
+            prog=program(body(0, ret(1, lambda ctx: None)), ""),
             want_instrs=[
                 WantInstruction(type="Step"),
                 WantInstruction(type="Exit"),
@@ -53,7 +54,7 @@ from deepslate.blocks import (
         ),
         CompilerTestCase(
             name="pass block",
-            prog=program(body(pass_block()), ""),
+            prog=program(body(0, pass_block(1)), ""),
             want_instrs=[
                 WantInstruction(type="Nop"),
             ],
@@ -62,11 +63,13 @@ from deepslate.blocks import (
             name="if block without else",
             prog=program(
                 body(
+                    0,
                     if_(
+                        1,
                         lambda ctx: True,
-                        body(sync(lambda ctx: None)),
-                        body(pass_block()),
-                    )
+                        body(2, sync(3, lambda ctx: None)),
+                        body(4, pass_block(5)),
+                    ),
                 ),
                 "",
             ),
@@ -81,11 +84,13 @@ from deepslate.blocks import (
             name="if block with else",
             prog=program(
                 body(
+                    0,
                     if_(
+                        1,
                         lambda ctx: True,
-                        body(sync(lambda ctx: None)),
-                        body(sync(lambda ctx: None)),
-                    )
+                        body(2, sync(3, lambda ctx: None)),
+                        body(4, sync(5, lambda ctx: None)),
+                    ),
                 ),
                 "",
             ),
@@ -100,17 +105,21 @@ from deepslate.blocks import (
             name="nested if blocks",
             prog=program(
                 body(
+                    0,
                     if_(
+                        1,
                         lambda ctx: True,
                         body(
+                            2,
                             if_(
+                                3,
                                 lambda ctx: False,
-                                body(sync(lambda ctx: None)),
-                                body(sync(lambda ctx: None)),
-                            )
+                                body(4, sync(5, lambda ctx: None)),
+                                body(6, sync(7, lambda ctx: None)),
+                            ),
                         ),
-                        body(pass_block()),
-                    )
+                        body(8, pass_block(9)),
+                    ),
                 ),
                 "",
             ),
@@ -128,11 +137,12 @@ from deepslate.blocks import (
             name="await block",
             prog=program(
                 body(
+                    0,
                     await_block(
+                        1,
                         lambda ctx: TimerEvent(id="test", expire=0),
                         lambda ctx, notify: None,
-                        0,
-                    )
+                    ),
                 ),
                 "",
             ),
@@ -144,11 +154,13 @@ from deepslate.blocks import (
             name="labeled block with goto",
             prog=program(
                 body(
+                    0,
                     body_labeled(
+                        1,
                         "loop",
-                        sync(lambda ctx: None),
-                        goto("loop"),
-                    )
+                        sync(2, lambda ctx: None),
+                        goto(3, "loop"),
+                    ),
                 ),
                 "",
             ),
@@ -161,11 +173,13 @@ from deepslate.blocks import (
             name="labeled block with forward goto",
             prog=program(
                 body(
-                    goto("end"),
-                    sync(lambda ctx: None),
+                    0,
+                    goto(1, "end"),
+                    sync(2, lambda ctx: None),
                     body_labeled(
+                        3,
                         "end",
-                        sync(lambda ctx: None),
+                        sync(4, lambda ctx: None),
                     ),
                 ),
                 "",
@@ -180,10 +194,11 @@ from deepslate.blocks import (
             name="multiple labels",
             prog=program(
                 body(
-                    body_labeled("start", sync(lambda ctx: None)),
-                    body_labeled("middle", sync(lambda ctx: None)),
-                    body_labeled("end", sync(lambda ctx: None)),
-                    goto("start"),
+                    0,
+                    body_labeled(1, "start", sync(2, lambda ctx: None)),
+                    body_labeled(3, "middle", sync(4, lambda ctx: None)),
+                    body_labeled(5, "end", sync(6, lambda ctx: None)),
+                    goto(7, "start"),
                 ),
                 "",
             ),
@@ -198,35 +213,46 @@ from deepslate.blocks import (
             name="nested if with goto and labels",
             prog=program(
                 body(
-                    body_labeled("start", sync(lambda ctx: None)),
+                    0,
+                    body_labeled(1, "start", sync(2, lambda ctx: None)),
                     if_(
+                        3,
                         lambda ctx: True,
                         body(
+                            4,
                             if_(
+                                5,
                                 lambda ctx: True,
                                 body(
-                                    sync(lambda ctx: None),
-                                    goto("increment"),
+                                    6,
+                                    sync(7, lambda ctx: None),
+                                    goto(8, "increment"),
                                 ),
                                 body(
+                                    9,
                                     if_(
+                                        10,
                                         lambda ctx: True,
                                         body(
-                                            sync(lambda ctx: None),
-                                            goto("increment"),
+                                            11,
+                                            sync(12, lambda ctx: None),
+                                            goto(13, "increment"),
                                         ),
                                         body(
-                                            sync(lambda ctx: None),
-                                            goto("increment"),
+                                            14,
+                                            sync(15, lambda ctx: None),
+                                            goto(16, "increment"),
                                         ),
-                                    )
+                                    ),
                                 ),
-                            )
+                            ),
                         ),
-                        body(goto("end")),
+                        body(17, goto(18, "end")),
                     ),
-                    body_labeled("increment", sync(lambda ctx: None), goto("start")),
-                    body_labeled("end", ret(lambda ctx: None)),
+                    body_labeled(
+                        19, "increment", sync(20, lambda ctx: None), goto(21, "start")
+                    ),
+                    body_labeled(22, "end", ret(23, lambda ctx: None)),
                 ),
                 "",
             ),

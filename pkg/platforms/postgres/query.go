@@ -98,3 +98,17 @@ func updateAndFetchOne[T any](
 ) (T, error) {
 	return fetchOne(pool, query, rowFunc, args...)
 }
+
+func withMemo[K comparable, V any](memo map[K]V, key K, fn func() (V, error)) (V, error) {
+	if v, ok := memo[key]; ok {
+		return v, nil
+	}
+
+	v, err := fn()
+	if err != nil {
+		return v, err
+	}
+
+	memo[key] = v
+	return v, nil
+}

@@ -23,17 +23,6 @@ type navData struct {
 	Platform string
 }
 
-type isolatesPageData struct {
-	navData
-	Summary    platforms.WorkersSummary
-	Isolates   []platforms.IsolateState
-	Limit      uint
-	HasPrev    bool
-	HasNext    bool
-	PrevAfter  uint
-	NextBefore uint
-}
-
 type traceData struct {
 	ArrivalUTC   string
 	Key          string
@@ -46,6 +35,17 @@ type traceData struct {
 	BeforeSource template.HTML
 	AfterSource  template.HTML
 	UpdatedUTC   string
+}
+
+type isolatesPageData struct {
+	navData
+	Summary    platforms.WorkersSummary
+	Isolates   []platforms.IsolateState
+	Limit      uint
+	HasPrev    bool
+	HasNext    bool
+	PrevAfter  uint
+	NextBefore uint
 }
 
 type inspectPageData struct {

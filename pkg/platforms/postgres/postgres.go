@@ -82,12 +82,6 @@ type isolateStateExistsRow struct {
 	Exists bool `db:"exists"`
 }
 
-type updateResultRow struct {
-	platforms.IsolateState
-	BeforeSource string `db:"before_source"`
-	BeforeCtx    []byte `db:"before_ctx"`
-}
-
 func (p Postgres) Create(
 	pc int,
 	line int,
@@ -142,7 +136,7 @@ func (p Postgres) Create(
 		SELECT id, name, program, source, lang, line, tick, await, status, error, context,
 			created_at, true AS exists
 		FROM isolates
-		WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM insert_attempt)
+		WHERE name = $2
 	`, pgx.RowToStructByName[isolateStateExistsRow],
 		allocid, name, program, source, lang, pc, line, tick,
 		await, eventsSer, status, errSer, ctxSer, now)
@@ -154,6 +148,12 @@ func (p Postgres) Create(
 	}
 
 	return row.ID, row.Exists, nil
+}
+
+type updateResultRow struct {
+	platforms.IsolateState
+	BeforeSource string `db:"before_source"`
+	BeforeCtx    []byte `db:"before_ctx"`
 }
 
 func (p Postgres) Update(
@@ -360,22 +360,6 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 }
 
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
-	exists, err := fetchOne(p.pool, `
-		SELECT EXISTS(SELECT 1 FROM isolates WHERE id = $1)
-	`, pgx.RowTo[bool], id)
-	if err != nil {
-		return nil, &platforms.PlatformError{
-			Message: fmt.Sprintf("unable to check if isolate %d exists", id),
-			Err:     err,
-		}
-	}
-
-	if !exists {
-		return nil, &platforms.PlatformIsolateDoesNotExistError{
-			Name: fmt.Sprintf("%d", id),
-		}
-	}
-
 	traces, err := fetchMany(p.pool, `
 		SELECT isolate, key, before_pc, after_pc, line_before, line_after, before_source,
 			after_source, before_ctx, after_ctx, arrival, updated, terminated
@@ -608,8 +592,12 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 
 	matches := []targetMatch{}
 
+	ctxMemo := make(map[uint]platforms.Context)
+
 	for _, row := range rows {
-		ctx, err := platforms.DeserializeContext(row.CtxSer)
+		ctx, err := withMemo(ctxMemo, row.Target, func() (platforms.Context, error) {
+			return platforms.DeserializeContext(row.CtxSer)
+		})
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.Target, err)
@@ -772,15 +760,22 @@ func poll(p *Postgres) ([]pollResult, error) {
 
 	updates := []pollResult{}
 
+	ctxMemo := make(map[uint]platforms.Context)
+	eventsMemo := make(map[uint][]platforms.Event)
+
 	for _, row := range rows {
-		ctx, err := platforms.DeserializeContext(row.CtxSer)
+		ctx, err := withMemo(ctxMemo, row.ID, func() (platforms.Context, error) {
+			return platforms.DeserializeContext(row.CtxSer)
+		})
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
 				row.ID, err)
 			continue
 		}
 
-		events, err := platforms.DeserEvents(row.EventsSer)
+		events, err := withMemo(eventsMemo, row.ID, func() ([]platforms.Event, error) {
+			return platforms.DeserEvents(row.EventsSer)
+		})
 		if err != nil {
 			log.Printf("platform: unable to deserialize events for isolate %d: %v",
 				row.ID, err)
@@ -929,7 +924,9 @@ func timers(p *Postgres, handler func(id string), shutdownCtx context.Context) {
 		currentTime := time.Now().UTC().UnixMilli()
 
 		ids, err := fetchMany(p.pool, `
-		WITH to_fire AS (
+		UPDATE timers
+		SET lock = $3
+		WHERE id IN (
 			SELECT id
 			FROM timers
 			WHERE fired = false
@@ -938,11 +935,7 @@ func timers(p *Postgres, handler func(id string), shutdownCtx context.Context) {
 			FOR UPDATE SKIP LOCKED
 			LIMIT $2
 		)
-		UPDATE timers
-		SET lock = $3
-		FROM to_fire
-		WHERE timers.id = to_fire.id
-		RETURNING timers.id
+		RETURNING id
 	`, pgx.RowTo[string], currentTime, p.limit, p.id)
 		if err != nil {
 			log.Printf("platform: unable to expire timer: %v", err)
@@ -1000,7 +993,9 @@ func requests(
 ) {
 	main := func() {
 		requests, err := fetchMany(p.pool, `
-		WITH to_process AS (
+		UPDATE requests
+		SET lock = $2
+		WHERE id IN (
 			SELECT id
 			FROM requests
 			WHERE received = false
@@ -1008,11 +1003,7 @@ func requests(
 			FOR UPDATE SKIP LOCKED
 			LIMIT $1
 		)
-		UPDATE requests
-		SET lock = $2
-		FROM to_process
-		WHERE requests.id = to_process.id
-		RETURNING requests.id, requests.url, requests.request, requests.response
+		RETURNING id, url, request, response
 	`, pgx.RowToStructByName[requestRow], p.limit, p.id)
 		if err != nil {
 			log.Printf("platform: unable to process request: %v", err)
