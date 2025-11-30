@@ -47,9 +47,6 @@ a {
 .flex-1 {
     flex: 1;
 }
-.grid {
-    display: grid;
-}
 .between {
     justify-content: space-between;
 }
@@ -59,21 +56,24 @@ a {
 .wrap {
     flex-wrap: wrap;
 }
-.max-h-300 {
-    max-height: 300px;
-}
-.max-h-400 {
-    max-height: 400px;
+.grid {
+    display: grid;
 }
 .grid-stats {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
-.grid-a2212col {
+.grid-a2212 {
     grid-template-columns: auto 1fr 1fr 0.5fr 0.5fr 1fr;
     gap: 1rem;
 }
 .col-full {
     grid-column: 1 / -1;
+}
+.max-h-300 {
+    max-height: 300px;
+}
+.max-h-400 {
+    max-height: 400px;
 }
 
 /* -=[Spacing]=- */
@@ -116,9 +116,6 @@ a {
 .text-error {
     color: #f85149;
 }
-.uppercase {
-    text-transform: uppercase;
-}
 
 /* -=[Borders]=- */
 .border {
@@ -127,12 +124,11 @@ a {
 .bb {
     border-bottom: 1px solid var(--border);
 }
-
 .overflow-y-auto {
     overflow-y: auto;
 }
 
-/* -=[Components]=- */
+/* -=[Table]=- */
 .table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -161,6 +157,7 @@ tr.clickable:hover {
     background: var(--bg-hover-strong);
 }
 
+/* -=[Logo]=- */
 .logo {
     height: 2.5rem;
     width: 2.5rem;
@@ -179,6 +176,7 @@ tr.clickable:hover {
     font-weight: bold;
 }
 
+/* -=[Status]=- */
 .status {
     padding: 0.125rem 0.5rem;
     font-size: 0.75rem;
@@ -208,6 +206,7 @@ tr.clickable:hover {
     color: #f85149;
 }
 
+/* -=[Stat]=- */
 .stat {
     text-align: center;
 }
@@ -221,11 +220,13 @@ tr.clickable:hover {
     text-transform: uppercase;
 }
 
+/* -=[Card]=- */
 .card {
     flex: 1;
     min-width: 300px;
 }
 
+/* -=[KV Grid]=- */
 .kv-grid {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -246,6 +247,7 @@ tr.clickable:hover {
     padding: 0.125rem 0.25rem;
 }
 
+/* -=[Accordion]=- */
 .accordion {
     border-bottom: 1px solid var(--border);
     min-width: 700px;
@@ -285,11 +287,11 @@ tr.clickable:hover {
     padding: 1.5rem;
     border-top: 1px solid var(--border);
 }
-
 .accordion-detail > * {
     min-width: 280px;
 }
 
+/* -=[Source]=- */
 .source {
     overflow-x: auto;
     font-family: monospace;
@@ -312,6 +314,7 @@ tr.clickable:hover {
     padding: 0;
 }
 
+/* -=[Theme Toggle]=- */
 .theme-toggle {
     align-items: center;
     background: none;

@@ -5,6 +5,7 @@
         "buildmode",
         "BYTEA",
         "condn",
+        "dataclass",
         "dbconn",
         "dbmate",
         "dburl",
