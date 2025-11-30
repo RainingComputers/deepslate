@@ -74,6 +74,10 @@ func (PassBlock) isBlock()        {}
 func (GotoBlock) isBlock()        {}
 func (ProgramBlock) isBlock()     {}
 
+func (p ProgramBlock) Source() string {
+	return p.source
+}
+
 func Body(line int, stmts ...Block) BodyBlock {
 	return BodyBlock{line: line, stmts: stmts}
 }
@@ -100,10 +104,6 @@ func Goto(line int, name string) GotoBlock {
 }
 func Program(body Block, source string) ProgramBlock {
 	return ProgramBlock{body: body, source: source}
-}
-
-func (p ProgramBlock) Source() string {
-	return p.source
 }
 
 func HttpListen(
@@ -170,7 +170,7 @@ func Sleep(line int, duration func(Context) time.Duration) AwaitBlock {
 		func(ctx Context) (platforms.Event, error) {
 			dur := duration(ctx)
 			expire := dur.Milliseconds() + ctx.MillisNow()
-			key := "timer-" + ctx.GenKey()
+			key := "timer-" + dur.String() + "-" + ctx.GenKey()
 
 			return platforms.TimerEvent{Id: key, Expire: uint64(expire)}, nil
 		},

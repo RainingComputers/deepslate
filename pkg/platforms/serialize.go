@@ -37,7 +37,7 @@ type EventNotifyUnion struct {
 	Err      string `msgpack:"err,omitempty"`
 }
 
-type NotificationUnion struct {
+type PlatformNotificationUnion struct {
 	AckID   uint64            `msgpack:"ack_id,omitempty"`
 	ID      uint              `msgpack:"id,omitempty"`
 	PC      int               `msgpack:"pc,omitempty"`
@@ -195,112 +195,6 @@ func uninterEvents(unions []EventUnion) []Event {
 	return result
 }
 
-func SerCtx(ctx Context) ([]byte, error) {
-	nctx, err := interContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := msgpack.Marshal(nctx)
-	if err != nil {
-		return nil, &PlatformError{
-			Message: "unable to serialize context",
-			Err:     err,
-		}
-	}
-
-	return data, nil
-}
-
-func SerEvents(events []Event) ([]byte, error) {
-	if len(events) == 0 {
-		return []byte{}, nil
-	}
-
-	unions := interEvents(events)
-
-	data, err := msgpack.Marshal(unions)
-	if err != nil {
-		return nil, &PlatformError{
-			Message: "unable to serialize events",
-			Err:     err,
-		}
-	}
-
-	return data, nil
-}
-
-func SerErr(err error) string {
-	if err != nil {
-		return err.Error()
-	}
-
-	return ""
-}
-
-func DeserializeContext(ctxSer []byte) (Context, error) {
-	var nctx NormContext
-
-	if len(ctxSer) > 0 {
-		err := msgpack.Unmarshal(ctxSer, &nctx)
-		if err != nil {
-			return Context{}, &PlatformError{
-				Message: "unable to deserialize context",
-				Err:     err,
-			}
-		}
-	}
-
-	ctx := uninterContext(nctx)
-
-	return ctx, nil
-}
-
-func DeserEvents(eventsSer []byte) ([]Event, error) {
-	var events []Event
-
-	if len(eventsSer) > 0 {
-		var unions []EventUnion
-
-		err := msgpack.Unmarshal(eventsSer, &unions)
-		if err != nil {
-			return nil, &PlatformError{
-				Message: "unable to deserialize events",
-				Err:     err,
-			}
-		}
-
-		events = uninterEvents(unions)
-	}
-
-	if events == nil {
-		events = []Event{}
-	}
-
-	return events, nil
-}
-
-func GetStatus(await []Event, isolateErr error) (string, bool) {
-	if len(await) > 0 {
-		return "awaiting", false
-	}
-
-	if isolateErr != nil {
-		return "error", true
-	}
-
-	return "done", true
-}
-
-func Keys(events []Event) []string {
-	keys := make([]string, len(events))
-	for i, event := range events {
-		keys[i] = event.Key()
-	}
-
-	return keys
-}
-
 func interEventNotify(notify EventNotify) *EventNotifyUnion {
 	if notify == nil {
 		return nil
@@ -360,13 +254,13 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 func interNotification(
 	ackID uint64,
 	notification PlatformNotification,
-) (NotificationUnion, error) {
+) (PlatformNotificationUnion, error) {
 	ctxBytes, err := SerCtx(notification.Ctx)
 	if err != nil {
-		return NotificationUnion{}, err
+		return PlatformNotificationUnion{}, err
 	}
 
-	return NotificationUnion{
+	return PlatformNotificationUnion{
 		AckID:   ackID,
 		ID:      notification.ID,
 		PC:      notification.PC,
@@ -379,7 +273,7 @@ func interNotification(
 	}, nil
 }
 
-func uninterNotification(u NotificationUnion) PlatformNotification {
+func uninterNotification(u PlatformNotificationUnion) PlatformNotification {
 	return PlatformNotification{
 		ID:      u.ID,
 		PC:      u.PC,
@@ -389,6 +283,112 @@ func uninterNotification(u NotificationUnion) PlatformNotification {
 		Arrival: u.Arrival,
 		Notify:  uninterEventNotify(u.Notify),
 	}
+}
+
+func GetStatus(await []Event, isolateErr error) (string, bool) {
+	if len(await) > 0 {
+		return "awaiting", false
+	}
+
+	if isolateErr != nil {
+		return "error", true
+	}
+
+	return "done", true
+}
+
+func Keys(events []Event) []string {
+	keys := make([]string, len(events))
+	for i, event := range events {
+		keys[i] = event.Key()
+	}
+
+	return keys
+}
+
+func SerErr(err error) string {
+	if err != nil {
+		return err.Error()
+	}
+
+	return ""
+}
+
+func SerCtx(ctx Context) ([]byte, error) {
+	nctx, err := interContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := msgpack.Marshal(nctx)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize context",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserCtx(ctxSer []byte) (Context, error) {
+	var nctx NormContext
+
+	if len(ctxSer) > 0 {
+		err := msgpack.Unmarshal(ctxSer, &nctx)
+		if err != nil {
+			return Context{}, &PlatformError{
+				Message: "unable to deserialize context",
+				Err:     err,
+			}
+		}
+	}
+
+	ctx := uninterContext(nctx)
+
+	return ctx, nil
+}
+
+func SerEvents(events []Event) ([]byte, error) {
+	if len(events) == 0 {
+		return []byte{}, nil
+	}
+
+	unions := interEvents(events)
+
+	data, err := msgpack.Marshal(unions)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize events",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserEvents(eventsSer []byte) ([]Event, error) {
+	var events []Event
+
+	if len(eventsSer) > 0 {
+		var unions []EventUnion
+
+		err := msgpack.Unmarshal(eventsSer, &unions)
+		if err != nil {
+			return nil, &PlatformError{
+				Message: "unable to deserialize events",
+				Err:     err,
+			}
+		}
+
+		events = uninterEvents(unions)
+	}
+
+	if events == nil {
+		events = []Event{}
+	}
+
+	return events, nil
 }
 
 func SerNotification(ackID uint64, notification PlatformNotification) ([]byte, error) {
@@ -409,7 +409,7 @@ func SerNotification(ackID uint64, notification PlatformNotification) ([]byte, e
 }
 
 func DeserNotification(data []byte) (PlatformNotification, error) {
-	var u NotificationUnion
+	var u PlatformNotificationUnion
 
 	err := msgpack.Unmarshal(data, &u)
 	if err != nil {

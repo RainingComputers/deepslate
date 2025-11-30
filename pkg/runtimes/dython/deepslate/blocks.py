@@ -1,5 +1,6 @@
 from typing import Protocol, Any, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 import json
 
 from deepslate.errors import DSError
@@ -215,7 +216,7 @@ def sleep(line: int, duration: Callable[[Context], float]) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         dur = duration(ctx)
         expire = int(dur * 1000) + ctx.millis_now()
-        key = "timer-" + ctx.gen_key()
+        key = "timer-" + str(timedelta(seconds=dur)) + ctx.gen_key()
 
         return TimerEvent(id=key, expire=expire)
 

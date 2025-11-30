@@ -102,17 +102,53 @@ func handleIsolatesPage(
 	var limit uint = 16
 
 	if beforeStr != "" {
-		parsed, _ := strconv.ParseUint(beforeStr, 10, 64)
+		parsed, err := strconv.ParseUint(beforeStr, 10, 64)
+		if err != nil {
+			writeHTMLError(
+				tmpl,
+				w,
+				platformName,
+				version,
+				http.StatusBadRequest,
+				"invalid before parameter",
+			)
+			return
+		}
+
 		before = uint(parsed)
 	}
 
 	if afterStr != "" {
-		parsed, _ := strconv.ParseUint(afterStr, 10, 64)
+		parsed, err := strconv.ParseUint(afterStr, 10, 64)
+		if err != nil {
+			writeHTMLError(
+				tmpl,
+				w,
+				platformName,
+				version,
+				http.StatusBadRequest,
+				"invalid before parameter",
+			)
+			return
+		}
+
 		after = uint(parsed)
 	}
 
 	if limitStr != "" {
-		parsed, _ := strconv.ParseUint(limitStr, 10, 64)
+		parsed, err := strconv.ParseUint(limitStr, 10, 64)
+		if err != nil {
+			writeHTMLError(
+				tmpl,
+				w,
+				platformName,
+				version,
+				http.StatusBadRequest,
+				"invalid before parameter",
+			)
+			return
+		}
+
 		limit = uint(parsed)
 	}
 
@@ -129,7 +165,7 @@ func handleIsolatesPage(
 		return
 	}
 
-	result, err := platform.InspectorList(before, after, limit)
+	list, err := platform.InspectorList(before, after, limit)
 	if err != nil {
 		writeHTMLError(
 			tmpl,
@@ -149,12 +185,12 @@ func handleIsolatesPage(
 			Platform: platformName,
 		},
 		Summary:    summary,
-		Isolates:   result.Isolates,
+		Isolates:   list.Isolates,
 		Limit:      limit,
-		HasPrev:    result.HasPrev,
-		HasNext:    result.HasNext,
-		PrevAfter:  result.PrevAfter,
-		NextBefore: result.NextBefore,
+		HasPrev:    list.HasPrev,
+		HasNext:    list.HasNext,
+		PrevAfter:  list.PrevAfter,
+		NextBefore: list.NextBefore,
 	}
 
 	writeHTML(tmpl, w, "isolates", data)
@@ -214,7 +250,12 @@ func handleInspectPage(
 
 	var sourceHTML template.HTML
 	if hasSource {
-		sourceHTML = highlightSource(isolate.Source, isolate.Lang, isolate.Line, dark)
+		sourceHTML = syntaxHighlightCodeHTML(
+			isolate.Source,
+			isolate.Lang,
+			isolate.Line,
+			dark,
+		)
 	}
 
 	data := inspectPageData{

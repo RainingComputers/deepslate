@@ -90,7 +90,7 @@ extern "C" {
 extern int DSTranspilePython(char* source, char** result, char** errOut);
 extern int DSTranspileGo(char* source, char** result, char** errOut);
 extern int DSNewPostgres(unsigned long id, char* dburl, char* addr, unsigned long interval, unsigned long timerRes, unsigned long limit, unsigned long long* handle, char** errOut);
-extern int DSSpawnInspector(unsigned long long platformHandle, char* addr, unsigned long long* cancelHandle, char** errOut);
+extern int DSSpawnInspector(unsigned long long platformHandle, char* addr, unsigned long long* shutdownHandle, char** errOut);
 extern int DSPlatformListen(unsigned long long platformHandle, unsigned long parallelism, unsigned long long* listenHandleOut, char** errOut);
 extern int DSPlatformAllocate(unsigned long long platformHandle, unsigned long long* allocID, char** errOut);
 extern int DSPlatformCreate(unsigned long long platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, unsigned long long allocID, char* contextBytes, int contextLen, unsigned long long* idOut, int* existsOut, char** errOut);

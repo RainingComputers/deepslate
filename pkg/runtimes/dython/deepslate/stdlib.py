@@ -47,17 +47,17 @@ def json_unmarshal[T](serialized: bytes, _type: type[T]) -> T:
 def compile_flow(source: str) -> tuple[str, ProgramBlock]:
     transpiled = libdpsl.transpile(source)
 
-    local_ns: dict[str, Any] = {}
-    exec(transpiled, local_ns)
+    exec_ns: dict[str, Any] = {}
+    exec(transpiled, exec_ns)
 
-    for name, value in local_ns.items():
+    for name, value in exec_ns.items():
         if callable(value):
             return name, value()
 
     raise ValueError("no flow function found in transpiled code")
 
 
-def flow[T: Callable[..., ProgramBlock]](fn: T) -> T:
+def flow(fn: Callable) -> Callable[[], ProgramBlock]:
     source = inspect.getsource(fn)
     source = source.replace("@flow", "").lstrip()
 

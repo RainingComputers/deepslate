@@ -19,7 +19,7 @@ from deepslate.blocks import (
 
 
 class Instruction(Protocol):
-    def is_instr(self) -> None: ...
+    def instr_line(self) -> int: ...
 
 
 @dataclass
@@ -27,8 +27,8 @@ class Step:
     stmt: Callable[[Context], None]
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
@@ -37,8 +37,8 @@ class Branch:
     no: int
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
@@ -47,16 +47,16 @@ class Select:
     trigger: list[TriggerFunc]
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
 class Exit:
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
@@ -64,16 +64,16 @@ class Jump:
     loc: int
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
 class Nop:
     line: int
 
-    def is_instr(self) -> None:
-        pass
+    def instr_line(self) -> int:
+        return self.line
 
 
 @dataclass
@@ -146,5 +146,4 @@ def _compile_block(ctx: _CompileContext, blk: Block) -> None:
 def _patch_jumps(ctx: _CompileContext) -> None:
     for idx, label in ctx.jumps.items():
         jump = ctx.instructions[idx]
-        assert isinstance(jump, Jump)
-        ctx.instructions[idx] = Jump(loc=ctx.labels[label], line=jump.line)
+        ctx.instructions[idx] = Jump(loc=ctx.labels[label], line=jump.instr_line())

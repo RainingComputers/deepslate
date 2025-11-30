@@ -9,7 +9,6 @@
     --bg-hover: #f3f4f6;
     --bg-hover-strong: #eaeef2;
 }
-
 [data-theme="dark"] {
     --bg: #0d1117;
     --fg: #e6edf3;
@@ -25,7 +24,6 @@
 * {
     box-sizing: border-box;
 }
-
 body {
     font-family: monospace;
     max-width: 900px;
@@ -35,11 +33,9 @@ body {
     color: var(--fg);
     background: var(--bg);
 }
-
 body.wide {
     max-width: 1200px;
 }
-
 a {
     color: var(--accent);
 }
@@ -63,14 +59,12 @@ a {
 .wrap {
     flex-wrap: wrap;
 }
-
 .max-h-300 {
     max-height: 300px;
 }
 .max-h-400 {
     max-height: 400px;
 }
-
 .grid-stats {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
@@ -78,7 +72,6 @@ a {
     grid-template-columns: auto 1fr 1fr 0.5fr 0.5fr 1fr;
     gap: 1rem;
 }
-
 .col-full {
     grid-column: 1 / -1;
 }

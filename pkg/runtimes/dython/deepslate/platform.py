@@ -88,7 +88,7 @@ class TimerEventNotify:
 
 
 @dataclass
-class Notification:
+class PlatformNotification:
     ack_id: int
     id: int
     pc: int

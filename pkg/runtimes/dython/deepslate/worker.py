@@ -3,8 +3,8 @@ import logging
 import threading
 
 import msgpack
-from deepslate import libdpsl
 
+from deepslate import libdpsl
 from deepslate.blocks import ProgramBlock
 from deepslate.platform import Context, Event
 from deepslate.serialize import (
@@ -17,10 +17,6 @@ from deepslate.isolate import new_isolate
 from deepslate.errors import IsolateError
 
 logger = logging.getLogger(__name__)
-
-
-def _log_error(err: Exception) -> None:
-    logger.error("worker error: %s", err)
 
 
 def _worker(
@@ -54,17 +50,17 @@ def _worker(
         try:
             instructions = programs[program_name]
         except KeyError as error:
-            _log_error(error)
+            libdpsl.listen_ack(ack_id, str(error))
             continue
 
         isolate = new_isolate(ctx, instructions, pc, tick)
 
         result = isolate.run(notify)
+        events: list[Event] | None = None
 
         if isinstance(result[0], IsolateError):
             err, line = result
             err_msg = err.message
-            events: list[Event] | None = None
         else:
             events, line = result
             err_msg = ""
@@ -75,7 +71,7 @@ def _worker(
         try:
             source = sources[program_name]
         except KeyError as error:
-            _log_error(error)
+            libdpsl.listen_ack(ack_id, str(error))
             continue
 
         try:
@@ -95,7 +91,7 @@ def _worker(
         except libdpsl.PlatformShutdownError:
             continue
         except libdpsl.PlatformError as error:
-            _log_error(error)
+            libdpsl.listen_ack(ack_id, str(error))
             continue
 
         try:
@@ -103,7 +99,7 @@ def _worker(
         except libdpsl.PlatformShutdownError:
             continue
         except libdpsl.PlatformError as error:
-            _log_error(error)
+            libdpsl.listen_ack(ack_id, str(error))
             continue
 
 
@@ -121,11 +117,11 @@ def _create(
     isolate = new_isolate(ctx, instructions, 0, 0)
 
     result = isolate.run(None)
+    events: list[Event] | None = None
 
     if isinstance(result[0], IsolateError):
         err, line = result
         err_msg = err.message
-        events: list[Event] | None = None
     else:
         events, line = result
         err_msg = ""
@@ -210,3 +206,7 @@ def spawn_workers(
             t.join(timeout=5.0)
 
     return create_fn, get_fn, trace_fn, shutdown_fn
+
+
+def _log_error(error: Any) -> None:
+    logger.error("worker error: %s", error)

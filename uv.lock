@@ -332,7 +332,6 @@ dev = [
     { name = "build" },
     { name = "flake8" },
     { name = "mypy" },
-    { name = "pybindgen" },
     { name = "pytest" },
     { name = "requests" },
     { name = "sphinx" },
@@ -354,7 +353,6 @@ dev = [
     { name = "build", specifier = ">=1.0.0" },
     { name = "flake8", specifier = ">=6.0.0" },
     { name = "mypy", specifier = ">=1.1.1" },
-    { name = "pybindgen", specifier = ">=0.22.1" },
     { name = "pytest", specifier = ">=7.2.2" },
     { name = "requests", specifier = ">=2.31.0" },
     { name = "sphinx", specifier = ">=7.2.5" },
@@ -878,15 +876,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f9/e2/3e91f31a7d2b083fe6ef3fa267035b518369d9511ffab804f839851d2779/pluggy-1.6.0.tar.gz", hash = "sha256:7dcc130b76258d33b90f61b658791dede3486c3e6bfb003ee5c9bfb396dd22f3", size = 69412, upload-time = "2025-05-15T12:30:07.975Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl", hash = "sha256:e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746", size = 20538, upload-time = "2025-05-15T12:30:06.134Z" },
-]
-
-[[package]]
-name = "pybindgen"
-version = "0.22.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e0/8e/de441f26282eb869ac987c9a291af7e3773d93ffdb8e4add664b392ea439/PyBindGen-0.22.1.tar.gz", hash = "sha256:8c7f22391a49a84518f5a2ad06e3a5b1e839d10e34da7631519c8a28fcba3764", size = 449409, upload-time = "2022-03-30T09:59:46.927Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/f4/5fa8144cd33bb1f02b7e3ca9fdd98abe5a92885a793330e866c08a83db19/PyBindGen-0.22.1-py2.py3-none-any.whl", hash = "sha256:e9c2dad3c3e9da7811c271b5d6dcbb59ee59a2fe7877b4277556f95a9aea296e", size = 152772, upload-time = "2022-03-30T09:59:44.513Z" },
 ]
 
 [[package]]

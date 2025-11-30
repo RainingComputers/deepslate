@@ -29,22 +29,7 @@ class Isolate:
         if self._pc >= len(self._instructions):
             return 0
 
-        instr = self._instructions[self._pc]
-
-        if isinstance(instr, Step):
-            return instr.line
-        elif isinstance(instr, Branch):
-            return instr.line
-        elif isinstance(instr, Select):
-            return instr.line
-        elif isinstance(instr, Exit):
-            return instr.line
-        elif isinstance(instr, Jump):
-            return instr.line
-        elif isinstance(instr, Nop):
-            return instr.line
-
-        return 0
+        return self._instructions[self._pc].instr_line()
 
     def run(
         self, notify: EventNotify | None
@@ -61,6 +46,7 @@ class Isolate:
             result = self._step()
             if isinstance(result, IsolateError):
                 return result, self._last_line()
+
             done, pending = result
 
             if done or (pending is not None and len(pending) > 0):
@@ -128,7 +114,7 @@ class Isolate:
             for start in instr.start:
                 result = start(self._context)
                 if isinstance(result, DSError):
-                    return IsolateError(message=f"unable to await: {result}")
+                    return IsolateError(message="unable to await", error=result)
                 event = result
 
                 events.append(event)
@@ -147,19 +133,19 @@ class Isolate:
             self._pc += 1
             return done(), None
 
-        return IsolateError(message="unknown Instruction")
+        return IsolateError(message="unknown Instruction", error=None)
 
     def _notify_maybe_panic(self, notify: EventNotify) -> IsolateError | None:
         if self._pc >= len(self._instructions):
-            return IsolateError(message="isolate is done")
+            return IsolateError(message="isolate is done", error=None)
 
         instr = self._instructions[self._pc]
         if not isinstance(instr, Select):
-            return IsolateError(message="not awaiting any events")
+            return IsolateError(message="not awaiting any events", error=None)
 
         err = instr.trigger[notify.index()](self._context, notify)
         if err is not None:
-            return IsolateError(message=f"unable to resolve notify: {err}")
+            return IsolateError(message="unable to resolve notify", error=err)
 
         self._pc += 1
         return None

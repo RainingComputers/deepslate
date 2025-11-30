@@ -10,7 +10,7 @@ import (
 	"github.com/alecthomas/chroma/v2/styles"
 )
 
-func highlightSource(
+func syntaxHighlightCodeHTML(
 	source string,
 	lang string,
 	highlightLine int,
@@ -36,7 +36,11 @@ func highlightSource(
 	if dark {
 		highlightColor = "bg:#2d2610"
 	}
-	style, _ = style.Builder().Add(chroma.LineHighlight, highlightColor).Build()
+
+	style, err := style.Builder().Add(chroma.LineHighlight, highlightColor).Build()
+	if err != nil {
+		return plainCodeHTML(source)
+	}
 
 	formatter := html.New(
 		html.WithLineNumbers(true),
@@ -47,14 +51,18 @@ func highlightSource(
 
 	iterator, err := lexer.Tokenise(nil, source)
 	if err != nil {
-		return template.HTML("<pre>" + template.HTMLEscapeString(source) + "</pre>")
+		return plainCodeHTML(source)
 	}
 
 	var buf bytes.Buffer
 	err = formatter.Format(&buf, style, iterator)
 	if err != nil {
-		return template.HTML("<pre>" + template.HTMLEscapeString(source) + "</pre>")
+		return plainCodeHTML(source)
 	}
 
 	return template.HTML(buf.String())
+}
+
+func plainCodeHTML(source string) template.HTML {
+	return template.HTML("<pre>" + template.HTMLEscapeString(source) + "</pre>")
 }

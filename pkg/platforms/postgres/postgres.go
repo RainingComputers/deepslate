@@ -191,7 +191,7 @@ func (p Postgres) Update(
 
 	status, terminated := platforms.GetStatus(events, isolateErr)
 
-	updated := time.Now().UTC().UnixMilli()
+	now := time.Now().UTC().UnixMilli()
 
 	result, err := updateAndFetchOne(p.pool, `
 		UPDATE isolates
@@ -217,7 +217,7 @@ func (p Postgres) Update(
 			created_at, OLD.source as before_source, OLD.context as before_ctx
 	`, pgx.RowToStructByName[updateResultRow],
 		id, currTick, nextTick, pc, line, await, eventsSer,
-		status, errSer, ctxSer, updated, source)
+		status, errSer, ctxSer, now, source)
 	if err != nil {
 		return &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to update isolate %d", id),
@@ -229,7 +229,7 @@ func (p Postgres) Update(
 		p.traceCh,
 		id,
 		terminated,
-		updated,
+		now,
 		pc,
 		line,
 		notification,
@@ -262,7 +262,7 @@ func (p Postgres) GetVar(name string, var_ string) (any, error) {
 		}
 	}
 
-	ctx, err := platforms.DeserializeContext(ctxSer)
+	ctx, err := platforms.DeserCtx(ctxSer)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +596,7 @@ func (p Postgres) target(key string) ([]targetMatch, error) {
 
 	for _, row := range rows {
 		ctx, err := withMemo(ctxMemo, row.Target, func() (platforms.Context, error) {
-			return platforms.DeserializeContext(row.CtxSer)
+			return platforms.DeserCtx(row.CtxSer)
 		})
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
@@ -765,7 +765,7 @@ func poll(p *Postgres) ([]pollResult, error) {
 
 	for _, row := range rows {
 		ctx, err := withMemo(ctxMemo, row.ID, func() (platforms.Context, error) {
-			return platforms.DeserializeContext(row.CtxSer)
+			return platforms.DeserCtx(row.CtxSer)
 		})
 		if err != nil {
 			log.Printf("platform: unable to deserialize context for isolate %d: %v",
@@ -1100,12 +1100,6 @@ func makeRequest(
 ) pendingResp {
 	req, err := http.NewRequest(method, url, bytes.NewReader(data))
 	if err != nil {
-		log.Printf(
-			"platform: unable to construct request for url %s: %v",
-			url,
-			err,
-		)
-
 		return pendingResp{Err: err.Error()}
 	}
 

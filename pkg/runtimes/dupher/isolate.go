@@ -39,14 +39,6 @@ func (i *Isolate) Context() Context {
 	return i.context
 }
 
-func (i *Isolate) lastLine() int {
-	if i.pc >= len(i.instructions) {
-		return 0
-	}
-
-	return i.instructions[i.pc].InstrLine()
-}
-
 func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, int, error) {
 	if notify != nil {
 		err := i.notify(notify)
@@ -80,6 +72,14 @@ func (i *Isolate) RunStep(notify platforms.EventNotify) (bool, []platforms.Event
 	}
 
 	return i.step()
+}
+
+func (i *Isolate) lastLine() int {
+	if i.pc >= len(i.instructions) {
+		return 0
+	}
+
+	return i.instructions[i.pc].InstrLine()
 }
 
 func (i *Isolate) step() (done bool, pending []platforms.Event, err error) {

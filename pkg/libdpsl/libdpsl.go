@@ -25,17 +25,17 @@ func DSTranspilePython(
 	result **C.char,
 	errOut **C.char,
 ) C.int {
-	goSource := C.GoString(source)
+	sourceStr := C.GoString(source)
 
-	tokens := dython.Tokenize(goSource)
+	tokens := dython.Tokenize(sourceStr)
 
-	ast, err := dython.Parse(tokens, goSource)
+	ast, err := dython.Parse(tokens, sourceStr)
 	if err != nil {
 		setError(errOut, err)
 		return 0
 	}
 
-	output, err := dython.Transpile(*ast, goSource)
+	output, err := dython.Transpile(*ast, sourceStr)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -51,17 +51,17 @@ func DSTranspileGo(
 	result **C.char,
 	errOut **C.char,
 ) C.int {
-	goSource := C.GoString(source)
+	sourceStr := C.GoString(source)
 
-	tokens := dupher.Tokenize(goSource)
+	tokens := dupher.Tokenize(sourceStr)
 
-	ast, err := dupher.Parse(tokens, goSource)
+	ast, err := dupher.Parse(tokens, sourceStr)
 	if err != nil {
 		setError(errOut, err)
 		return 0
 	}
 
-	output, err := dupher.Transpile(*ast, goSource)
+	output, err := dupher.Transpile(*ast, sourceStr)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -104,7 +104,7 @@ func DSNewPostgres(
 func DSSpawnInspector(
 	platformHandle C.ulonglong,
 	addr *C.char,
-	cancelHandle *C.ulonglong,
+	shutdownHandle *C.ulonglong,
 	errOut **C.char,
 ) C.int {
 	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
@@ -113,10 +113,10 @@ func DSSpawnInspector(
 		return 0
 	}
 
-	cancel := inspector.SpawnInspector(platform, C.GoString(addr))
+	shutdown := inspector.SpawnInspector(platform, C.GoString(addr))
 
-	h := storeHandle(cancel)
-	*cancelHandle = C.ulonglong(h)
+	h := storeHandle(shutdown)
+	*shutdownHandle = C.ulonglong(h)
 	return 1
 }
 
@@ -215,7 +215,7 @@ func DSPlatformCreate(
 	}
 
 	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
-	ctx, err := platforms.DeserializeContext(ctxSer)
+	ctx, err := platforms.DeserCtx(ctxSer)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -297,7 +297,7 @@ func DSPlatformUpdate(
 	}
 
 	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
-	ctx, err := platforms.DeserializeContext(ctxSer)
+	ctx, err := platforms.DeserCtx(ctxSer)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -495,6 +495,7 @@ func setError(errOut **C.char, err error) {
 		*errOut = C.CString("unknown error")
 		return
 	}
+
 	*errOut = C.CString(err.Error())
 }
 

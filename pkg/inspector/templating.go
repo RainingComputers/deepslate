@@ -68,7 +68,7 @@ func formatContext(ctxBytes []byte) map[string]string {
 		return nil
 	}
 
-	ctx, err := platforms.DeserializeContext(ctxBytes)
+	ctx, err := platforms.DeserCtx(ctxBytes)
 	if err != nil {
 		return nil
 	}
@@ -135,7 +135,7 @@ func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData 
 		}
 
 		if t.BeforeSource != "" {
-			result[i].BeforeSource = highlightSource(
+			result[i].BeforeSource = syntaxHighlightCodeHTML(
 				t.BeforeSource,
 				lang,
 				t.LineBefore,
@@ -144,7 +144,7 @@ func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData 
 		}
 
 		if t.AfterSource != "" {
-			result[i].AfterSource = highlightSource(
+			result[i].AfterSource = syntaxHighlightCodeHTML(
 				t.AfterSource,
 				lang,
 				t.LineAfter,

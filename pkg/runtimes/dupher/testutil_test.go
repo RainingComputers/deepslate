@@ -84,7 +84,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 
 	if len(gotInstrs) != len(tt.wantInstrs) {
 		t.Errorf(
-			"got %d instructions want %d",
+			"instruction count mismatch got %d instructions want %d",
 			len(gotInstrs),
 			len(tt.wantInstrs),
 		)
@@ -95,22 +95,17 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			break
 		}
 
-		gotType := getInstrType(gotInstrs[i])
-		wantType := getInstrType(tt.wantInstrs[i])
+		gotType := instrType(gotInstrs[i])
+		wantType := instrType(tt.wantInstrs[i])
 		if gotType != wantType {
-			t.Errorf(
-				"instruction %d type mismatch got %q want %q",
-				i,
-				gotType,
-				wantType,
-			)
+			t.Errorf("instruction %d type mismatch got %q want %q", i, gotType, wantType)
 		}
 
 		if jumpInstr, ok := gotInstrs[i].(runtime.Jump); ok {
 			wantJump := tt.wantInstrs[i].(runtime.Jump)
 			if jumpInstr.Loc != wantJump.Loc {
 				t.Errorf(
-					"instruction %d jump location mismatch got %d, want %d",
+					"instruction %d jump location mismatch got %d want %d",
 					i,
 					jumpInstr.Loc,
 					wantJump.Loc,
@@ -122,7 +117,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 			wantBranch := tt.wantInstrs[i].(runtime.Branch)
 			if branchInstr.No != wantBranch.No {
 				t.Errorf(
-					"instruction %d branch no mismatch got %d, want %d",
+					"instruction %d branch no mismatch got %d want %d",
 					i,
 					branchInstr.No,
 					wantBranch.No,
@@ -133,7 +128,7 @@ func runCompilerTest(t *testing.T, tt compilerTestCase) {
 }
 
 func runIsolateTest(t *testing.T, tt isolateTestCase) {
-	ctx := NewTestContext()
+	ctx := runtime.Context{Vars: make(map[string]any)}
 	instr := runtime.Compile(tt.prog)
 	iso := runtime.NewIsolate(ctx, instr, 0, 0)
 
@@ -162,21 +157,11 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 		}
 
 		if done != step.wantDone {
-			t.Errorf(
-				"step %d done mismatch got %v want %v",
-				i,
-				done,
-				step.wantDone,
-			)
+			t.Errorf("step %d done mismatch got %v want %v", i, done, step.wantDone)
 		}
 
 		if iso.Pc() != step.wantPC {
-			t.Errorf(
-				"step %d pc mismatch got %d want %d",
-				i,
-				iso.Pc(),
-				step.wantPC,
-			)
+			t.Errorf("step %d pc mismatch got %d want %d", i, iso.Pc(), step.wantPC)
 		}
 
 		if len(events) != step.wantEvents {
@@ -193,13 +178,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 				got := ctx.Vars[key]
 
 				if got != want {
-					t.Errorf(
-						"step %d var %s mismatch got %v want %v",
-						i,
-						key,
-						got,
-						want,
-					)
+					t.Errorf("step %d var %s mismatch got %v want %v", i, key, got, want)
 				}
 			}
 		}
@@ -275,23 +254,19 @@ func runWorkerTest(
 
 		for i, wantTrace := range tc.wantTraces {
 			gotTrace := gotTraces[i]
-			keyMismatch := wantTrace.Key != "" && gotTrace.Key != wantTrace.Key
 
-			if keyMismatch ||
-				gotTrace.BeforePC != wantTrace.BeforePC ||
-				gotTrace.Terminated != wantTrace.Terminated {
-				t.Errorf(
-					"trace %d mismatch got %v want %v",
-					i,
-					gotTrace,
-					wantTrace,
-				)
+			traceMismatch := gotTrace.BeforePC != wantTrace.BeforePC ||
+				gotTrace.Terminated != wantTrace.Terminated ||
+				wantTrace.Key != "" && gotTrace.Key != wantTrace.Key
+
+			if traceMismatch {
+				t.Errorf("trace %d mismatch got %v want %v", i, gotTrace, wantTrace)
 			}
 		}
 	}
 }
 
-func getInstrType(instr runtime.Instruction) string {
+func instrType(instr runtime.Instruction) string {
 	switch instr.(type) {
 	case runtime.Step:
 		return "Step"
@@ -819,8 +794,4 @@ func createIsolate(
 	}
 
 	time.Sleep(200 * time.Millisecond)
-}
-
-func NewTestContext() runtime.Context {
-	return runtime.Context{Vars: make(map[string]any)}
 }

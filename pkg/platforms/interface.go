@@ -67,7 +67,12 @@ func GetError(c Context, name string) *string {
 			return nil
 		}
 
-		return v.(*string)
+		vStr := v.(*string)
+		if vStr == nil || *vStr == "" {
+			return nil
+		}
+
+		return vStr
 	}
 
 	return nil

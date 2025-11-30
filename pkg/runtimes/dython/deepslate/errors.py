@@ -2,12 +2,12 @@ from typing import Any
 
 
 class IsolateError:
-    def __init__(self, message: str, error: Any | None = None):
+    def __init__(self, message: str, error: Any | None):
         self.message = message
         self.error = error
 
     def __str__(self) -> str:
-        return f"isolate error: {self.message}"
+        return f"isolate error: {self.message}: {self.error}"
 
 
 class DSError:
@@ -16,4 +16,4 @@ class DSError:
         self.error = error
 
     def __str__(self) -> str:
-        return f"block error: {self.message}"
+        return self.message

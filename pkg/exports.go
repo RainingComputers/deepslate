@@ -98,29 +98,6 @@ func JsonUnmarshal[T any](
 	return runtime.JsonUnmarshal(line, data, ret)
 }
 
-/* -=[ Compilation and Instructions ]=- */
-
-type Instruction = runtime.Instruction
-type Step = runtime.Step
-type Branch = runtime.Branch
-type Select = runtime.Select
-type Exit = runtime.Exit
-type Jump = runtime.Jump
-type Nop = runtime.Nop
-
-func Compile(prog ProgramBlock) []Instruction {
-	return runtime.Compile(prog)
-}
-
-/* -=[ Isolate and Execution ]=- */
-
-type Isolate = runtime.Isolate
-type IsolateError = runtime.IsolateError
-
-func NewIsolate(ctx Context, instructions []Instruction, pc int, tick int) *Isolate {
-	return runtime.NewIsolate(ctx, instructions, pc, tick)
-}
-
 /* -=[ Worker Pool ]=- */
 
 func SpawnWorkers(
