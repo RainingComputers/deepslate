@@ -43,6 +43,18 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 			handleTracesFragment(tmpl, platform, w, r)
 		},
 	)
+	mux.HandleFunc(
+		"/fragments/isolate/source/",
+		func(w http.ResponseWriter, r *http.Request) {
+			handleSourceFragment(tmpl, platform, w, r)
+		},
+	)
+	mux.HandleFunc("/fragments/stats", func(w http.ResponseWriter, r *http.Request) {
+		handleStatsFragment(tmpl, platform, w, r)
+	})
+	mux.HandleFunc("/fragments/isolates", func(w http.ResponseWriter, r *http.Request) {
+		handleIsolatesTableFragment(tmpl, platform, w, r)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		handleIsolatesPage(tmpl, platform, platformName, version, w, r)
 	})
@@ -62,7 +74,8 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 func loadTemplates() *template.Template {
 	return template.Must(
 		template.New("").Funcs(template.FuncMap{
-			"hash": hash,
+			"hash":    hash,
+			"fmtLine": fmtLine,
 		}).ParseFS(content, "templates/*.html"),
 	)
 }
@@ -322,7 +335,7 @@ func handleVariablesFragment(
 		Variables: formatContext(isolate.Context),
 	}
 
-	writeHTML(tmpl, w, "variables-fragment", data)
+	writeHTML(tmpl, w, "variables", data)
 }
 
 func handleStatusFragment(
@@ -349,7 +362,7 @@ func handleStatusFragment(
 		Isolate: isolate,
 	}
 
-	writeHTML(tmpl, w, "status-fragment", data)
+	writeHTML(tmpl, w, "status", data)
 }
 
 func handleTracesFragment(
@@ -383,7 +396,127 @@ func handleTracesFragment(
 		HasSource: isolate.Source != "",
 	}
 
-	writeHTML(tmpl, w, "traces-fragment", data)
+	writeHTML(tmpl, w, "traces", data)
+}
+
+func handleSourceFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	path := strings.TrimPrefix(r.URL.Path, "/fragments/isolate/source/")
+
+	id, err := strconv.ParseUint(path, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid isolate id", http.StatusBadRequest)
+		return
+	}
+
+	isolate, err := platform.InspectorGet(uint(id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	hasSource := isolate.Source != ""
+	var sourceHTML template.HTML
+	if hasSource {
+		sourceHTML = syntaxHighlightCodeHTML(
+			isolate.Source,
+			isolate.Lang,
+			isolate.Line,
+			dark(r),
+		)
+	}
+
+	data := sourceFragmentData{
+		SourceHTML: sourceHTML,
+		HasSource:  hasSource,
+	}
+
+	writeHTML(tmpl, w, "source", data)
+}
+
+func handleStatsFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	summary, err := platform.InspectorSummary()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	data := statsFragmentData{
+		Summary: summary,
+	}
+
+	writeHTML(tmpl, w, "stats", data)
+}
+
+func handleIsolatesTableFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	beforeStr := r.URL.Query().Get("before")
+	afterStr := r.URL.Query().Get("after")
+	limitStr := r.URL.Query().Get("limit")
+
+	var before uint = 0
+	var after uint = 0
+	var limit uint = 16
+
+	if beforeStr != "" {
+		parsed, err := strconv.ParseUint(beforeStr, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid before parameter", http.StatusBadRequest)
+			return
+		}
+
+		before = uint(parsed)
+	}
+
+	if afterStr != "" {
+		parsed, err := strconv.ParseUint(afterStr, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid after parameter", http.StatusBadRequest)
+			return
+		}
+
+		after = uint(parsed)
+	}
+
+	if limitStr != "" {
+		parsed, err := strconv.ParseUint(limitStr, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid limit parameter", http.StatusBadRequest)
+			return
+		}
+
+		limit = uint(parsed)
+	}
+
+	list, err := platform.InspectorList(before, after, limit)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	data := isolatesTableFragmentData{
+		Isolates:   list.Isolates,
+		Limit:      limit,
+		HasPrev:    list.HasPrev,
+		HasNext:    list.HasNext,
+		PrevAfter:  list.PrevAfter,
+		NextBefore: list.NextBefore,
+	}
+
+	writeHTML(tmpl, w, "isolates-table", data)
 }
 
 func writeHTML(tmpl *template.Template, w http.ResponseWriter, name string, data any) {

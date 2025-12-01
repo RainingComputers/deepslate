@@ -264,6 +264,12 @@ tr.clickable:hover {
     content: "▶";
     font-size: 0.625rem;
     transition: transform 0.2s;
+    transform-origin: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
 }
 .accordion[open] summary::before {
     transform: rotate(90deg);
@@ -332,13 +338,13 @@ tr.clickable:hover {
     animation: flash 0.3s ease-out;
 }
 @keyframes flash {
-    from { background-color: rgba(240, 192, 0, 0.5); }
+    from { background-color: rgba(200, 200, 200, 0.4); }
 }
 .pop {
-    animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    animation: pop 0.25s ease-out;
 }
 @keyframes pop {
-    0% { transform: scale(0.9); opacity: 0; }
-    50% { transform: scale(1.03); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
+    0% { transform: scale(1); }
+    40% { transform: scale(1.1); }
+    100% { transform: scale(1); }
 }

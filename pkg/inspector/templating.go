@@ -79,10 +79,36 @@ type tracesFragmentData struct {
 	HasSource bool
 }
 
+type sourceFragmentData struct {
+	SourceHTML template.HTML
+	HasSource  bool
+}
+
+type statsFragmentData struct {
+	Summary platforms.WorkersSummary
+}
+
+type isolatesTableFragmentData struct {
+	Isolates   []platforms.IsolateState
+	Limit      uint
+	HasPrev    bool
+	HasNext    bool
+	PrevAfter  uint
+	NextBefore uint
+}
+
 func hash(v any) string {
 	h := fnv.New32a()
 	fmt.Fprintf(h, "%v", v)
 	return strconv.FormatUint(uint64(h.Sum32()), 36)
+}
+
+func fmtLine(line int) string {
+	if line == 0 {
+		return "END"
+	}
+
+	return strconv.Itoa(line)
 }
 
 func formatContext(ctxBytes []byte) map[string]string {

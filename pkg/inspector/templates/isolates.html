@@ -7,36 +7,24 @@
   <title>{{.Title}} - Deepslate Console</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/theme.js"></script>
+  <script src="/static/idiomorph.min.js"></script>
+  <script src="/static/reactivity.js"></script>
 </head>
 <body class="wide">
   {{template "nav" .}}
   <main>
-    <section class="grid grid-stats gap mb" id="stats">
+    <section class="mb">
       {{template "stats" .}}
     </section>
 
     <section>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>ID</th><th>Name</th><th>Program</th><th>Tick</th><th>Status</th></tr>
-          </thead>
-          <tbody id="isolates">
-            {{template "isolates-table" .}}
-          </tbody>
-        </table>
-      </div>
-      {{if not .Isolates}}<p class="text-muted text-center">No isolates yet</p>{{end}}
-      <div class="flex between py">
-        {{if .HasPrev}}
-        <a href="/?after={{.PrevAfter}}&limit={{.Limit}}">&larr; Prev</a>
-        {{else}}<span></span>{{end}}
-        {{if .HasNext}}
-        <a href="/?before={{.NextBefore}}&limit={{.Limit}}">Next &rarr;</a>
-        {{end}}
-      </div>
+      {{template "isolates-table" .}}
     </section>
   </main>
+  <script>
+  pollMorph('stats', '/fragments/stats', 'pop');
+  pollMorph('isolates-table', '/fragments/isolates' + window.location.search, 'pop');
+  </script>
 </body>
 </html>
 {{end}}

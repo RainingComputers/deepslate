@@ -29,24 +29,18 @@
         <div class="flex gap wrap mb">
             <section class="card border p">
                 <h2 class="m0 mb">Status</h2>
-                <div class="kv-grid" id="status">
-                    {{template "status" .}}
-                </div>
+                {{template "status" .}}
             </section>
 
             <section class="card border p">
                 <h2 class="m0 mb">Variables</h2>
-                <div class="kv-grid" id="variables">
-                    {{template "variables" .}}
-                </div>
+                {{template "variables" .}}
             </section>
         </div>
 
         <section class="border p mb">
             <h2 class="m0 mb">Source</h2>
-            <div id="source">
-                {{template "source" .}}
-            </div>
+            {{template "source" .}}
         </section>
 
         <section class="p">
@@ -60,9 +54,7 @@
                     <span>After Line</span>
                     <span>Updated UTC</span>
                 </div>
-                <div id="traces">
-                    {{template "traces" .}}
-                </div>
+                {{template "traces" .}}
             </div>
             {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
         </section>
@@ -70,6 +62,7 @@
     <script>
     pollMorph('status', '/fragments/isolate/status/{{.Isolate.ID}}', 'flash');
     pollMorph('variables', '/fragments/isolate/variables/{{.Isolate.ID}}', 'flash');
+    pollMorph('source', '/fragments/isolate/source/{{.Isolate.ID}}', 'flash');
     pollMorph('traces', '/fragments/isolate/traces/{{.Isolate.ID}}', 'pop');
     </script>
 </body>

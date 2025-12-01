@@ -12,10 +12,11 @@ function pollMorph(id, url, className, interval = 1000) {
             head: { style: "morph" },
             callbacks: {
                 beforeNodeAdded: (node) => {
-                    if (node.nodeType === 1 && node.id) {
+                    if (node.id) {
                         node.classList.add(className)
                         setTimeout(() => node.classList.remove(className), interval / 3)
                     }
+
                     return true
                 },
                 beforeNodeMorphed: (oldNode, newNode) => {
@@ -23,10 +24,13 @@ function pollMorph(id, url, className, interval = 1000) {
                         oldNode.classList.add(className)
                         setTimeout(() => oldNode.classList.remove(className), interval / 3)
                     }
+
                     return true
                 },
-                beforeAttributeUpdated: (name, _, __) => {
-                    if (name == "class") return false
+                beforeAttributeUpdated: (name, node, __) => {
+                    if ((name == "class" || name == "open" || name == "close") && node.id) {
+                        return false
+                    }
                 },
             },
         })
