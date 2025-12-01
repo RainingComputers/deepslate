@@ -161,6 +161,7 @@ type WorkersSummary struct {
 	Success  uint `db:"success"`
 	Error    uint `db:"error"`
 	Events   uint `db:"events"`
+	Lag      uint `db:"lag"`
 }
 
 type IsolateState struct {

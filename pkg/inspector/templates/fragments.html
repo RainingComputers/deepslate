@@ -16,6 +16,10 @@
   <div class="stat-value">{{.Summary.Error}}</div>
   <div class="stat-label">Error</div>
 </div>
+<div class="stat border p" id="stat-lag-{{hash .Summary.Lag}}">
+  <div class="stat-value">{{.Summary.Lag}}</div>
+  <div class="stat-label">Lag</div>
+</div>
 </div>
 {{end}}
 
