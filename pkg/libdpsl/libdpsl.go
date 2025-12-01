@@ -483,7 +483,8 @@ func getHandle[T any](id uint64) (T, bool) {
 		return zero, false
 	}
 
-	return v.(T), true
+	val, ok := v.(T)
+	return val, ok
 }
 
 func deleteHandle(id uint64) {

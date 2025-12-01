@@ -1,5 +1,5 @@
-from deepslate.libdpsl import new_postgres, spawn_inspector
-from deepslate.worker import spawn_workers
+from deepslate.libdpsl import new_postgres
+from deepslate.worker import spawn_workers, spawn_inspector
 from deepslate.stdlib import (
     http_listen,
     http_request,

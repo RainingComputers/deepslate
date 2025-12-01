@@ -208,5 +208,14 @@ def spawn_workers(
     return create_fn, get_fn, trace_fn, shutdown_fn
 
 
+def spawn_inspector(platform_handle: int, addr: str) -> ShutdownFn:
+    shutdown_handle = libdpsl.spawn_inspector(platform_handle, addr)
+
+    def shutdown_fn() -> None:
+        libdpsl.close_handle(shutdown_handle)
+
+    return shutdown_fn
+
+
 def _log_error(error: Any) -> None:
     logger.error("worker error: %s", error)
