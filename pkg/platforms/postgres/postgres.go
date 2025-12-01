@@ -296,7 +296,7 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 	}
 
 	traces, err := fetchMany(p.pool, `
-		SELECT isolate, key, before_pc, after_pc, line_before, line_after, before_source,
+		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after, before_source,
 			after_source, before_ctx, after_ctx, arrival, updated, terminated
 		FROM traces
 		WHERE isolate = $1
