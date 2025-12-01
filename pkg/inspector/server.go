@@ -164,7 +164,7 @@ func handleIsolatesPage(
 				platformName,
 				version,
 				http.StatusBadRequest,
-				"invalid before parameter",
+				"invalid after parameter",
 			)
 			return
 		}
@@ -181,7 +181,7 @@ func handleIsolatesPage(
 				platformName,
 				version,
 				http.StatusBadRequest,
-				"invalid before parameter",
+				"invalid limit parameter",
 			)
 			return
 		}
@@ -228,6 +228,7 @@ func handleIsolatesPage(
 		HasNext:    list.HasNext,
 		PrevAfter:  list.PrevAfter,
 		NextBefore: list.NextBefore,
+		PrevBefore: list.PrevBefore,
 	}
 
 	writeHTML(tmpl, w, "isolates", data)
@@ -514,6 +515,7 @@ func handleIsolatesTableFragment(
 		HasNext:    list.HasNext,
 		PrevAfter:  list.PrevAfter,
 		NextBefore: list.NextBefore,
+		PrevBefore: list.PrevBefore,
 	}
 
 	writeHTML(tmpl, w, "isolates-table", data)

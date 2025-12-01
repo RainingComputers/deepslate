@@ -49,6 +49,7 @@ type isolatesPageData struct {
 	HasNext    bool
 	PrevAfter  uint
 	NextBefore uint
+	PrevBefore uint
 }
 
 type inspectPageData struct {
@@ -95,6 +96,7 @@ type isolatesTableFragmentData struct {
 	HasNext    bool
 	PrevAfter  uint
 	NextBefore uint
+	PrevBefore uint
 }
 
 func hash(v any) string {

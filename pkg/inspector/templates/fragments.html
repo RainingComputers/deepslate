@@ -42,7 +42,7 @@
 {{if not .Isolates}}<p class="text-muted text-center">No isolates yet</p>{{end}}
 <div class="flex between py">
   {{if .HasPrev}}
-  <a id="prev-btn" href="/?after={{.PrevAfter}}&limit={{.Limit}}">&larr; Prev</a>
+  <a id="prev-btn" href="/?before={{.PrevBefore}}&after={{.PrevAfter}}&limit={{.Limit}}">&larr; Prev</a>
   {{else}}<span id="prev-btn"></span>{{end}}
   {{if .HasNext}}
   <a id="next-btn" href="/?before={{.NextBefore}}&limit={{.Limit}}">Next &rarr;</a>

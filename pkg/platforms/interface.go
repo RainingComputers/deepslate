@@ -184,6 +184,7 @@ type IsolateListResult struct {
 	HasNext    bool
 	PrevAfter  uint
 	NextBefore uint
+	PrevBefore uint
 }
 
 type Platform interface {

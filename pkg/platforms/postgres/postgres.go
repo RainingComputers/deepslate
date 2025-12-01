@@ -379,8 +379,9 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 
 type isolateListRow struct {
 	platforms.IsolateState
-	HasPrev bool `db:"has_prev"`
-	HasNext bool `db:"has_next"`
+	HasPrev    bool `db:"has_prev"`
+	HasNext    bool `db:"has_next"`
+	PrevBefore uint `db:"prev_before"`
 }
 
 func (p Postgres) InspectorList(
@@ -396,11 +397,18 @@ func (p Postgres) InspectorList(
 			WHERE ($1 = 0 OR id < $1) AND ($2 = 0 OR id > $2)
 			ORDER BY id DESC
 			LIMIT $3
+		),
+		prev_page AS (
+			SELECT id FROM isolates
+			WHERE id > (SELECT MAX(id) FROM page)
+			ORDER BY id ASC
+			LIMIT $3
 		)
 		SELECT
 			p.*,
 			EXISTS(SELECT 1 FROM isolates WHERE id > p.id) AS has_prev,
-			EXISTS(SELECT 1 FROM isolates WHERE id < p.id) AS has_next
+			EXISTS(SELECT 1 FROM isolates WHERE id < p.id) AS has_next,
+			COALESCE((SELECT MAX(id) + 1 FROM prev_page), 0) AS prev_before
 		FROM page p
 		ORDER BY p.id DESC
 	`, pgx.RowToStructByName[isolateListRow], before, after, limit)
@@ -427,6 +435,7 @@ func (p Postgres) InspectorList(
 		HasNext:    rows[len(rows)-1].HasNext,
 		PrevAfter:  rows[0].ID,
 		NextBefore: rows[len(rows)-1].ID,
+		PrevBefore: rows[0].PrevBefore,
 	}, nil
 }
 
