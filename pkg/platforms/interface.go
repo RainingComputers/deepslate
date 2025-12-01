@@ -127,6 +127,7 @@ func (e HttpListenEventNotify) Key() string  { return e.Url }
 func (e TimerEventNotify) Key() string       { return e.Id }
 
 type Trace struct {
+	ID           uint   `db:"id"`
 	Isolate      uint   `db:"isolate"`
 	Key          string `db:"key"`
 	BeforePC     int    `db:"before_pc"`

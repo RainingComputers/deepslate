@@ -14,6 +14,8 @@
         href="/static/style.css"
     >
     <script src="/static/theme.js"></script>
+    <script src="/static/idiomorph.min.js"></script>
+    <script src="/static/reactivity.js"></script>
 </head>
 
 <body class="wide">
@@ -25,75 +27,26 @@
         </div>
 
         <div class="flex gap wrap mb">
-            <section
-                class="card border p"
-                id="status-section"
-            >
+            <section class="card border p">
                 <h2 class="m0 mb">Status</h2>
-                <div class="kv-grid">
-                    <span class="kv-key">Name</span>
-                    <span
-                        class="kv-value"
-                        id="iso-name"
-                    >{{.Isolate.Name}}</span>
-                    <span class="kv-key">Program</span>
-                    <span
-                        class="kv-value"
-                        id="iso-program"
-                    >{{.Isolate.Program}}</span>
-                    <span class="kv-key">Tick</span>
-                    <span
-                        class="kv-value"
-                        id="iso-tick"
-                    >{{.Isolate.Tick}}</span>
-                    <span class="kv-key">Awaiting</span>
-                    <span
-                        class="kv-value"
-                        id="iso-await"
-                    >{{range .Isolate.Await}}{{.}} {{end}}{{if not .Isolate.Await}}-{{end}}</span>
-                    <span class="kv-key">Status</span>
-                    <span class="kv-value"><span
-                            id="iso-status"
-                            class="status status-{{.Isolate.Status}}"
-                        >{{.Isolate.Status}}</span></span>
-                    <span class="kv-key">Error</span>
-                    <span
-                        class="kv-value"
-                        id="iso-error"
-                    >{{if .Isolate.Error}}<span class="text-error">{{.Isolate.Error}}</span>{{else}}-{{end}}</span>
+                <div class="kv-grid" id="status">
+                    {{template "status" .}}
                 </div>
             </section>
 
-            <section
-                class="card border p"
-                id="variables-section"
-            >
+            <section class="card border p">
                 <h2 class="m0 mb">Variables</h2>
-                <div
-                    class="kv-grid"
-                    id="variables-container"
-                >
-                    {{range $k, $v := .Variables}}
-                    <span class="kv-key">{{$k}}</span>
-                    <code class="kv-value">{{$v}}</code>
-                    {{end}}
-                    {{if not .Variables}}<span class="text-muted col-full">No variables</span>{{end}}
+                <div class="kv-grid" id="variables">
+                    {{template "variables" .}}
                 </div>
             </section>
         </div>
 
-        <section
-            class="border p mb"
-            id="source-section"
-        >
+        <section class="border p mb">
             <h2 class="m0 mb">Source</h2>
-            {{if .HasSource}}
-            <div class="source max-h-400 overflow-y-auto">
-                {{.SourceHTML}}
+            <div id="source">
+                {{template "source" .}}
             </div>
-            {{else}}
-            <span class="text-muted">Source not available</span>
-            {{end}}
         </section>
 
         <section class="p">
@@ -107,57 +60,18 @@
                     <span>After Line</span>
                     <span>Updated UTC</span>
                 </div>
-                {{range .Traces}}
-                <details class="accordion">
-                    <summary class="grid-a2212">
-                        <span>{{.ArrivalUTC}}</span>
-                        <span>{{.Key}}</span>
-                        <span>{{.BeforeLine}}</span>
-                        <span>{{.AfterLine}}</span>
-                        <span>{{.UpdatedUTC}}</span>
-                    </summary>
-                    <div class="accordion-detail">
-                        <div class="flex-1">
-                            <h4 class="m0 mb">Before (Line {{.BeforeLine}})</h4>
-                            {{if $.HasSource}}
-                            <div class="source max-h-300 overflow-y-auto mb">
-                                {{.BeforeSource}}
-                            </div>
-                            {{else}}
-                            <div class="mb text-muted">Source not available</div>
-                            {{end}}
-                            <div class="kv-grid">
-                                {{range $k, $v := .BeforeVars}}
-                                <span class="kv-key">{{$k}}</span>
-                                <code class="kv-value">{{$v}}</code>
-                                {{end}}
-                                {{if not .BeforeVars}}<span class="text-muted col-full">No variables</span>{{end}}
-                            </div>
-                        </div>
-                        <div class="flex-1">
-                            <h4 class="m0 mb">After (Line {{.AfterLine}})</h4>
-                            {{if $.HasSource}}
-                            <div class="source max-h-300 overflow-y-auto mb">
-                                {{.AfterSource}}
-                            </div>
-                            {{else}}
-                            <div class="mb text-muted">Source not available</div>
-                            {{end}}
-                            <div class="kv-grid">
-                                {{range $k, $v := .AfterVars}}
-                                <span class="kv-key">{{$k}}</span>
-                                <code class="kv-value">{{$v}}</code>
-                                {{end}}
-                                {{if not .AfterVars}}<span class="text-muted col-full">No variables</span>{{end}}
-                            </div>
-                        </div>
-                    </div>
-                </details>
-                {{end}}
+                <div id="traces">
+                    {{template "traces" .}}
+                </div>
             </div>
             {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
         </section>
     </main>
+    <script>
+    pollMorph('status', '/fragments/isolate/status/{{.Isolate.ID}}', 'flash');
+    pollMorph('variables', '/fragments/isolate/variables/{{.Isolate.ID}}', 'flash');
+    pollMorph('traces', '/fragments/isolate/traces/{{.Isolate.ID}}', 'pop');
+    </script>
 </body>
 
 </html>

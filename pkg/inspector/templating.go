@@ -4,6 +4,8 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"hash/fnv"
 	"html/template"
 	"strconv"
 	"strings"
@@ -14,7 +16,7 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
 
-//go:embed templates/*
+//go:embed templates/* vendor/*
 var content embed.FS
 
 type navData struct {
@@ -24,6 +26,7 @@ type navData struct {
 }
 
 type traceData struct {
+	ID           uint
 	ArrivalUTC   string
 	Key          string
 	BeforePC     int
@@ -61,6 +64,25 @@ type errorPageData struct {
 	navData
 	Status  int
 	Message string
+}
+
+type variablesFragmentData struct {
+	Variables map[string]string
+}
+
+type statusFragmentData struct {
+	Isolate platforms.IsolateState
+}
+
+type tracesFragmentData struct {
+	Traces    []traceData
+	HasSource bool
+}
+
+func hash(v any) string {
+	h := fnv.New32a()
+	fmt.Fprintf(h, "%v", v)
+	return strconv.FormatUint(uint64(h.Sum32()), 36)
 }
 
 func formatContext(ctxBytes []byte) map[string]string {
@@ -123,6 +145,7 @@ func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData 
 
 	for i, t := range traces {
 		result[i] = traceData{
+			ID:         t.ID,
 			ArrivalUTC: time.UnixMilli(t.Arrival).UTC().Format(time.RFC3339),
 			Key:        t.Key,
 			BeforePC:   t.BeforePC,

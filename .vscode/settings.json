@@ -23,6 +23,7 @@
         "golines",
         "healthcheck",
         "httpaddr",
+        "Idiomorph",
         "incpc",
         "Instrs",
         "isinstance",

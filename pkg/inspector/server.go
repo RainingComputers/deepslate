@@ -14,7 +14,7 @@ import (
 )
 
 func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc {
-	tmpl := template.Must(template.ParseFS(content, "templates/*.html"))
+	tmpl := loadTemplates()
 	platformName, version := platform.InspectorVersion()
 
 	mux := http.NewServeMux()
@@ -22,11 +22,27 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 	mux.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
 		handleStatic(w, r)
 	})
-
 	mux.HandleFunc("/isolate/", func(w http.ResponseWriter, r *http.Request) {
 		handleInspectPage(tmpl, platform, platformName, version, w, r)
 	})
-
+	mux.HandleFunc(
+		"/fragments/isolate/variables/",
+		func(w http.ResponseWriter, r *http.Request) {
+			handleVariablesFragment(tmpl, platform, w, r)
+		},
+	)
+	mux.HandleFunc(
+		"/fragments/isolate/status/",
+		func(w http.ResponseWriter, r *http.Request) {
+			handleStatusFragment(tmpl, platform, w, r)
+		},
+	)
+	mux.HandleFunc(
+		"/fragments/isolate/traces/",
+		func(w http.ResponseWriter, r *http.Request) {
+			handleTracesFragment(tmpl, platform, w, r)
+		},
+	)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		handleIsolatesPage(tmpl, platform, platformName, version, w, r)
 	})
@@ -41,6 +57,14 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 	go serve(server, shutdownCtx)
 
 	return shutdown
+}
+
+func loadTemplates() *template.Template {
+	return template.Must(
+		template.New("").Funcs(template.FuncMap{
+			"hash": hash,
+		}).ParseFS(content, "templates/*.html"),
+	)
 }
 
 func serve(server *http.Server, shutdownCtx context.Context) {
@@ -272,6 +296,94 @@ func handleInspectPage(
 	}
 
 	writeHTML(tmpl, w, "inspect", data)
+}
+
+func handleVariablesFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	path := strings.TrimPrefix(r.URL.Path, "/fragments/isolate/variables/")
+
+	id, err := strconv.ParseUint(path, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid isolate id", http.StatusBadRequest)
+		return
+	}
+
+	isolate, err := platform.InspectorGet(uint(id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	data := variablesFragmentData{
+		Variables: formatContext(isolate.Context),
+	}
+
+	writeHTML(tmpl, w, "variables-fragment", data)
+}
+
+func handleStatusFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	path := strings.TrimPrefix(r.URL.Path, "/fragments/isolate/status/")
+
+	id, err := strconv.ParseUint(path, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid isolate id", http.StatusBadRequest)
+		return
+	}
+
+	isolate, err := platform.InspectorGet(uint(id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	data := statusFragmentData{
+		Isolate: isolate,
+	}
+
+	writeHTML(tmpl, w, "status-fragment", data)
+}
+
+func handleTracesFragment(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	path := strings.TrimPrefix(r.URL.Path, "/fragments/isolate/traces/")
+
+	id, err := strconv.ParseUint(path, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid isolate id", http.StatusBadRequest)
+		return
+	}
+
+	isolate, err := platform.InspectorGet(uint(id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	traces, err := platform.InspectorTraces(uint(id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	data := tracesFragmentData{
+		Traces:    formatTraces(traces, isolate.Lang, dark(r)),
+		HasSource: isolate.Source != "",
+	}
+
+	writeHTML(tmpl, w, "traces-fragment", data)
 }
 
 func writeHTML(tmpl *template.Template, w http.ResponseWriter, name string, data any) {

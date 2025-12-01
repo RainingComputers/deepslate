@@ -11,23 +11,8 @@
 <body class="wide">
   {{template "nav" .}}
   <main>
-    <section class="grid grid-stats gap mb">
-      <div class="stat border p">
-        <div class="stat-value" id="stat-total">{{.Summary.Total}}</div>
-        <div class="stat-label">Total</div>
-      </div>
-      <div class="stat border p">
-        <div class="stat-value" id="stat-awaiting">{{.Summary.Awaiting}}</div>
-        <div class="stat-label">Awaiting</div>
-      </div>
-      <div class="stat border p">
-        <div class="stat-value" id="stat-success">{{.Summary.Success}}</div>
-        <div class="stat-label">Success</div>
-      </div>
-      <div class="stat border p">
-        <div class="stat-value" id="stat-error">{{.Summary.Error}}</div>
-        <div class="stat-label">Error</div>
-      </div>
+    <section class="grid grid-stats gap mb" id="stats">
+      {{template "stats" .}}
     </section>
 
     <section>
@@ -36,16 +21,8 @@
           <thead>
             <tr><th>ID</th><th>Name</th><th>Program</th><th>Tick</th><th>Status</th></tr>
           </thead>
-          <tbody id="isolates-table">
-            {{range .Isolates}}
-            <tr class="clickable" onclick="window.location='/isolate/{{.ID}}'">
-              <td>{{.ID}}</td>
-              <td>{{.Name}}</td>
-              <td>{{.Program}}</td>
-              <td>{{.Tick}}</td>
-              <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
-            </tr>
-            {{end}}
+          <tbody id="isolates">
+            {{template "isolates-table" .}}
           </tbody>
         </table>
       </div>

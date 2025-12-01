@@ -1,0 +1,131 @@
+{{define "stats"}}
+<div class="stat border p" id="stat-total-{{hash .Summary.Total}}">
+  <div class="stat-value">{{.Summary.Total}}</div>
+  <div class="stat-label">Total</div>
+</div>
+<div class="stat border p" id="stat-awaiting-{{hash .Summary.Awaiting}}">
+  <div class="stat-value">{{.Summary.Awaiting}}</div>
+  <div class="stat-label">Awaiting</div>
+</div>
+<div class="stat border p" id="stat-success-{{hash .Summary.Success}}">
+  <div class="stat-value">{{.Summary.Success}}</div>
+  <div class="stat-label">Success</div>
+</div>
+<div class="stat border p" id="stat-error-{{hash .Summary.Error}}">
+  <div class="stat-value">{{.Summary.Error}}</div>
+  <div class="stat-label">Error</div>
+</div>
+{{end}}
+
+{{define "isolates-table"}}
+{{range .Isolates}}
+<tr id="isolate-{{.ID}}" class="clickable" onclick="window.location='/isolate/{{.ID}}'">
+  <td>{{.ID}}</td>
+  <td>{{.Name}}</td>
+  <td>{{.Program}}</td>
+  <td>{{.Tick}}</td>
+  <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+</tr>
+{{end}}
+{{end}}
+
+{{define "status-fragment"}}
+<div class="kv-grid" id="status">
+{{template "status" .}}
+</div>
+{{end}}
+
+{{define "status"}}
+<span class="kv-key">Name</span>
+<span class="kv-value" id="iso-name-{{hash .Isolate.Name}}">{{.Isolate.Name}}</span>
+<span class="kv-key">Program</span>
+<span class="kv-value" id="iso-program-{{hash .Isolate.Program}}">{{.Isolate.Program}}</span>
+<span class="kv-key">Tick</span>
+<span class="kv-value" id="iso-tick-{{hash .Isolate.Tick}}">{{.Isolate.Tick}}</span>
+<span class="kv-key">Awaiting</span>
+<span class="kv-value" id="iso-await-{{hash .Isolate.Await}}">{{range .Isolate.Await}}{{.}} {{end}}{{if not .Isolate.Await}}-{{end}}</span>
+<span class="kv-key">Status</span>
+<span class="kv-value" id="iso-status-{{hash .Isolate.Status}}"><span class="status status-{{.Isolate.Status}}">{{.Isolate.Status}}</span></span>
+<span class="kv-key">Error</span>
+<span class="kv-value" id="iso-error-{{hash .Isolate.Error}}">{{if .Isolate.Error}}<span class="text-error">{{.Isolate.Error}}</span>{{else}}-{{end}}</span>
+{{end}}
+
+{{define "variables-fragment"}}
+<div class="kv-grid" id="variables">
+{{template "variables" .}}
+</div>
+{{end}}
+
+{{define "variables"}}
+{{range $k, $v := .Variables}}
+<span class="kv-key">{{$k}}</span>
+<code class="kv-value" id="var-{{$k}}-{{hash $v}}">{{$v}}</code>
+{{end}}
+{{if not .Variables}}<span class="text-muted col-full">No variables</span>{{end}}
+{{end}}
+
+{{define "source"}}
+{{if .HasSource}}
+<div class="source max-h-400 overflow-y-auto" id="source-code">
+  {{.SourceHTML}}
+</div>
+{{else}}
+<span class="text-muted">Source not available</span>
+{{end}}
+{{end}}
+
+{{define "traces-fragment"}}
+<div id="traces">
+{{template "traces" .}}
+</div>
+{{end}}
+
+{{define "traces"}}
+{{range .Traces}}{{$id := .ID}}
+<details class="accordion" id="trace-{{$id}}">
+  <summary class="grid-a2212" id="trace-{{$id}}-summary">
+    <span id="trace-{{$id}}-arrival">{{.ArrivalUTC}}</span>
+    <span id="trace-{{$id}}-key">{{.Key}}</span>
+    <span id="trace-{{$id}}-before-line">{{.BeforeLine}}</span>
+    <span id="trace-{{$id}}-after-line">{{.AfterLine}}</span>
+    <span id="trace-{{$id}}-updated">{{.UpdatedUTC}}</span>
+  </summary>
+  <div class="accordion-detail" id="trace-{{$id}}-detail">
+    <div class="flex-1" id="trace-{{$id}}-before">
+      <h4 class="m0 mb" id="trace-{{$id}}-before-header">Before (Line {{.BeforeLine}})</h4>
+      {{if $.HasSource}}
+      <div class="source max-h-300 overflow-y-auto mb" id="trace-{{$id}}-before-source">
+        {{.BeforeSource}}
+      </div>
+      {{else}}
+      <div class="mb text-muted" id="trace-{{$id}}-before-source">Source not available</div>
+      {{end}}
+      <div class="kv-grid" id="trace-{{$id}}-before-vars">
+        {{range $k, $v := .BeforeVars}}
+        <span class="kv-key" id="trace-{{$id}}-before-var-{{$k}}-key">{{$k}}</span>
+        <code class="kv-value" id="trace-{{$id}}-before-var-{{$k}}-val">{{$v}}</code>
+        {{end}}
+        {{if not .BeforeVars}}<span class="text-muted col-full" id="trace-{{$id}}-before-vars-empty">No variables</span>{{end}}
+      </div>
+    </div>
+    <div class="flex-1" id="trace-{{$id}}-after">
+      <h4 class="m0 mb" id="trace-{{$id}}-after-header">After (Line {{.AfterLine}})</h4>
+      {{if $.HasSource}}
+      <div class="source max-h-300 overflow-y-auto mb" id="trace-{{$id}}-after-source">
+        {{.AfterSource}}
+      </div>
+      {{else}}
+      <div class="mb text-muted" id="trace-{{$id}}-after-source">Source not available</div>
+      {{end}}
+      <div class="kv-grid" id="trace-{{$id}}-after-vars">
+        {{range $k, $v := .AfterVars}}
+        <span class="kv-key" id="trace-{{$id}}-after-var-{{$k}}-key">{{$k}}</span>
+        <code class="kv-value" id="trace-{{$id}}-after-var-{{$k}}-val">{{$v}}</code>
+        {{end}}
+        {{if not .AfterVars}}<span class="text-muted col-full" id="trace-{{$id}}-after-vars-empty">No variables</span>{{end}}
+      </div>
+    </div>
+  </div>
+</details>
+{{end}}
+{{end}}
