@@ -35,9 +35,13 @@ fmt:
 
 	$(call uv, black deepslate)
 
+	npx prettier --write .
+
 lint:
 	go vet ./...
 	$(call check_line_length, *.go, *transpiler_test.go)
+
+	npx prettier --check .
 
 	$(call uv, mypy deepslate)
 	$(call uv, flake8 deepslate)

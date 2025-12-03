@@ -1,71 +1,69 @@
-{{define "inspect"}}
-<!DOCTYPE html>
-<html>
+{{ define "inspect" }}
+    <!doctype html>
+    <html>
+        <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>{{ .Title }} - Deepslate Console</title>
+            <link rel="stylesheet" href="/static/style.css" />
+            <script src="/static/theme.js"></script>
+            <script src="/static/idiomorph.min.js"></script>
+            <script src="/static/reactivity.js"></script>
+        </head>
 
-<head>
-    <meta charset="utf-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1"
-    >
-    <title>{{.Title}} - Deepslate Console</title>
-    <link
-        rel="stylesheet"
-        href="/static/style.css"
-    >
-    <script src="/static/theme.js"></script>
-    <script src="/static/idiomorph.min.js"></script>
-    <script src="/static/reactivity.js"></script>
-</head>
-
-<body class="wide">
-    {{template "nav" .}}
-    <main class="pb-16">
-        <h1 class="m0">Isolate #{{.Isolate.ID}} {{.Isolate.Name}}</h1>
-        <div class="mb pb">
-            <a href="/">&larr; Back to isolates</a>
-        </div>
-
-        <div class="flex gap wrap mb">
-            <section class="card border p">
-                <h2 class="m0 mb">Status</h2>
-                {{template "status" .}}
-            </section>
-
-            <section class="card border p">
-                <h2 class="m0 mb">Variables</h2>
-                {{template "variables" .}}
-            </section>
-        </div>
-
-        <section class="border p mb">
-            <h2 class="m0 mb">Source</h2>
-            {{template "source" .}}
-        </section>
-
-        <section class="p">
-            <h2 class="m0 mb">Events</h2>
-            <div class="table-wrap">
-                <div class="accordion-header grid-a2212">
-                    <span></span>
-                    <span>Timestamp UTC</span>
-                    <span>Key</span>
-                    <span>Before Line</span>
-                    <span>After Line</span>
-                    <span>Updated UTC</span>
+        <body class="wide">
+            {{ template "nav" . }}
+            <main class="pb-16">
+                <h1 class="m0">Isolate #{{ .Isolate.ID }} {{ .Isolate.Name }}</h1>
+                <div class="mb pb">
+                    <a href="/">&larr; Back to isolates</a>
                 </div>
-                {{template "traces" .}}
-            </div>
-            {{if not .Traces}}<p class="text-muted text-center">No events</p>{{end}}
-        </section>
-    </main>
-    <script>
-    pollMorph('status', '/fragments/isolate/status/{{.Isolate.ID}}', 'flash');
-    pollMorph('variables', '/fragments/isolate/variables/{{.Isolate.ID}}', 'flash');
-    pollMorph('source', '/fragments/isolate/source/{{.Isolate.ID}}', 'flash');
-    pollMorph('traces', '/fragments/isolate/traces/{{.Isolate.ID}}', 'pop');
-    </script>
-</body>
 
-</html>
-{{end}}
+                <div class="flex gap wrap mb">
+                    <section class="card border p">
+                        <h2 class="m0 mb">Status</h2>
+                        {{ template "status" . }}
+                    </section>
+
+                    <section class="card border p">
+                        <h2 class="m0 mb">Variables</h2>
+                        {{ template "variables" . }}
+                    </section>
+                </div>
+
+                <section class="border p mb">
+                    <h2 class="m0 mb">Source</h2>
+                    {{ template "source" . }}
+                </section>
+
+                <section class="p">
+                    <h2 class="m0 mb">Events</h2>
+                    <div class="table-wrap">
+                        <div class="accordion-header grid-a2212">
+                            <span></span>
+                            <span>Timestamp UTC</span>
+                            <span>Key</span>
+                            <span>Before Line</span>
+                            <span>After Line</span>
+                            <span>Updated UTC</span>
+                        </div>
+                        {{ template "traces" . }}
+                    </div>
+                    {{ if not .Traces }}
+                        <p class="text-muted text-center">No events</p>
+                    {{ end }}
+                </section>
+            </main>
+    <script>
+      pollMorph("status", "/fragments/isolate/status/{{.Isolate.ID}}", "flash");
+      pollMorph(
+        "variables",
+        "/fragments/isolate/variables/{{.Isolate.ID}}",
+        "flash",
+      );
+      pollMorph("source", "/fragments/isolate/source/{{.Isolate.ID}}", "flash");
+      pollMorph("traces", "/fragments/isolate/traces/{{.Isolate.ID}}", "pop");
+    </script>
+        </body>
+    </html>
+{{ end }}

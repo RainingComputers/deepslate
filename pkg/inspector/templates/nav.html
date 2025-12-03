@@ -1,13 +1,15 @@
-{{define "nav"}}
-<nav class="flex between items-center mb pb bb">
-  <div class="flex items-center gap-sm">
-    <img src="/static/logo.svg" alt="deepslate" class="logo logo-light">
-    <img src="/static/logo_dark.svg" alt="deepslate" class="logo logo-dark">
-    <span class="logo-text">deepslate</span>
-  </div>
-  <div class="flex items-center gap-sm text-sm text-muted">
-    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">◐</button>
-    <span>{{.Version}} | {{.Platform}}</span>
-  </div>
-</nav>
-{{end}}
+{{ define "nav" }}
+    <nav class="flex between items-center mb pb bb">
+        <div class="flex items-center gap-sm">
+            <img src="/static/logo.svg" alt="deepslate" class="logo logo-light" />
+            <img src="/static/logo_dark.svg" alt="deepslate" class="logo logo-dark" />
+            <span class="logo-text">deepslate</span>
+        </div>
+        <div class="flex items-center gap-sm text-sm text-muted">
+            <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+                ◐
+            </button>
+            <span>{{ .Version }} | {{ .Platform }}</span>
+        </div>
+    </nav>
+{{ end }}

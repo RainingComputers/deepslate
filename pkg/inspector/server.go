@@ -443,7 +443,7 @@ func handleStatsFragment(
 	tmpl *template.Template,
 	platform platforms.Platform,
 	w http.ResponseWriter,
-	r *http.Request,
+	_ *http.Request,
 ) {
 	summary, err := platform.InspectorSummary()
 	if err != nil {

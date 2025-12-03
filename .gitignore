@@ -16,3 +16,4 @@ pkg/runtimes/dython/deepslate/libdpsl.so.dSYM/
 .mypy_cache/
 .pytest_cache/
 SUMMARY.md
+node_modules
