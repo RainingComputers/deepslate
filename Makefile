@@ -1,6 +1,7 @@
 .PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync
 
 DYTHON_DIR = pkg/runtimes/dython
+comma := ,
 
 test: libdpsl
 	go test ./... | grep -v "no test files"
@@ -138,12 +139,13 @@ endef
 
 # build the python extension shared library for macos
 # args: (1) optional arch (arm64 or x86_64)
-# -arch: target architecture, passed to clang if provided
+# -arch: target architecture, passed to clang and linker if provided
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
 # -framework Security: link macos security framework (required by go runtime)
 # -lresolv: link resolver library (required by go runtime)
+# -Wl,-arch: pass arch to linker explicitly
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
@@ -153,6 +155,7 @@ define build_py_ext_darwin
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
 		pkg/libdpsl/libdpsl.a \
 		$$(python3-config --embed --ldflags) \
+		$(call optional,-Wl$(comma)-arch$(comma),$(1)) \
 		-framework Security \
 		-lresolv \
 		-Wl,-x \
