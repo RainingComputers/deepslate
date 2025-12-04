@@ -17,3 +17,4 @@ pkg/runtimes/dython/deepslate/libdpsl.so.dSYM/
 .pytest_cache/
 SUMMARY.md
 node_modules
+.vscode/c_cpp_properties.json

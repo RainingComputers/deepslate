@@ -119,22 +119,23 @@ func (p Postgres) Create(
 				(id, name, program, source, lang, pc, line, tick, await, events, status,
 				error, subscribed, lock, attempt, context, created_at, updated_at)
 			SELECT
-				$1, $2, $3, $4, $5, $6, $7, $8, $9::TEXT[], $10::BYTEA, $11::isolate_status,
+				$1, $2, $3, $4, $5, $6, $7, $8, $9::TEXT[], $10::BYTEA,
+				$11::isolate_status,
 				$12::TEXT,
 				array_make_bool($9::TEXT[]),
 				array_make_int($9::TEXT[]),
 				array_make_int($9::TEXT[]),
 				$13::BYTEA, $14, $14
 			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, source, lang, line, tick, await, status, error, context,
-				created_at, false AS exists
+			RETURNING id, name, program, source, lang, line, tick, await, status,
+				error, context, created_at, false AS exists
 		)
-		SELECT id, name, program, source, lang, line, tick, await, status, error, context,
-			created_at, exists
+		SELECT id, name, program, source, lang, line, tick, await, status, error,
+			context, created_at, exists
 		FROM insert_attempt
 		UNION ALL
-		SELECT id, name, program, source, lang, line, tick, await, status, error, context,
-			created_at, true AS exists
+		SELECT id, name, program, source, lang, line, tick, await, status, error,
+			context, created_at, true AS exists
 		FROM isolates
 		WHERE name = $2
 	`, pgx.RowToStructByName[isolateStateExistsRow],
@@ -213,8 +214,9 @@ func (p Postgres) Update(
 			AND tick = $2
 			AND status = 'awaiting'
 			AND -1 = ALL(lock)
-		RETURNING id, name, program, source, lang, line, tick, await, status, error, context,
-			created_at, OLD.source as before_source, OLD.context as before_ctx
+		RETURNING id, name, program, source, lang, line, tick, await, status,
+			error, context, created_at, OLD.source as before_source,
+			OLD.context as before_ctx
 	`, pgx.RowToStructByName[updateResultRow],
 		id, currTick, nextTick, pc, line, await, eventsSer,
 		status, errSer, ctxSer, now, source)
@@ -296,8 +298,9 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 	}
 
 	traces, err := fetchMany(p.pool, `
-		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after, before_source,
-			after_source, before_ctx, after_ctx, arrival, updated, terminated
+		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after,
+			before_source, after_source, before_ctx, after_ctx, arrival, updated,
+			terminated
 		FROM traces
 		WHERE isolate = $1
 		ORDER BY updated
@@ -363,8 +366,9 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	traces, err := fetchMany(p.pool, `
-		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after, before_source,
-			after_source, before_ctx, after_ctx, arrival, updated, terminated
+		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after,
+			before_source, after_source, before_ctx, after_ctx, arrival, updated,
+			terminated
 		FROM traces
 		WHERE isolate = $1
 		ORDER BY updated DESC
@@ -393,8 +397,8 @@ func (p Postgres) InspectorList(
 ) (platforms.IsolateListResult, error) {
 	rows, err := fetchMany(p.pool, `
 		WITH page AS (
-			SELECT id, name, program, source, lang, line, tick, await, status, error, context,
-				created_at
+			SELECT id, name, program, source, lang, line, tick, await, status, error,
+				context, created_at
 			FROM isolates
 			WHERE ($1 = 0 OR id < $1) AND ($2 = 0 OR id > $2)
 			ORDER BY id DESC

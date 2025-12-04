@@ -2,6 +2,7 @@ package main
 
 /*
 #include <stdlib.h>
+#include <stdint.h>
 */
 import "C"
 
@@ -73,13 +74,13 @@ func DSTranspileGo(
 
 //export DSNewPostgres
 func DSNewPostgres(
-	id C.ulong,
+	id C.uint64_t,
 	dburl *C.char,
 	addr *C.char,
-	interval C.ulong,
-	timerRes C.ulong,
-	limit C.ulong,
-	handle *C.ulonglong,
+	interval C.uint64_t,
+	timerRes C.uint64_t,
+	limit C.uint64_t,
+	handle *C.uint64_t,
 	errOut **C.char,
 ) C.int {
 	platform, err := postgres.NewPostgres(
@@ -96,15 +97,15 @@ func DSNewPostgres(
 	}
 
 	h := storeHandle(platform)
-	*handle = C.ulonglong(h)
+	*handle = C.uint64_t(h)
 	return 1
 }
 
 //export DSSpawnInspector
 func DSSpawnInspector(
-	platformHandle C.ulonglong,
+	platformHandle C.uint64_t,
 	addr *C.char,
-	shutdownHandle *C.ulonglong,
+	shutdownHandle *C.uint64_t,
 	errOut **C.char,
 ) C.int {
 	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
@@ -116,7 +117,7 @@ func DSSpawnInspector(
 	shutdown := inspector.SpawnInspector(platform, C.GoString(addr))
 
 	h := storeHandle(shutdown)
-	*shutdownHandle = C.ulonglong(h)
+	*shutdownHandle = C.uint64_t(h)
 	return 1
 }
 
@@ -128,9 +129,9 @@ type listenHandle struct {
 
 //export DSPlatformListen
 func DSPlatformListen(
-	platformHandle C.ulonglong,
-	parallelism C.ulong,
-	listenHandleOut *C.ulonglong,
+	platformHandle C.uint64_t,
+	parallelism C.uint64_t,
+	listenHandleOut *C.uint64_t,
 	errOut **C.char,
 ) C.int {
 	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
@@ -155,14 +156,14 @@ func DSPlatformListen(
 	}
 
 	h := storeHandle(lh)
-	*listenHandleOut = C.ulonglong(h)
+	*listenHandleOut = C.uint64_t(h)
 	return 1
 }
 
 //export DSPlatformAllocate
 func DSPlatformAllocate(
-	platformHandle C.ulonglong,
-	allocID *C.ulonglong,
+	platformHandle C.uint64_t,
+	allocID *C.uint64_t,
 	errOut **C.char,
 ) C.int {
 	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
@@ -177,13 +178,13 @@ func DSPlatformAllocate(
 		return 0
 	}
 
-	*allocID = C.ulonglong(id)
+	*allocID = C.uint64_t(id)
 	return 1
 }
 
 //export DSPlatformCreate
 func DSPlatformCreate(
-	platformHandle C.ulonglong,
+	platformHandle C.uint64_t,
 	pc C.int,
 	line C.int,
 	tick C.int,
@@ -194,10 +195,10 @@ func DSPlatformCreate(
 	program *C.char,
 	source *C.char,
 	lang *C.char,
-	allocID C.ulonglong,
+	allocID C.uint64_t,
 	contextBytes *C.char,
 	contextLen C.int,
-	idOut *C.ulonglong,
+	idOut *C.uint64_t,
 	existsOut *C.int,
 	errOut **C.char,
 ) C.int {
@@ -245,7 +246,7 @@ func DSPlatformCreate(
 		return 0
 	}
 
-	*idOut = C.ulonglong(id)
+	*idOut = C.uint64_t(id)
 	if exists {
 		*existsOut = 1
 	} else {
@@ -257,10 +258,10 @@ func DSPlatformCreate(
 
 //export DSPlatformUpdate
 func DSPlatformUpdate(
-	platformHandle C.ulonglong,
+	platformHandle C.uint64_t,
 	notificationBytes *C.char,
 	notificationLen C.int,
-	isolateID C.ulonglong,
+	isolateID C.uint64_t,
 	currTick C.int,
 	pc C.int,
 	line C.int,
@@ -329,7 +330,7 @@ func DSPlatformUpdate(
 
 //export DSPlatformGetVar
 func DSPlatformGetVar(
-	platformHandle C.ulonglong,
+	platformHandle C.uint64_t,
 	name *C.char,
 	varName *C.char,
 	resultOut **C.char,
@@ -361,7 +362,7 @@ func DSPlatformGetVar(
 
 //export DSPlatformGetTrace
 func DSPlatformGetTrace(
-	platformHandle C.ulonglong,
+	platformHandle C.uint64_t,
 	name *C.char,
 	resultOut **C.char,
 	resultLen *C.int,
@@ -392,7 +393,7 @@ func DSPlatformGetTrace(
 
 //export DSListenRecv
 func DSListenRecv(
-	listenHandleID C.ulonglong,
+	listenHandleID C.uint64_t,
 	resultOut **C.char,
 	resultLen *C.int,
 	errOut **C.char,
@@ -425,7 +426,7 @@ func DSListenRecv(
 
 //export DSListenAck
 func DSListenAck(
-	ackID C.ulonglong,
+	ackID C.uint64_t,
 	errMsg *C.char,
 	errOut **C.char,
 ) C.int {
@@ -448,7 +449,7 @@ func DSListenAck(
 }
 
 //export DSCloseHandle
-func DSCloseHandle(handle C.ulonglong) {
+func DSCloseHandle(handle C.uint64_t) {
 	id := uint64(handle)
 
 	if lh, ok := getHandle[*listenHandle](id); ok {

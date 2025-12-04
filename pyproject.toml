@@ -1,7 +1,7 @@
 [project]
 name = "deepslate"
 version = "0.0.1"
-description = "Durable execution framework to work with Deepslate"
+description = "Durable execution framework"
 license = "MIT"
 authors = [
     { name = "RainingComputers", email = "vishnu.vish.shankar@gmail.com" },

@@ -1,30 +1,29 @@
--   TODO: format sql queries withing the go files?
--   TODO: formatter for sql files and c files
--   TODO: switch to using ruff and ty for python
--   TODO: both platform version and platform version in the inspector UI?
--   TODO: do we need to say 'CROSS JOIN'? simplify queries and optimize them?
--   TODO: make context object stored in table query and expose a query DSL over it (like SQL? or IsolateQL)
--   TODO: rename NormContext and Union types to something meaningful?
--   TODO: add getAck to DeserNotification?
--   TODO: does handle ulongulong, make c interface efficient
--   TODO: goroutine timeout and boundedness analysis for platform
--   TODO: enumify language supported, maybe unify transpile function
--   TODO: dataclass for trace?
--   TODO: add input go syntax validation for worker tests in go
--   TODO: ensure pagination works fine
--   TODO: confirm all time handling
--   TODO: add CI to ensure .h file is in sync
--   TODO: check public API
--   TODO: change error types in Events from string to \*string
--   TODO: add formatters to the output from transpiler
--   TODO: add linting for bnf files and maybe change them to ebnf?
--   TODO: fix the notify when not awaiting tests
--   TODO: include libdpsl in python header
--   TODO: clear vscode error in header
--   TODO: Allow nil type for errors
--   TODO: handle nil nodes in the transpiler
--   TODO: delete platform handle (DSCloseHandle is wonky)
--   TODO: rename create to spawn everywhere?
--   TODO: remove async keyword from python subset?
--   TODO: python empty list error
--   TODO: make C header platform agnostic
+- TODO: format sql queries withing the go files?
+- TODO: formatter for sql files and c files
+- TODO: switch to using ruff and ty for python
+- TODO: both platform version and platform version in the inspector UI?
+- TODO: do we need to say 'CROSS JOIN'? simplify queries and optimize them?
+- TODO: make context object stored in table query and expose a query DSL over it (like SQL? or IsolateQL)
+- TODO: rename NormContext and Union types to something meaningful?
+- TODO: add getAck to DeserNotification?
+- TODO: does handle ulongulong, make c interface efficient
+- TODO: goroutine timeout and boundedness analysis for platform
+- TODO: enumify language supported, maybe unify transpile function
+- TODO: dataclass for trace?
+- TODO: add input go syntax validation for worker tests in go
+- TODO: ensure pagination works fine
+- TODO: confirm all time handling
+- TODO: add CI to ensure .h file is in sync
+- TODO: check public API
+- TODO: change error types in Events from string to \*string
+- TODO: add formatters to the output from transpiler
+- TODO: add linting for bnf files and maybe change them to ebnf?
+- TODO: fix the notify when not awaiting tests
+- TODO: include libdpsl in python header
+- TODO: clear vscode error in header
+- TODO: Allow nil type for errors
+- TODO: handle nil nodes in the transpiler
+- TODO: delete platform handle (DSCloseHandle is wonky)
+- TODO: rename create to spawn everywhere?
+- TODO: remove async keyword from python subset?
+- TODO: python empty list error

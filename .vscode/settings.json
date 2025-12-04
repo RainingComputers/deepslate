@@ -5,11 +5,13 @@
     "amacneil",
     "buildmode",
     "BYTEA",
+    "checkcgogensync",
     "condn",
     "dataclass",
     "dbconn",
     "dbmate",
     "dburl",
+    "Dcomplex",
     "deepslate",
     "denorm",
     "deser",
@@ -19,9 +21,13 @@
     "dython",
     "Elif",
     "enumify",
+    "Fcomplex",
+    "fsyntax",
     "gofmt",
     "goimports",
     "golines",
+    "grammkit",
+    "gsub",
     "healthcheck",
     "httpaddr",
     "Idiomorph",
@@ -35,6 +41,7 @@
     "libdpslmodule",
     "libpydeepslate",
     "libpydeepslatemodule",
+    "lpthread",
     "lresolv",
     "millis",
     "msgpack",
@@ -45,6 +52,7 @@
     "Normalise",
     "packb",
     "pgxpool",
+    "pthread",
     "pybindgen",
     "pycache",
     "pylib",
@@ -55,9 +63,11 @@
     "setuptools",
     "sharedlib",
     "sslmode",
+    "stdint",
     "stdlib",
     "stmts",
     "Strs",
+    "sysconfig",
     "targ",
     "testcache",
     "testcontainers",
@@ -73,7 +83,8 @@
     "upgrader",
     "uvcli",
     "varsser",
-    "venv"
+    "venv",
+    "vmihailenco"
   ],
   "python.defaultInterpreterPath": "./.venv/bin/python",
   "python.terminal.activateEnvironment": false,
@@ -85,5 +96,9 @@
   },
   "[css]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "files.associations": {
+    "*.dbclient-js": "javascript",
+    "libdpsl.h": "c"
   }
 }

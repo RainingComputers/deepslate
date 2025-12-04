@@ -1,39 +1,31 @@
-.PHONY: test fmt lint clean up libdpsl pypiwheel publish
+.PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync
 
 DYTHON_DIR = pkg/runtimes/dython
 
 test: libdpsl
-	go test ./... 2>&1 | grep -v "no test files"
+	go test ./... | grep -v "no test files"
 
-	$(call uv, pytest deepslate/tests)
+	$(call cd_uv, pytest deepslate/tests)
 
 pypiwheel: libdpsl
 	rm -rf dist/ build/ *.egg-info
 	uv run python3 -m build --wheel
 
 libdpsl:
-	CGO_ENABLED=1 go build \
-		-buildmode=c-archive \
-		-ldflags="-s -w" \
-		-o pkg/libdpsl/libdpsl.a \
-		./pkg/libdpsl/
+	$(call build_libdpsl)
 
-	clang -shared -fPIC -O3 \
-		$$(python3-config --cflags) \
-		$(DYTHON_DIR)/deepslate/libdpsl.c pkg/libdpsl/libdpsl.a \
-		$$(python3-config --embed --ldflags) \
-		-framework Security -lresolv \
-		-Wl,-x -Wl,-dead_strip \
-		-o $(DYTHON_DIR)/deepslate/libdpsl.so
-
-	strip -x $(DYTHON_DIR)/deepslate/libdpsl.so
+ifeq ($(shell uname),Darwin)
+	$(call build_py_ext_darwin)
+else
+	$(call build_py_ext_linux)
+endif
 
 fmt:
 	gofmt -w .
 	goimports -w .
-	golines --max-len=90 -w .
+	golines --max-len=90 --tab-len=4 -w .
 
-	$(call uv, black deepslate)
+	$(call cd_uv, black deepslate)
 
 	npx prettier --write .
 
@@ -41,15 +33,18 @@ lint:
 	go vet ./...
 	$(call check_line_length, *.go, *transpiler_test.go)
 
+	$(call check_libdpsl_py_ext_c)
+	$(call cd_uv, mypy deepslate)
+	$(call cd_uv, flake8 deepslate)
+	$(call cd_uv, black --check deepslate)
+	$(call cd_uv, mypy ../../../setup.py)
+	$(call cd_uv, flake8 ../../../setup.py)
+	$(call cd_uv, black --check ../../../setup.py)
+	$(call check_line_length, *.py)
+
 	npx prettier --check .
 
-	$(call uv, mypy deepslate)
-	$(call uv, flake8 deepslate)
-	$(call uv, black --check deepslate)
-	$(call uv, mypy ../../../setup.py)
-	$(call uv, flake8 ../../../setup.py)
-	$(call uv, black --check ../../../setup.py)
-	$(call check_line_length, *.py)
+	$(call lint_bnf)
 
 clean:
 	go clean -testcache
@@ -63,26 +58,133 @@ clean:
 up:
 	go install github.com/segmentio/golines@latest
 	go install golang.org/x/tools/cmd/goimports@latest
+	npm i
 
 	uv sync
 
-define uv
+	$(call write_include_settings)
+
+checkcgogensync:
+	$(call check_libdpsl_header)
+
+# run a python module in the dython directory using uv
+define cd_uv
 	cd $(DYTHON_DIR) && uv run python3 -m $(strip $(1))
 endef
 
+# check that lines in files matching a pattern do not exceed 90 columns
+# args: (1) file pattern, (2) optional exclude pattern
 define check_line_length
-	find . -path "./.venv" -prune -o -name "$(strip $(1))" $(if $(2),! -name "$(strip $(2))",) \
-		-exec awk 'length > 90 {print FILENAME ":" FNR ": line exceeds 90 columns"; exit 1}' {} \;
+	@violations=$$( \
+		find . \
+			-path "./.venv" -prune -o \
+			-path "./node_modules" -prune -o \
+			-name "$(strip $(1))" \
+			$(if $(2),! -name "$(strip $(2))",) \
+			-exec awk ' \
+				{gsub(/\t/, "    ")} \
+				length > 90 {print FILENAME ":" FNR ": line exceeds 90 columns"} \
+			' {} + \
+	); \
+	if [ -n "$$violations" ]; then \
+		echo "$$violations"; \
+		exit 1; \
+	fi
 endef
 
+# remove directories matching given patterns, excluding .venv
 define py_rm_dirs
 	$(foreach dir, $1 $2 $3 $4 $5, $(if $(strip $(dir)), \
 		find . -path "./.venv" -prune -o -type d -name "$(strip $(dir))" \
-		-exec rm -rf {} +;))
+		-exec rm -rf {} +; \
+	))
 endef
 
+# remove files matching given patterns, excluding .venv
 define py_rm_files
 	$(foreach file, $1 $2 $3 $4 $5, $(if $(strip $(file)), \
 		find . -path "./.venv" -prune -o -type f -name "$(strip $(file))" \
-		-exec rm -f {} +;))
+		-exec rm -f {} +; \
+	))
+endef
+
+# build the go static library with cgo enabled
+# -buildmode=c-archive: produce a c archive (.a) file
+# -ldflags="-s -w": strip debug info (-s) and dwarf symbol table (-w)
+define build_libdpsl
+	CGO_ENABLED=1 go build \
+		-buildmode=c-archive \
+		-ldflags="-s -w" \
+		-o pkg/libdpsl/libdpsl.a \
+		./pkg/libdpsl/
+endef
+
+# check that libdpsl.h is in sync with the go source
+define check_libdpsl_header
+	@if [ -n "$$(git diff --name-only pkg/libdpsl/libdpsl.h)" ]; then \
+		echo "pkg/libdpsl/libdpsl.h is out of sync with libdpsl.go, run 'make libdpsl'"; \
+		exit 1; \
+	fi
+endef
+
+# check syntax of the python extension c file
+define check_libdpsl_py_ext_c
+	@clang -fsyntax-only \
+		-I pkg/libdpsl \
+		$$(python3-config --cflags) \
+		$(DYTHON_DIR)/deepslate/libdpsl.c
+endef
+
+# build the python extension shared library for macos
+# -shared: produce a shared library
+# -fPIC: generate position-independent code
+# -O3: optimization level
+# -framework Security: link macos security framework (required by go runtime)
+# -lresolv: link resolver library (required by go runtime)
+# -Wl,-x: strip local symbols from output
+# -Wl,-dead_strip: remove unreferenced code
+define build_py_ext_darwin
+	clang -shared -fPIC -O3 \
+		-I pkg/libdpsl \
+		$$(python3-config --cflags) \
+		$(DYTHON_DIR)/deepslate/libdpsl.c \
+		pkg/libdpsl/libdpsl.a \
+		$$(python3-config --embed --ldflags) \
+		-framework Security \
+		-lresolv \
+		-Wl,-x \
+		-Wl,-dead_strip \
+		-o $(DYTHON_DIR)/deepslate/libdpsl.so
+
+	strip -x $(DYTHON_DIR)/deepslate/libdpsl.so
+endef
+
+# build the python extension shared library for linux
+# -shared: produce a shared library
+# -fPIC: generate position-independent code
+# -O3: optimization level
+# -lpthread: link pthread library (required by go runtime)
+# -Wl,--strip-all: strip all symbols from output
+# -Wl,--gc-sections: remove unreferenced code sections
+define build_py_ext_linux
+	clang -shared -fPIC -O3 \
+		-I pkg/libdpsl \
+		$$(python3-config --cflags) \
+		$(DYTHON_DIR)/deepslate/libdpsl.c \
+		pkg/libdpsl/libdpsl.a \
+		$$(python3-config --embed --ldflags) \
+		-lpthread \
+		-Wl,--strip-all \
+		-Wl,--gc-sections \
+		-o $(DYTHON_DIR)/deepslate/libdpsl.so
+endef
+
+# generate vscode c/c++ include settings with python include path
+define write_include_settings
+	python3 -c 'import sysconfig; print("{\"configurations\": [{\"name\": \"Linux\", \"includePath\": [\"$${workspaceFolder}/pkg/libdpsl\", \"" + sysconfig.get_path("include") + "\"]}], \"version\": 4}")' > .vscode/c_cpp_properties.json
+endef
+
+# lint bnf grammar files using grammkit
+define lint_bnf
+	find . -name '*.bnf' -exec npx grammkit {} -o /dev/null \;
 endef

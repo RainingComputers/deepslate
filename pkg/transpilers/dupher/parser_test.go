@@ -1808,8 +1808,9 @@ func TestParseErrors(t *testing.T) {
 			errorLine:     4,
 		},
 		{
-			name:          "JsonUnmarshal missing type bracket",
-			input:         "package main\nfunc test() {\nx := JsonUnmarshal int](data)\n}",
+			name: "JsonUnmarshal missing type bracket",
+			input: "package main\nfunc test() {\n" +
+				"x := JsonUnmarshal int](data)\n}",
 			expectedError: "unexpected token ']'",
 			errorLine:     3,
 		},

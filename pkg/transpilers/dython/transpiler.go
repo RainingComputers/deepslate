@@ -403,7 +403,8 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
-			noBodyStr = bodyWrap([]string{indentStmt(depth+1, res)}, depth+1, "", caseNode.Line)
+			noBodyStr = bodyWrap(
+				[]string{indentStmt(depth+1, res)}, depth+1, "", caseNode.Line)
 		}
 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)

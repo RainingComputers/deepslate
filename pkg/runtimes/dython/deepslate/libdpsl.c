@@ -1,101 +1,10 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <stdlib.h>
+#include "libdpsl.h"
 
 static PyObject* PlatformError;
 static PyObject* PlatformShutdownError;
-
-extern int DSTranspilePython(char* source, char** result, char** error);
-extern int DSNewPostgres(
-    unsigned long id,
-    char* dburl,
-    char* addr,
-    unsigned long interval,
-    unsigned long timer_res,
-    unsigned long limit,
-    unsigned long long* handle,
-    char** error
-);
-extern int DSSpawnInspector(
-    unsigned long long platform_handle,
-    char* addr,
-    unsigned long long* cancel_handle,
-    char** error
-);
-extern int DSPlatformListen(
-    unsigned long long platform_handle,
-    unsigned long parallelism,
-    unsigned long long* listen_handle,
-    char** error
-);
-extern int DSPlatformAllocate(
-    unsigned long long platform_handle,
-    unsigned long long* alloc_id,
-    char** error
-);
-extern int DSPlatformCreate(
-    unsigned long long platform_handle,
-    int pc,
-    int line,
-    int tick,
-    char* events_bytes,
-    int events_len,
-    char* err_msg,
-    char* name,
-    char* program,
-    char* source,
-    char* lang,
-    unsigned long long alloc_id,
-    char* context_bytes,
-    int context_len,
-    unsigned long long* id,
-    int* exists,
-    char** error
-);
-extern int DSPlatformUpdate(
-    unsigned long long platform_handle,
-    char* notification_bytes,
-    int notification_len,
-    unsigned long long isolate_id,
-    int curr_tick,
-    int pc,
-    int line,
-    int next_tick,
-    char* events_bytes,
-    int events_len,
-    char* err_msg,
-    char* source,
-    char* context_bytes,
-    int context_len,
-    char** error
-);
-extern int DSPlatformGetVar(
-    unsigned long long platform_handle,
-    char* name,
-    char* var_name,
-    char** result,
-    int* result_len,
-    char** error
-);
-extern int DSPlatformGetTrace(
-    unsigned long long platform_handle,
-    char* name,
-    char** result,
-    int* result_len,
-    char** error
-);
-extern int DSListenRecv(
-    unsigned long long listen_handle,
-    char** result,
-    int* result_len,
-    char** error
-);
-extern int DSListenAck(
-    unsigned long long ack_id,
-    char* err_msg,
-    char** error
-);
-extern void DSCloseHandle(unsigned long long handle);
 
 static PyObject* py_transpile(PyObject* self, PyObject* args) {
     const char* source;
@@ -124,17 +33,17 @@ static PyObject* py_transpile(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_new_postgres(PyObject* self, PyObject* args) {
-    unsigned long id;
+    uint64_t id;
     const char* dburl;
     const char* addr;
-    unsigned long interval;
-    unsigned long timer_res;
-    unsigned long limit;
-    unsigned long long handle;
+    uint64_t interval;
+    uint64_t timer_res;
+    uint64_t limit;
+    uint64_t handle;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "ksskkk", &id, &dburl, &addr, &interval,
+    if (!PyArg_ParseTuple(args, "KssKKK", &id, &dburl, &addr, &interval,
                           &timer_res, &limit)) {
         return NULL;
     }
@@ -154,9 +63,9 @@ static PyObject* py_new_postgres(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_spawn_inspector(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
+    uint64_t platform_handle;
     const char* addr;
-    unsigned long long cancel_handle;
+    uint64_t cancel_handle;
     char* error = NULL;
     int ok;
 
@@ -178,13 +87,13 @@ static PyObject* py_spawn_inspector(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_listen(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
-    unsigned long parallelism;
-    unsigned long long listen_handle;
+    uint64_t platform_handle;
+    uint64_t parallelism;
+    uint64_t listen_handle;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "Kk", &platform_handle, &parallelism)) {
+    if (!PyArg_ParseTuple(args, "KK", &platform_handle, &parallelism)) {
         return NULL;
     }
 
@@ -202,8 +111,8 @@ static PyObject* py_platform_listen(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_allocate(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
-    unsigned long long alloc_id;
+    uint64_t platform_handle;
+    uint64_t alloc_id;
     char* error = NULL;
     int ok;
 
@@ -225,7 +134,7 @@ static PyObject* py_platform_allocate(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_create(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
+    uint64_t platform_handle;
     int pc;
     int line;
     int tick;
@@ -236,10 +145,10 @@ static PyObject* py_platform_create(PyObject* self, PyObject* args) {
     const char* program;
     const char* source;
     const char* lang;
-    unsigned long long alloc_id;
+    uint64_t alloc_id;
     const char* context_bytes;
     Py_ssize_t context_len;
-    unsigned long long id;
+    uint64_t id;
     int exists;
     char* error = NULL;
     int ok;
@@ -269,10 +178,10 @@ static PyObject* py_platform_create(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_update(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
+    uint64_t platform_handle;
     const char* notification_bytes;
     Py_ssize_t notification_len;
-    unsigned long long isolate_id;
+    uint64_t isolate_id;
     int curr_tick;
     int pc;
     int line;
@@ -312,7 +221,7 @@ static PyObject* py_platform_update(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_get_var(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
+    uint64_t platform_handle;
     const char* name;
     const char* var_name;
     char* result = NULL;
@@ -342,7 +251,7 @@ static PyObject* py_platform_get_var(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_platform_get_trace(PyObject* self, PyObject* args) {
-    unsigned long long platform_handle;
+    uint64_t platform_handle;
     const char* name;
     char* result = NULL;
     int result_len = 0;
@@ -370,7 +279,7 @@ static PyObject* py_platform_get_trace(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_listen_recv(PyObject* self, PyObject* args) {
-    unsigned long long listen_handle;
+    uint64_t listen_handle;
     char* result = NULL;
     int result_len = 0;
     char* error = NULL;
@@ -401,7 +310,7 @@ static PyObject* py_listen_recv(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_listen_ack(PyObject* self, PyObject* args) {
-    unsigned long long ack_id;
+    uint64_t ack_id;
     const char* err_msg;
     char* error = NULL;
     int ok;
@@ -424,7 +333,7 @@ static PyObject* py_listen_ack(PyObject* self, PyObject* args) {
 }
 
 static PyObject* py_close_handle(PyObject* self, PyObject* args) {
-    unsigned long long handle;
+    uint64_t handle;
 
     if (!PyArg_ParseTuple(args, "K", &handle)) {
         return NULL;

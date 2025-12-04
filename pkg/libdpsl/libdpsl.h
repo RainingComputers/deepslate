@@ -24,6 +24,7 @@ extern const char *_GoStringPtr(_GoString_ s);
 #line 3 "libdpsl.go"
 
 #include <stdlib.h>
+#include <stdint.h>
 
 #line 1 "cgo-generated-wrapper"
 
@@ -89,17 +90,17 @@ extern "C" {
 
 extern int DSTranspilePython(char* source, char** result, char** errOut);
 extern int DSTranspileGo(char* source, char** result, char** errOut);
-extern int DSNewPostgres(unsigned long id, char* dburl, char* addr, unsigned long interval, unsigned long timerRes, unsigned long limit, unsigned long long* handle, char** errOut);
-extern int DSSpawnInspector(unsigned long long platformHandle, char* addr, unsigned long long* shutdownHandle, char** errOut);
-extern int DSPlatformListen(unsigned long long platformHandle, unsigned long parallelism, unsigned long long* listenHandleOut, char** errOut);
-extern int DSPlatformAllocate(unsigned long long platformHandle, unsigned long long* allocID, char** errOut);
-extern int DSPlatformCreate(unsigned long long platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, unsigned long long allocID, char* contextBytes, int contextLen, unsigned long long* idOut, int* existsOut, char** errOut);
-extern int DSPlatformUpdate(unsigned long long platformHandle, char* notificationBytes, int notificationLen, unsigned long long isolateID, int currTick, int pc, int line, int nextTick, char* eventsBytes, int eventsLen, char* errMsg, char* source, char* contextBytes, int contextLen, char** errOut);
-extern int DSPlatformGetVar(unsigned long long platformHandle, char* name, char* varName, char** resultOut, int* resultLen, char** errOut);
-extern int DSPlatformGetTrace(unsigned long long platformHandle, char* name, char** resultOut, int* resultLen, char** errOut);
-extern int DSListenRecv(unsigned long long listenHandleID, char** resultOut, int* resultLen, char** errOut);
-extern int DSListenAck(unsigned long long ackID, char* errMsg, char** errOut);
-extern void DSCloseHandle(unsigned long long handle);
+extern int DSNewPostgres(uint64_t id, char* dburl, char* addr, uint64_t interval, uint64_t timerRes, uint64_t limit, uint64_t* handle, char** errOut);
+extern int DSSpawnInspector(uint64_t platformHandle, char* addr, uint64_t* shutdownHandle, char** errOut);
+extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, uint64_t* listenHandleOut, char** errOut);
+extern int DSPlatformAllocate(uint64_t platformHandle, uint64_t* allocID, char** errOut);
+extern int DSPlatformCreate(uint64_t platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, uint64_t allocID, char* contextBytes, int contextLen, uint64_t* idOut, int* existsOut, char** errOut);
+extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, int notificationLen, uint64_t isolateID, int currTick, int pc, int line, int nextTick, char* eventsBytes, int eventsLen, char* errMsg, char* source, char* contextBytes, int contextLen, char** errOut);
+extern int DSPlatformGetVar(uint64_t platformHandle, char* name, char* varName, char** resultOut, int* resultLen, char** errOut);
+extern int DSPlatformGetTrace(uint64_t platformHandle, char* name, char** resultOut, int* resultLen, char** errOut);
+extern int DSListenRecv(uint64_t listenHandleID, char** resultOut, int* resultLen, char** errOut);
+extern int DSListenAck(uint64_t ackID, char* errMsg, char** errOut);
+extern void DSCloseHandle(uint64_t handle);
 
 #ifdef __cplusplus
 }

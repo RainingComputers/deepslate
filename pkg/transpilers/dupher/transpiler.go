@@ -565,7 +565,8 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 			noBodyStr = defaultNodeStr
 		} else {
 			nextCaseLine := caseNodes[i+1].Line
-			noBodyStr = bodyWrap([]string{indentStmt(depth+1, res)}, depth+1, "", nextCaseLine)
+			noBodyStr = bodyWrap(
+				[]string{indentStmt(depth+1, res)}, depth+1, "", nextCaseLine)
 		}
 
 		res = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
