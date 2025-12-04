@@ -12,12 +12,12 @@ pypiwheel: libdpsl
 	uv run python3 -m build --wheel
 
 libdpsl:
-	$(call build_libdpsl)
+	$(call build_libdpsl, $(GOARCH))
 
 ifeq ($(shell uname),Darwin)
 	$(call build_py_ext_darwin, $(CLANG_ARCH))
 else
-	$(call build_py_ext_linux)
+	$(call build_py_ext_linux, $(CLANG_ARCH))
 endif
 
 fmt:
@@ -109,10 +109,11 @@ define py_rm_files
 endef
 
 # build the go static library with cgo enabled
+# args: (1) optional goarch (amd64 or arm64)
 # -buildmode=c-archive: produce a c archive (.a) file
 # -ldflags="-s -w": strip debug info (-s) and dwarf symbol table (-w)
 define build_libdpsl
-	CGO_ENABLED=1 go build \
+	CGO_ENABLED=1 $(call optional,GOARCH=,$(1)) go build \
 		-buildmode=c-archive \
 		-ldflags="-s -w" \
 		-o pkg/libdpsl/libdpsl.a \
@@ -161,13 +162,10 @@ define build_py_ext_darwin
 	strip -x $(DYTHON_DIR)/deepslate/libdpsl.so
 endef
 
-# helper to conditionally add a flag if value is present
-# args: (1) flag name, (2) value
-define optional
-$(if $(strip $(2)),$(1) $(strip $(2)),)
-endef
 
 # build the python extension shared library for linux
+# args: (1) optional target arch (x86_64 or aarch64)
+# -target: target triple, passed to clang if arch provided
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -175,7 +173,8 @@ endef
 # -Wl,--strip-all: strip all symbols from output
 # -Wl,--gc-sections: remove unreferenced code sections
 define build_py_ext_linux
-	clang -shared -fPIC -O3 \
+	clang $(call optional,-target,$(if $(strip $(1)),$(strip $(1))-linux-gnu,)) \
+		-shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -195,4 +194,11 @@ endef
 # lint bnf grammar files using grammkit
 define lint_bnf
 	find . -name '*.bnf' -exec npx grammkit {} -o /dev/null \;
+endef
+
+
+# helper to conditionally add a flag if value is present
+# args: (1) flag name, (2) value
+define optional
+$(if $(strip $(2)),$(1) $(strip $(2)),)
 endef

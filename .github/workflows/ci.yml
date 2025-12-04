@@ -17,16 +17,22 @@ jobs:
           - os: linux
             arch: x86_64
             runner: ubuntu-latest
+            goarch: amd64
+            clang_arch: x86_64
           - os: linux
             arch: aarch64
             runner: ubuntu-24.04-arm
+            goarch: arm64
+            clang_arch: aarch64
           - os: macos
             arch: x86_64
             runner: macos-13
+            goarch: amd64
             clang_arch: x86_64
           - os: macos
             arch: aarch64
             runner: macos-latest
+            goarch: arm64
             clang_arch: arm64
 
     steps:
@@ -63,4 +69,5 @@ jobs:
       - name: Run tests
         run: make test
         env:
+          GOARCH: ${{ matrix.goarch }}
           CLANG_ARCH: ${{ matrix.clang_arch }}
