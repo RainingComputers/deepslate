@@ -136,6 +136,7 @@ define check_libdpsl_py_ext_c
 endef
 
 # build the python extension shared library for macos
+# -arch: target architecture (x86_64 or arm64)
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -144,7 +145,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	clang -shared -fPIC -O3 \
+	clang -arch $$(uname -m) -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
