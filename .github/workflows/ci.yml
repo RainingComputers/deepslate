@@ -23,9 +23,11 @@ jobs:
           - os: macos
             arch: x86_64
             runner: macos-13
+            clang_arch: x86_64
           - os: macos
             arch: aarch64
             runner: macos-latest
+            clang_arch: arm64
 
     steps:
       - name: Checkout
@@ -60,3 +62,5 @@ jobs:
 
       - name: Run tests
         run: make test
+        env:
+          CLANG_ARCH: ${{ matrix.clang_arch }}

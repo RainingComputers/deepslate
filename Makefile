@@ -15,7 +15,7 @@ libdpsl:
 	$(call build_libdpsl)
 
 ifeq ($(shell uname),Darwin)
-	$(call build_py_ext_darwin)
+	$(call build_py_ext_darwin, $(CLANG_ARCH))
 else
 	$(call build_py_ext_linux)
 endif
@@ -136,7 +136,8 @@ define check_libdpsl_py_ext_c
 endef
 
 # build the python extension shared library for macos
-# arch: ensure we are using the right macos arch (m1 or x86)
+# args: (1) optional arch (arm64 or x86_64)
+# -arch: target architecture, passed to clang if provided
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -145,7 +146,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	arch -$$(uname -m) clang -shared -fPIC -O3 \
+	clang $(call optional,-arch,$(1)) -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -158,6 +159,12 @@ define build_py_ext_darwin
 		-o $(DYTHON_DIR)/deepslate/libdpsl.so
 
 	strip -x $(DYTHON_DIR)/deepslate/libdpsl.so
+endef
+
+# helper to conditionally add a flag if value is present
+# args: (1) flag name, (2) value
+define optional
+$(if $(strip $(2)),$(1) $(strip $(2)),)
 endef
 
 # build the python extension shared library for linux
