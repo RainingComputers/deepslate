@@ -18,22 +18,20 @@ jobs:
             arch: x86_64
             runner: ubuntu-latest
             goarch: amd64
-            clang_arch: x86_64
           - os: linux
             arch: aarch64
             runner: ubuntu-24.04-arm
             goarch: arm64
-            clang_arch: aarch64
           - os: macos
             arch: x86_64
             runner: macos-15-intel
             goarch: amd64
-            clang_arch: x86_64
+            gcc_arch: x86_64
           - os: macos
             arch: aarch64
-            runner: macos-14
+            runner: macos-15
             goarch: arm64
-            clang_arch: arm64
+            gcc_arch: arm64
 
     steps:
       - name: Checkout
@@ -57,6 +55,10 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v4
 
+      - name: Install gcc (macOS)
+        if: matrix.os == 'macos'
+        run: brew install gcc
+
       - name: Install build and lint tools
         run: make up
 
@@ -70,4 +72,4 @@ jobs:
         run: make test
         env:
           GOARCH: ${{ matrix.goarch }}
-          CLANG_ARCH: ${{ matrix.clang_arch }}
+          GCC_ARCH: ${{ matrix.gcc_arch }}

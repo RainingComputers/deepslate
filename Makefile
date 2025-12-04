@@ -15,9 +15,9 @@ libdpsl:
 	$(call build_libdpsl, $(GOARCH))
 
 ifeq ($(shell uname),Darwin)
-	$(call build_py_ext_darwin, $(CLANG_ARCH))
+	$(call build_py_ext_darwin, $(GCC_ARCH))
 else
-	$(call build_py_ext_linux, $(CLANG_ARCH))
+	$(call build_py_ext_linux)
 endif
 
 fmt:
@@ -130,15 +130,15 @@ endef
 
 # check syntax of the python extension c file
 define check_libdpsl_py_ext_c
-	@clang -fsyntax-only \
+	@gcc -fsyntax-only \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c
 endef
 
 # build the python extension shared library for macos
-# args: (1) optional arch (arm64 or x86_64)
-# -arch: target architecture, passed to clang if provided
+# args: (1) optional arch (arm64 or x86_64), use GCC_ARCH env var
+# -arch: target architecture, passed to gcc if provided
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -147,7 +147,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	clang $(call optional,-arch,$(1)) -shared -fPIC -O3 \
+	gcc $(call optional,-arch,$(1)) -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -164,8 +164,6 @@ endef
 
 
 # build the python extension shared library for linux
-# args: (1) optional target arch (x86_64 or aarch64)
-# -target: target triple, passed to clang if arch provided
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -173,8 +171,7 @@ endef
 # -Wl,--strip-all: strip all symbols from output
 # -Wl,--gc-sections: remove unreferenced code sections
 define build_py_ext_linux
-	clang $(call optional,-target,$(if $(strip $(1)),$(strip $(1))-linux-gnu,)) \
-		-shared -fPIC -O3 \
+	gcc -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
