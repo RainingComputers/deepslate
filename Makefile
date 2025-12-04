@@ -113,7 +113,7 @@ endef
 # -buildmode=c-archive: produce a c archive (.a) file
 # -ldflags="-s -w": strip debug info (-s) and dwarf symbol table (-w)
 define build_libdpsl
-	CGO_ENABLED=1 $(call optional,GOARCH=,$(1)) go build \
+	CGO_ENABLED=1 $(if $(strip $(1)),GOARCH=$(strip $(1)),) go build \
 		-buildmode=c-archive \
 		-ldflags="-s -w" \
 		-o pkg/libdpsl/libdpsl.a \
