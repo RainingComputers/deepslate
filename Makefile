@@ -150,7 +150,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	clang $(call optional,-arch,$(1)) -fuse-ld=lld $(call optional,-Wl$(comma)-arch$(comma),$(1)) -shared -fPIC -O3 \
+	clang $(call optional,-arch,$(1)) -fuse-ld=lld $(call optional_concat,-Wl$(comma)-arch$(comma),$(1)) -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -201,4 +201,10 @@ endef
 # args: (1) flag name, (2) value
 define optional
 $(if $(strip $(2)),$(1) $(strip $(2)),)
+endef
+
+# helper to conditionally add a flag with value concatenated (no space)
+# args: (1) prefix, (2) value
+define optional_concat
+$(if $(strip $(2)),$(1)$(strip $(2)),)
 endef
