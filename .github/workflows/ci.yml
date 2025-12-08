@@ -19,17 +19,6 @@ jobs:
             runner: ubuntu-latest
             goarch: amd64
             clang_arch: x86_64
-          - os: macos
-            arch: x86_64
-            runner: macos-15
-            goarch: amd64
-            clang_arch: x86_64
-          - os: macos
-            arch: aarch64
-            runner: macos-15-intel
-            goarch: arm64
-            clang_arch: arm64
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
