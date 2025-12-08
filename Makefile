@@ -13,11 +13,11 @@ pypiwheel: libdpsl
 
 libdpsl:
 ifeq ($(shell uname),Darwin)
-	$(call build_libdpsl, $(GOARCH), $(CLANG_ARCH))
+	$(call build_libdpsl, $(GOARCH), $(CLANG_ARCH), apple-darwin)
 	$(call build_py_ext_darwin, $(CLANG_ARCH))
 else
-	$(call build_libdpsl, $(GOARCH))
-	$(call build_py_ext_linux)
+	$(call build_libdpsl, $(GOARCH), $(CLANG_ARCH), linux-gnu)
+	$(call build_py_ext_linux, $(CLANG_ARCH))
 endif
 
 fmt:
@@ -110,16 +110,17 @@ define py_rm_files
 endef
 
 # build the go static library with cgo enabled
-# args: (1) optional goarch (amd64 or arm64), (2) optional clang arch (x86_64 or arm64)
+# args: (1) optional goarch (amd64 or arm64)
+#       (2) optional clang arch (aarch64, x86_64, or arm64)
+#       (3) optional target os suffix (linux-gnu or apple-darwin)
 # -buildmode=c-archive: produce a c archive (.a) file
 # -ldflags="-s -w": strip debug info (-s) and dwarf symbol table (-w)
-# CGO_CFLAGS/CGO_LDFLAGS: pass target triple to clang for cross-compilation
 define build_libdpsl
+	CC=clang \
 	CGO_ENABLED=1 \
-	$(call optional_concat,GOARCH=,$(1)) \
-	$(if $(strip $(2)),CC=clang,) \
-	$(call optional_concat,CGO_CFLAGS="-target ,$(call clang_target,$(2))") \
-	$(call optional_concat,CGO_LDFLAGS="-target ,$(call clang_target,$(2))") \
+	$(if $(strip $(1)),GOARCH=$(strip $(1)),) \
+	$(if $(strip $(2)),CGO_CFLAGS="-target $(strip $(2))-$(strip $(3))",) \
+	$(if $(strip $(2)),CGO_LDFLAGS="-target $(strip $(2))-$(strip $(3))",) \
 	go build \
 		-buildmode=c-archive \
 		-ldflags="-s -w" \
@@ -144,8 +145,8 @@ define check_libdpsl_py_ext_c
 endef
 
 # build the python extension shared library for macos
-# args: (1) optional arch (arm64 or x86_64), use CLANG_ARCH env var
-# -arch: target architecture, passed to clang if provided
+# args: (1) optional clang arch (arm64 or x86_64)
+# -target: target triple for cross-compilation
 # -fuse-ld=lld: use lld linker instead of ld
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
@@ -155,7 +156,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	clang $(call optional,-target,$(call clang_target,$(1))) -fuse-ld=lld -shared -fPIC -O3 \
+	clang $(if $(strip $(1)),-target $(strip $(1))-apple-darwin,) -fuse-ld=lld -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -172,6 +173,8 @@ endef
 
 
 # build the python extension shared library for linux
+# args: (1) optional clang arch (aarch64 or x86_64)
+# -target: target triple for cross-compilation
 # -shared: produce a shared library
 # -fPIC: generate position-independent code
 # -O3: optimization level
@@ -179,7 +182,7 @@ endef
 # -Wl,--strip-all: strip all symbols from output
 # -Wl,--gc-sections: remove unreferenced code sections
 define build_py_ext_linux
-	clang -shared -fPIC -O3 \
+	clang $(if $(strip $(1)),-target $(strip $(1))-linux-gnu,) -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -199,23 +202,4 @@ endef
 # lint bnf grammar files using grammkit
 define lint_bnf
 	find . -name '*.bnf' -exec npx grammkit {} -o /dev/null \;
-endef
-
-
-# helper to conditionally add a flag if value is present
-# args: (1) flag name, (2) value
-define optional
-$(if $(strip $(2)),$(1) $(strip $(2)),)
-endef
-
-# helper to conditionally add a flag with value concatenated (no space)
-# args: (1) prefix, (2) value
-define optional_concat
-$(if $(strip $(2)),$(1)$(strip $(2)),)
-endef
-
-# convert clang arch (arm64/x86_64) to target triple for darwin
-# args: (1) arch
-define clang_target
-$(if $(strip $(1)),$(strip $(1))-apple-darwin,)
 endef
