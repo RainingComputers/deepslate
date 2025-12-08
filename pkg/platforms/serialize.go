@@ -1,30 +1,31 @@
 package platforms
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/vmihailenco/msgpack/v5"
 )
 
 type NormContext struct {
-	Ints      map[string]int           `msgpack:"ints,omitempty"`
-	Durations map[string]time.Duration `msgpack:"durations,omitempty"`
-	Bools     map[string]bool          `msgpack:"bools,omitempty"`
-	Strs      map[string]string        `msgpack:"strs,omitempty"`
-	Floats    map[string]float64       `msgpack:"floats,omitempty"`
-	Bytes     map[string][]byte        `msgpack:"bytes,omitempty"`
-	Errors    map[string]*string       `msgpack:"errors,omitempty"`
-	Structs   map[string][]byte        `msgpack:"structs,omitempty"`
+	Ints      map[string]int           `msgpack:"ints,omitempty" json:"ints,omitempty"`
+	Durations map[string]time.Duration `msgpack:"durations,omitempty" json:"durations,omitempty"`
+	Bools     map[string]bool          `msgpack:"bools,omitempty" json:"bools,omitempty"`
+	Strs      map[string]string        `msgpack:"strs,omitempty" json:"strs,omitempty"`
+	Floats    map[string]float64       `msgpack:"floats,omitempty" json:"floats,omitempty"`
+	Bytes     map[string][]byte        `msgpack:"bytes,omitempty" json:"bytes,omitempty"`
+	Errors    map[string]*string       `msgpack:"errors,omitempty" json:"errors,omitempty"`
+	Structs   map[string][]byte        `msgpack:"structs,omitempty" json:"structs,omitempty"`
 }
 
 type EventUnion struct {
-	Type    string            `msgpack:"type,omitempty"`
-	Method  string            `msgpack:"method,omitempty"`
-	Url     string            `msgpack:"url,omitempty"`
-	Headers map[string]string `msgpack:"headers,omitempty"`
-	Data    []byte            `msgpack:"data,omitempty"`
-	Id      string            `msgpack:"id,omitempty"`
-	Expire  uint64            `msgpack:"expire,omitempty"`
+	Type    string            `msgpack:"type,omitempty"    json:"type,omitempty"`
+	Method  string            `msgpack:"method,omitempty"  json:"method,omitempty"`
+	Url     string            `msgpack:"url,omitempty"     json:"url,omitempty"`
+	Headers map[string]string `msgpack:"headers,omitempty" json:"headers,omitempty"`
+	Data    []byte            `msgpack:"data,omitempty"    json:"data,omitempty"`
+	Id      string            `msgpack:"id,omitempty"      json:"id,omitempty"`
+	Expire  uint64            `msgpack:"expire,omitempty"  json:"expire,omitempty"`
 }
 
 type EventNotifyUnion struct {
@@ -349,6 +350,41 @@ func DeserCtx(ctxSer []byte) (Context, error) {
 	return ctx, nil
 }
 
+func SerCtxJSON(ctx Context) ([]byte, error) {
+	nctx, err := interContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := json.Marshal(nctx)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize context",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserCtxJSON(ctxSer []byte) (Context, error) {
+	var nctx NormContext
+
+	if len(ctxSer) > 0 {
+		err := json.Unmarshal(ctxSer, &nctx)
+		if err != nil {
+			return Context{}, &PlatformError{
+				Message: "unable to deserialize context",
+				Err:     err,
+			}
+		}
+	}
+
+	ctx := uninterContext(nctx)
+
+	return ctx, nil
+}
+
 func SerEvents(events []Event) ([]byte, error) {
 	if len(events) == 0 {
 		return []byte{}, nil
@@ -374,6 +410,48 @@ func DeserEvents(eventsSer []byte) ([]Event, error) {
 		var unions []EventUnion
 
 		err := msgpack.Unmarshal(eventsSer, &unions)
+		if err != nil {
+			return nil, &PlatformError{
+				Message: "unable to deserialize events",
+				Err:     err,
+			}
+		}
+
+		events = uninterEvents(unions)
+	}
+
+	if events == nil {
+		events = []Event{}
+	}
+
+	return events, nil
+}
+
+func SerEventsJSON(events []Event) ([]byte, error) {
+	if len(events) == 0 {
+		return []byte("[]"), nil
+	}
+
+	unions := interEvents(events)
+
+	data, err := json.Marshal(unions)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize events",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserEventsJSON(eventsSer []byte) ([]Event, error) {
+	var events []Event
+
+	if len(eventsSer) > 0 {
+		var unions []EventUnion
+
+		err := json.Unmarshal(eventsSer, &unions)
 		if err != nil {
 			return nil, &PlatformError{
 				Message: "unable to deserialize events",

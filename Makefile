@@ -83,6 +83,7 @@ define check_line_length
 			$(if $(2),! -name "$(strip $(2))",) \
 			-exec awk ' \
 				{gsub(/\t/, "    ")} \
+				/json:"/ {next} \
 				length > 90 {print FILENAME ":" FNR ": line exceeds 90 columns"} \
 			' {} + \
 	); \

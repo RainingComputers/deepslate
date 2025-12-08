@@ -9,8 +9,8 @@ CREATE TABLE traces (
     line_after INT NOT NULL,
     before_source TEXT NOT NULL,
     after_source TEXT NOT NULL,
-    before_ctx BYTEA NOT NULL,
-    after_ctx BYTEA NOT NULL,
+    before_ctx JSONB NOT NULL,
+    after_ctx JSONB NOT NULL,
     arrival BIGINT NOT NULL,
     updated BIGINT NOT NULL,
     terminated BOOLEAN NOT NULL
