@@ -387,8 +387,8 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 			COUNT(*) FILTER (WHERE status = 'done')::INT AS success,
 			COUNT(*) FILTER (WHERE status = 'error')::INT AS error,
 			(SELECT COUNT(*)::INT FROM traces) AS events,
-			(SELECT COUNT(*)::INT FROM isolates, unnest(subscribed) AS s
-			WHERE FALSE = ANY(subscribed) AND NOT s) AS lag
+			(SELECT COUNT(*)::INT FROM timers WHERE fired = false) +
+			(SELECT COUNT(*)::INT FROM requests WHERE received = false) AS lag
 		FROM isolates
 	`, pgx.RowToStructByName[platforms.WorkersSummary])
 	if err != nil {

@@ -118,7 +118,7 @@ func formatContext(ctxBytes []byte) map[string]string {
 		return nil
 	}
 
-	ctx, err := platforms.DeserCtx(ctxBytes)
+	ctx, err := platforms.DeserCtxJSON(ctxBytes)
 	if err != nil {
 		return nil
 	}
