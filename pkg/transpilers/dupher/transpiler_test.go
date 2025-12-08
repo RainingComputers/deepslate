@@ -604,6 +604,29 @@ func baz() ds.ProgramBlock {
 }
 `,
 		},
+		{
+			name: "return without expression",
+			input: `package main
+
+func VoidReturn() {
+	var x int = 10
+	_ = x
+	return
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func VoidReturn() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+		ds.Ret(6, func(ctx ds.Context) {  }),
+	), <input>)
+}
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)
@@ -807,6 +830,15 @@ func FuncArgType() {
 }
 `,
 			expectedError: "HttpListen argument 1 expects type string but got int",
+		},
+		{
+			name: "return without value in function with return type",
+			input: `package main
+func ReturnMissing() int {
+	return
+}
+`,
+			expectedError: "return without value in function with return type int",
 		},
 	}
 

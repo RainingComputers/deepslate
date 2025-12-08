@@ -138,6 +138,18 @@ func type_(node TypeNode) (string, error) {
 	}
 }
 
+func typesMatch(expected, actual string) bool {
+	if expected == actual {
+		return true
+	}
+
+	if actual == "nil" && strings.HasPrefix(expected, "*") {
+		return true
+	}
+
+	return false
+}
+
 func block(ctx *transpileContext, node BlockNode, depth int) (string, error) {
 	return blockWrap(ctx, node, depth, nil, nil, "", node.Line)
 }
@@ -267,7 +279,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		return err
 	}
 
-	if varType != initType {
+	if !typesMatch(varType, initType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -405,12 +417,27 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 }
 
 func return_(ctx *transpileContext, node ReturnStmtNode) error {
+	if node.Result == nil {
+		if ctx.retType != "" {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"return without value in function with return type %s",
+					ctx.retType,
+				),
+				Node: &node,
+			}
+		}
+
+		ctx.stmts = append(ctx.stmts, retWrap("", node.Line))
+		return nil
+	}
+
 	retNodeStr, retType, err := expr(ctx, node.Result)
 	if err != nil {
 		return err
 	}
 
-	if ctx.retType != "" && retType != ctx.retType {
+	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -440,7 +467,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 	}
 
 	retType := strings.Join(retTypes, ",")
-	if ctx.retType != "" && retType != ctx.retType {
+	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -1050,7 +1077,7 @@ func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string,
 			return "", "", err
 		}
 
-		if elemExprType != elemType {
+		if !typesMatch(elemType, elemExprType) {
 			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s on element does not match slice type %s",

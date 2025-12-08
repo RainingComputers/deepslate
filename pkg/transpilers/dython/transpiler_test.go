@@ -406,6 +406,21 @@ def nested_range_loops() -> ds.ProgramBlock:
         ds.ret(9, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum"))))), <input>)
 `,
 		},
+		{
+			name: "return without expression",
+			input: `async def void_return() -> None:
+    x: int = 10
+    _ = x
+    return
+`,
+			want: `from deepslate import blocks as ds
+def void_return() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("x", (10))),
+        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("x")))),
+        ds.ret(4, lambda ctx: None)), <input>)
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)
@@ -508,6 +523,13 @@ func TestTranspileErrors(t *testing.T) {
     return 0
 `,
 			expectedError: "type str for case does not match type int on match expression",
+		},
+		{
+			name: "return without value in function with return type",
+			input: `async def test() -> int:
+    return
+`,
+			expectedError: "return without value in function with return type int",
 		},
 	}
 

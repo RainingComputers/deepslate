@@ -8,14 +8,14 @@ import (
 )
 
 type NormContext struct {
-	Ints      map[string]int           `msgpack:"ints,omitempty" json:"ints,omitempty"`
+	Ints      map[string]int           `msgpack:"ints,omitempty"      json:"ints,omitempty"`
 	Durations map[string]time.Duration `msgpack:"durations,omitempty" json:"durations,omitempty"`
-	Bools     map[string]bool          `msgpack:"bools,omitempty" json:"bools,omitempty"`
-	Strs      map[string]string        `msgpack:"strs,omitempty" json:"strs,omitempty"`
-	Floats    map[string]float64       `msgpack:"floats,omitempty" json:"floats,omitempty"`
-	Bytes     map[string][]byte        `msgpack:"bytes,omitempty" json:"bytes,omitempty"`
-	Errors    map[string]*string       `msgpack:"errors,omitempty" json:"errors,omitempty"`
-	Structs   map[string][]byte        `msgpack:"structs,omitempty" json:"structs,omitempty"`
+	Bools     map[string]bool          `msgpack:"bools,omitempty"     json:"bools,omitempty"`
+	Strs      map[string]string        `msgpack:"strs,omitempty"      json:"strs,omitempty"`
+	Floats    map[string]float64       `msgpack:"floats,omitempty"    json:"floats,omitempty"`
+	Bytes     map[string][]byte        `msgpack:"bytes,omitempty"     json:"bytes,omitempty"`
+	Errors    map[string]*string       `msgpack:"errors,omitempty"    json:"errors,omitempty"`
+	Structs   map[string][]byte        `msgpack:"structs,omitempty"   json:"structs,omitempty"`
 }
 
 type EventUnion struct {

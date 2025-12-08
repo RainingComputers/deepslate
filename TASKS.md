@@ -1,9 +1,5 @@
 - TODO: add getAck to DeserNotification?
-- TODO: add input go syntax validation for worker tests in go
-- TODO: Allow nil type for errors
-- TODO: handle nil nodes in the transpiler
 - TODO: delete platform handle (DSCloseHandle is wonky)
+
+- TODO: add input go syntax validation for worker tests in go
 - TODO: rename create to spawn everywhere?
-- TODO: remove async keyword from python subset?
-- TODO: python empty list error
-- TODO: check public API

@@ -7,6 +7,18 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
+func typesMatch(expected, actual string) bool {
+	if expected == actual {
+		return true
+	}
+
+	if actual == "list" && strings.HasPrefix(expected, "list[") {
+		return true
+	}
+
+	return false
+}
+
 type transpileContext struct {
 	varTypes map[string]string
 	retType  string
@@ -60,7 +72,9 @@ func funcDecl(node FuncDeclNode, source string) (string, error) {
 			return "", err
 		}
 
-		ctx.retType = retType
+		if retType != "None" {
+			ctx.retType = retType
+		}
 	}
 
 	bodyNodeStr, err := block(ctx, node.Body, 2)
@@ -234,7 +248,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		return err
 	}
 
-	if varType != initType {
+	if !typesMatch(varType, initType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -286,12 +300,27 @@ func assign(ctx *transpileContext, node AssignStmtNode) error {
 }
 
 func return_(ctx *transpileContext, node ReturnStmtNode) error {
+	if node.Result == nil {
+		if ctx.retType != "" {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"return without value in function with return type %s",
+					ctx.retType,
+				),
+				Node: &node,
+			}
+		}
+
+		ctx.stmts = append(ctx.stmts, retWrap("None", node.Line))
+		return nil
+	}
+
 	retNodeStr, retType, err := expr(ctx, node.Result)
 	if err != nil {
 		return err
 	}
 
-	if ctx.retType != "" && retType != ctx.retType {
+	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -377,7 +406,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 			return err
 		}
 
-		if caseExprType != tagType {
+		if !typesMatch(tagType, caseExprType) {
 			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s for case does not match type %s on match expression",
@@ -616,7 +645,7 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return "", "", err
 	}
 
-	if xType != yType {
+	if !typesMatch(xType, yType) && !typesMatch(yType, xType) {
 		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -791,8 +820,7 @@ func isinstance(
 
 func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, error) {
 	if len(node.Elems) == 0 {
-		// TODO: fix type issue with empty lists
-		return "[]", "list[None]", nil
+		return "[]", "list", nil
 	}
 
 	var elemStrs []string
@@ -806,7 +834,7 @@ func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, e
 
 		if i == 0 {
 			elemType = eType
-		} else if eType != elemType {
+		} else if !typesMatch(elemType, eType) {
 			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s on element does not match list type %s",
