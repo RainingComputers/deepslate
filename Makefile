@@ -1,6 +1,5 @@
 .PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync
 
-comma := ,
 DYTHON_DIR = pkg/runtimes/dython
 
 test: libdpsl
@@ -150,7 +149,7 @@ endef
 # -Wl,-x: strip local symbols from output
 # -Wl,-dead_strip: remove unreferenced code
 define build_py_ext_darwin
-	clang $(call optional,-arch,$(1)) -fuse-ld=lld $(call optional_concat,-Wl$(comma)-arch$(comma),$(1)) -shared -fPIC -O3 \
+	clang $(call optional,-target,$(call clang_target,$(1))) -fuse-ld=lld -shared -fPIC -O3 \
 		-I pkg/libdpsl \
 		$$(python3-config --cflags) \
 		$(DYTHON_DIR)/deepslate/libdpsl.c \
@@ -207,4 +206,10 @@ endef
 # args: (1) prefix, (2) value
 define optional_concat
 $(if $(strip $(2)),$(1)$(strip $(2)),)
+endef
+
+# convert clang arch (arm64/x86_64) to target triple for darwin
+# args: (1) arch
+define clang_target
+$(if $(strip $(1)),$(strip $(1))-apple-darwin,)
 endef
