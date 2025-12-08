@@ -12,11 +12,11 @@ pypiwheel: libdpsl
 	uv run python3 -m build --wheel
 
 libdpsl:
-	$(call build_libdpsl, $(GOARCH))
-
 ifeq ($(shell uname),Darwin)
+	$(call build_libdpsl, $(GOARCH), $(CLANG_ARCH))
 	$(call build_py_ext_darwin, $(CLANG_ARCH))
 else
+	$(call build_libdpsl, $(GOARCH))
 	$(call build_py_ext_linux)
 endif
 
@@ -110,11 +110,17 @@ define py_rm_files
 endef
 
 # build the go static library with cgo enabled
-# args: (1) optional goarch (amd64 or arm64)
+# args: (1) optional goarch (amd64 or arm64), (2) optional clang arch (x86_64 or arm64)
 # -buildmode=c-archive: produce a c archive (.a) file
 # -ldflags="-s -w": strip debug info (-s) and dwarf symbol table (-w)
+# CGO_CFLAGS/CGO_LDFLAGS: pass target triple to clang for cross-compilation
 define build_libdpsl
-	CGO_ENABLED=1 $(if $(strip $(1)),GOARCH=$(strip $(1)),) go build \
+	CGO_ENABLED=1 \
+	$(call optional_concat,GOARCH=,$(1)) \
+	$(if $(strip $(2)),CC=clang,) \
+	$(call optional_concat,CGO_CFLAGS="-target ,$(call clang_target,$(2))") \
+	$(call optional_concat,CGO_LDFLAGS="-target ,$(call clang_target,$(2))") \
+	go build \
 		-buildmode=c-archive \
 		-ldflags="-s -w" \
 		-o pkg/libdpsl/libdpsl.a \
