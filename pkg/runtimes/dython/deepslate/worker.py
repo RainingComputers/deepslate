@@ -103,7 +103,7 @@ def _worker(
             continue
 
 
-def _create(
+def _spawn(
     name: str,
     program: str,
     platform_handle: int,
@@ -129,7 +129,7 @@ def _create(
     events_bytes = ser_events(events if events else [])
     context_bytes = ser_ctx(ctx)
 
-    id_, exists = libdpsl.platform_create(
+    id_, exists = libdpsl.platform_spawn(
         platform_handle,
         isolate.get_pc(),
         line,
@@ -160,7 +160,7 @@ def _compile(
     return sources, programs
 
 
-CreateFn = Callable[[str, str], tuple[int, bool]]
+SpawnFn = Callable[[str, str], tuple[int, bool]]
 GetFn = Callable[[str, str], Any]
 TraceFn = Callable[[str], list[dict[str, Any]]]
 ShutdownFn = Callable[[], None]
@@ -170,7 +170,7 @@ def spawn_workers(
     parallelism: int,
     platform_handle: int,
     transpiled: dict[str, ProgramBlock],
-) -> tuple[CreateFn, GetFn, TraceFn, ShutdownFn]:
+) -> tuple[SpawnFn, GetFn, TraceFn, ShutdownFn]:
     sources, programs = _compile(transpiled)
 
     shutdown_event = threading.Event()
@@ -187,8 +187,8 @@ def spawn_workers(
         t.start()
         threads.append(t)
 
-    def create_fn(name: str, program: str) -> tuple[int, bool]:
-        return _create(name, program, platform_handle, programs, sources)
+    def spawn_fn(name: str, program: str) -> tuple[int, bool]:
+        return _spawn(name, program, platform_handle, programs, sources)
 
     def get_fn(name: str, var_name: str) -> Any:
         result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
@@ -205,7 +205,7 @@ def spawn_workers(
         for t in threads:
             t.join(timeout=5.0)
 
-    return create_fn, get_fn, trace_fn, shutdown_fn
+    return spawn_fn, get_fn, trace_fn, shutdown_fn
 
 
 def spawn_inspector(platform_handle: int, addr: str) -> ShutdownFn:

@@ -208,11 +208,11 @@ def run_worker_test(
     program_name, program = compile_flow(tc.source)
     programs = {program_name: program}
 
-    create_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(2, platform_handle, programs)
+    spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(2, platform_handle, programs)
 
     try:
         isolate_name = "test-%s-%d" % (program_name, int(time.time() * 1000))
-        create_fn(isolate_name, program_name)
+        spawn_fn(isolate_name, program_name)
 
         time.sleep(0.2)
 

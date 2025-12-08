@@ -112,7 +112,7 @@ type isolateStateExistsRow struct {
 	Exists bool `db:"exists"`
 }
 
-func (p Postgres) Create(
+func (p Postgres) Spawn(
 	pc int,
 	line int,
 	tick int,
@@ -187,7 +187,7 @@ func (p Postgres) Create(
 		eventsParams.requestURLs, eventsParams.requestBodies)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
-			Message: fmt.Sprintf("unable to create isolate %d", allocid),
+			Message: fmt.Sprintf("unable to spawn isolate %d", allocid),
 			Err:     err,
 		}
 	}

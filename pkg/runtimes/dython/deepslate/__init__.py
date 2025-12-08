@@ -1,4 +1,4 @@
-from deepslate.libdpsl import new_postgres
+from deepslate.platform import new_postgres, shutdown_platform
 from deepslate.worker import spawn_workers, spawn_inspector
 from deepslate.stdlib import (
     http_listen,
@@ -12,6 +12,7 @@ from deepslate.stdlib import (
 
 __all__ = [
     "new_postgres",
+    "shutdown_platform",
     "spawn_inspector",
     "spawn_workers",
     "http_listen",

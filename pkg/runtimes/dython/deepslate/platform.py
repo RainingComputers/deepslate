@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 import uuid
 import time
 
+from deepslate import libdpsl
+
 
 @dataclass
 class Context:
@@ -98,3 +100,13 @@ class PlatformNotification:
     arrival: int
     ctx: Context
     notify: EventNotify | None
+
+
+def new_postgres(
+    id: int, dburl: str, addr: str, interval: int, timer_res: int, limit: int
+) -> int:
+    return libdpsl.new_postgres(id, dburl, addr, interval, timer_res, limit)
+
+
+def shutdown_platform(platform: int) -> None:
+    libdpsl.close_handle(platform)

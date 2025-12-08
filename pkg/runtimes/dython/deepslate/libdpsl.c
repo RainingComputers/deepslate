@@ -133,7 +133,7 @@ static PyObject* py_platform_allocate(PyObject* self, PyObject* args) {
     return PyLong_FromUnsignedLongLong(alloc_id);
 }
 
-static PyObject* py_platform_create(PyObject* self, PyObject* args) {
+static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     uint64_t platform_handle;
     int pc;
     int line;
@@ -161,7 +161,7 @@ static PyObject* py_platform_create(PyObject* self, PyObject* args) {
     }
 
     Py_BEGIN_ALLOW_THREADS
-    ok = DSPlatformCreate(platform_handle, pc, line, tick, (char*)events_bytes,
+    ok = DSPlatformSpawn(platform_handle, pc, line, tick, (char*)events_bytes,
                           (int)events_len, (char*)err_msg, (char*)name,
                           (char*)program, (char*)source, (char*)lang, alloc_id,
                           (char*)context_bytes, (int)context_len,
@@ -350,7 +350,7 @@ static PyMethodDef LibdpslMethods[] = {
     {"spawn_inspector", py_spawn_inspector, METH_VARARGS, NULL},
     {"platform_listen", py_platform_listen, METH_VARARGS, NULL},
     {"platform_allocate", py_platform_allocate, METH_VARARGS, NULL},
-    {"platform_create", py_platform_create, METH_VARARGS, NULL},
+    {"platform_spawn", py_platform_spawn, METH_VARARGS, NULL},
     {"platform_update", py_platform_update, METH_VARARGS, NULL},
     {"platform_get_var", py_platform_get_var, METH_VARARGS, NULL},
     {"platform_get_trace", py_platform_get_trace, METH_VARARGS, NULL},

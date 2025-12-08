@@ -182,8 +182,8 @@ func DSPlatformAllocate(
 	return 1
 }
 
-//export DSPlatformCreate
-func DSPlatformCreate(
+//export DSPlatformSpawn
+func DSPlatformSpawn(
 	platformHandle C.uint64_t,
 	pc C.int,
 	line C.int,
@@ -228,7 +228,7 @@ func DSPlatformCreate(
 		isolateErr = &FFIWorkerError{Message: errMsgStr}
 	}
 
-	id, exists, err := platform.Create(
+	id, exists, err := platform.Spawn(
 		int(pc),
 		int(line),
 		int(tick),
@@ -460,6 +460,11 @@ func DSCloseHandle(handle C.uint64_t) {
 
 	if cancel, ok := getHandle[context.CancelFunc](id); ok {
 		cancel()
+		deleteHandle(id)
+		return
+	}
+
+	if _, ok := getHandle[platforms.Platform](id); ok {
 		deleteHandle(id)
 		return
 	}

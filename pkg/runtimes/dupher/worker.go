@@ -42,7 +42,7 @@ func worker(
 	}
 }
 
-func create(
+func spawn(
 	name string,
 	program string,
 	platform platforms.Platform,
@@ -57,7 +57,7 @@ func create(
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	events, line, err := isolate.Run(nil)
 
-	id, exists, err := platform.Create(
+	id, exists, err := platform.Spawn(
 		isolate.pc,
 		line,
 		isolate.tick,
@@ -115,8 +115,8 @@ func SpawnWorkers(
 		go worker(platformCh, platform, programs, sources, shutdownCtx)
 	}
 
-	createFn := func(name string, program string) (uint, bool, error) {
-		return create(name, program, platform, programs, sources)
+	spawnFn := func(name string, program string) (uint, bool, error) {
+		return spawn(name, program, platform, programs, sources)
 	}
 
 	get := func(name string, var_ string) (any, error) {
@@ -127,5 +127,5 @@ func SpawnWorkers(
 		return platform.GetTrace(name)
 	}
 
-	return createFn, get, trace, shutdown, nil
+	return spawnFn, get, trace, shutdown, nil
 }

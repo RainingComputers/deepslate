@@ -193,7 +193,7 @@ func runWorkerTest(
 	httpAddr string,
 	controlAddr string,
 ) {
-	createIsolate(t, controlAddr, isolateName, flowName)
+	spawnIsolate(t, controlAddr, isolateName, flowName)
 
 	for stepIdx, step := range tc.steps {
 		if step.request != nil {
@@ -563,7 +563,7 @@ func run() error {
 	programBlocks := make(map[string]ds.ProgramBlock)
 	%s
 
-	create, get, trace, shutdown, err := ds.SpawnWorkers(
+	spawn, get, trace, shutdown, err := ds.SpawnWorkers(
 		uint(parallelism),
 		platform,
 		programBlocks,
@@ -573,7 +573,7 @@ func run() error {
 	}
 	defer shutdown()
 
-	shutdownCtrl, err := spawnCtrl(httpAddr, create, get, trace)
+	shutdownCtrl, err := spawnCtrl(httpAddr, spawn, get, trace)
 	if err != nil {
 		return fmt.Errorf(
 			"failed to spawn control server: %%w",
@@ -591,7 +591,7 @@ func run() error {
 
 func spawnCtrl(
 	httpAddr string,
-	create func(string, string) (uint, bool, error),
+	spawn func(string, string) (uint, bool, error),
 	get func(string, string) (any, error),
 	trace func(string) ([]platforms.Trace, error),
 ) (func(), error) {
@@ -628,7 +628,7 @@ func spawnCtrl(
 				return
 			}
 
-			_, _, err := create(isolateName, req.FlowName)
+			_, _, err := spawn(isolateName, req.FlowName)
 			if err != nil {
 				http.Error(
 					w,
@@ -774,23 +774,23 @@ func getTrace(controlAddr string, isolateName string) ([]platforms.Trace, error)
 	return wrapper.Value, nil
 }
 
-func createIsolate(
+func spawnIsolate(
 	t *testing.T,
 	controlAddr string,
 	isolateName string,
 	flowName string,
 ) {
-	createURL := fmt.Sprintf("http://%s/control/isolates/%s", controlAddr, isolateName)
-	createBody := fmt.Sprintf(`{"flowName":"%s"}`, flowName)
+	spawnURL := fmt.Sprintf("http://%s/control/isolates/%s", controlAddr, isolateName)
+	spawnBody := fmt.Sprintf(`{"flowName":"%s"}`, flowName)
 
-	resp, err := http.Post(createURL, "application/json", strings.NewReader(createBody))
+	resp, err := http.Post(spawnURL, "application/json", strings.NewReader(spawnBody))
 	if err != nil {
-		t.Fatalf("failed to create isolate %v", err)
+		t.Fatalf("failed to spawn isolate %v", err)
 	}
 	resp.Body.Close()
 
 	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("failed to create isolate status %d", resp.StatusCode)
+		t.Fatalf("failed to spawn isolate status %d", resp.StatusCode)
 	}
 
 	time.Sleep(200 * time.Millisecond)
