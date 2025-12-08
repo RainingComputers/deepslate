@@ -19,19 +19,14 @@ jobs:
             runner: ubuntu-latest
             goarch: amd64
             clang_arch: x86_64
-          - os: linux
-            arch: aarch64
-            runner: ubuntu-24.04-arm
-            goarch: arm64
-            clang_arch: aarch64
           - os: macos
             arch: x86_64
-            runner: macos-15-intel
+            runner: macos-15
             goarch: amd64
             clang_arch: x86_64
           - os: macos
             arch: aarch64
-            runner: macos-15
+            runner: macos-15-intel
             goarch: arm64
             clang_arch: arm64
 
