@@ -315,7 +315,7 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 			COUNT(*) FILTER (WHERE status = 'awaiting')::INT AS awaiting,
 			COUNT(*) FILTER (WHERE status = 'done')::INT AS success,
 			COUNT(*) FILTER (WHERE status = 'error')::INT AS error,
-			(SELECT COUNT(*)::INT FROM traces) AS events
+			(SELECT reltuples::INT FROM pg_class WHERE relname = 'traces') AS events
 		FROM isolates
 	`, pgx.RowToStructByName[platforms.WorkersSummary])
 	if err != nil {
@@ -511,7 +511,7 @@ func (p Postgres) serveRequest(
 	}
 
 	rows, err := fetchMany(p.pool, `
-		SELECT 
+		SELECT
 		DISTINCT ON (isolates.id)
 			isolates.id,
 			(event.idx-1)::INT AS idx,
@@ -520,15 +520,16 @@ func (p Postgres) serveRequest(
 			isolates.tick,
 			isolates.program,
 			isolates.context
-		FROM 
+		FROM
 			isolates,
 			jsonb_array_elements(isolates.events)
 		WITH ORDINALITY AS event(elem, idx)
-		WHERE 
+		WHERE
 			isolates.status = 'awaiting'
+			AND isolates.events @> '[{"type":"HttpListenEvent"}]'
 			AND event.elem->>'type' = 'HttpListenEvent'
 			AND event.elem->>'url' = $1
-		ORDER BY 
+		ORDER BY
 			isolates.id, event.idx
 	`, pgx.RowToStructByName[listenRow], url)
 	if err != nil {
@@ -602,7 +603,7 @@ func timers(
 
 		rows, err := fetchMany(p.pool, `
 			WITH candidates AS (
-				SELECT 
+				SELECT
 				DISTINCT ON (isolates.id)
 					isolates.id,
 					(event.idx-1)::INT AS idx,
@@ -612,16 +613,17 @@ func timers(
 					isolates.tick,
 					isolates.program,
 					isolates.context
-				FROM 
+				FROM
 					isolates,
 					jsonb_array_elements(isolates.events)
 				WITH ORDINALITY AS event(elem, idx)
-				WHERE 
+				WHERE
 					isolates.status = 'awaiting'
 					AND isolates.lock = -1
+					AND isolates.events @> '[{"type":"TimerEvent"}]'
 					AND event.elem->>'type' = 'TimerEvent'
 					AND (event.elem->>'expire')::BIGINT <= $1
-				ORDER BY 
+				ORDER BY
 					isolates.id, event.idx
 				LIMIT $3
 			),
@@ -715,7 +717,7 @@ func requests(
 	main := func() {
 		rows, err := fetchMany(p.pool, `
 			WITH candidates AS (
-				SELECT 
+				SELECT
 				DISTINCT ON (isolates.id)
 					isolates.id,
 					(event.idx-1)::INT AS idx,
@@ -729,15 +731,16 @@ func requests(
 					isolates.tick,
 					isolates.program,
 					isolates.context
-				FROM 
+				FROM
 					isolates,
 					jsonb_array_elements(isolates.events)
 				WITH ORDINALITY AS event(elem, idx)
-				WHERE 
+				WHERE
 					isolates.status = 'awaiting'
 					AND isolates.lock = -1
+					AND isolates.events @> '[{"type":"HttpRequestEvent"}]'
 					AND event.elem->>'type' = 'HttpRequestEvent'
-				ORDER BY 
+				ORDER BY
 					isolates.id, event.idx
 				LIMIT $2
 			),

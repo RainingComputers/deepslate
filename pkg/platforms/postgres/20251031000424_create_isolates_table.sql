@@ -47,32 +47,24 @@ CREATE TABLE isolates (
     )
 );
 
-CREATE INDEX idx_isolates_status ON isolates (status);
-
-CREATE INDEX idx_isolates_poll ON isolates (id)
-WHERE
-    status = 'awaiting';
-
+-- Used by: clean() to find and reset orphaned locks
+-- Query: WHERE lock = $1 (where lock is a specific worker ID, not -1)
 CREATE INDEX idx_isolates_lock ON isolates (
     lock
 )
 WHERE
 lock != -1;
 
-CREATE INDEX idx_isolates_awaiting_unlocked ON isolates (id)
+-- Used by: timers(), requests(), serveRequest() with events @> containment
+-- GIN index on events JSONB array for fast containment queries
+CREATE INDEX idx_isolates_events ON isolates USING GIN (events)
 WHERE
-    status = 'awaiting'
-    AND
-lock = -1;
+    status = 'awaiting';
 
 -- migrate:down
-DROP INDEX idx_isolates_awaiting_unlocked;
+DROP INDEX idx_isolates_events;
 
 DROP INDEX idx_isolates_lock;
-
-DROP INDEX idx_isolates_poll;
-
-DROP INDEX idx_isolates_status;
 
 DROP TABLE isolates;
 
