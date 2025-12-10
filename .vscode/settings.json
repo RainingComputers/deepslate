@@ -60,6 +60,8 @@
     "pypiwheel",
     "pytest",
     "Rabbitmq",
+    "relname",
+    "reltuples",
     "segmentio",
     "setuptools",
     "sharedlib",

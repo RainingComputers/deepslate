@@ -315,7 +315,9 @@ func (p Postgres) InspectorSummary() (platforms.WorkersSummary, error) {
 			COUNT(*) FILTER (WHERE status = 'awaiting')::INT AS awaiting,
 			COUNT(*) FILTER (WHERE status = 'done')::INT AS success,
 			COUNT(*) FILTER (WHERE status = 'error')::INT AS error,
-			(SELECT reltuples::INT FROM pg_class WHERE relname = 'traces') AS events
+			GREATEST(0,
+				(SELECT reltuples::INT FROM pg_class WHERE relname = 'traces')
+			) AS events
 		FROM isolates
 	`, pgx.RowToStructByName[platforms.WorkersSummary])
 	if err != nil {
