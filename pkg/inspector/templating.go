@@ -168,6 +168,24 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
+func formatAwait(events []byte) []string {
+	if len(events) == 0 {
+		return []string{}
+	}
+
+	parsed, err := platforms.DeserEventsJSON(events)
+	if err != nil {
+		return []string{}
+	}
+
+	result := make([]string, len(parsed))
+	for i, e := range parsed {
+		result[i] = e.Key()
+	}
+
+	return result
+}
+
 func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData {
 	result := make([]traceData, len(traces))
 

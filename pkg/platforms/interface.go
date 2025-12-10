@@ -81,18 +81,20 @@ func GetError(c Context, name string) *string {
 type Event interface{ Key() string }
 
 type HttpRequestEvent struct {
-	Method  string
-	Url     string
-	Headers map[string]string
-	Data    []byte
+	Method  string            `json:"method"`
+	Url     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
+	Data    []byte            `json:"data"`
 }
+
 type HttpListenEvent struct {
-	Method string
-	Url    string
+	Method string `json:"method"`
+	Url    string `json:"url"`
 }
+
 type TimerEvent struct {
-	Id     string
-	Expire uint64
+	Id     string `json:"id"`
+	Expire uint64 `json:"expire"`
 }
 
 func (e HttpRequestEvent) Key() string { return e.Url }
@@ -161,22 +163,21 @@ type WorkersSummary struct {
 	Success  uint `db:"success"`
 	Error    uint `db:"error"`
 	Events   uint `db:"events"`
-	Lag      uint `db:"lag"`
 }
 
 type IsolateState struct {
-	ID        uint     `db:"id"`
-	Name      string   `db:"name"`
-	Program   string   `db:"program"`
-	Source    string   `db:"source"`
-	Lang      string   `db:"lang"`
-	Line      int      `db:"line"`
-	Tick      int      `db:"tick"`
-	Await     []string `db:"await"`
-	Status    string   `db:"status"`
-	Error     string   `db:"error"`
-	Context   []byte   `db:"context"`
-	CreatedAt int64    `db:"created_at"`
+	ID        uint   `db:"id"`
+	Name      string `db:"name"`
+	Program   string `db:"program"`
+	Source    string `db:"source"`
+	Lang      string `db:"lang"`
+	Line      int    `db:"line"`
+	Tick      int    `db:"tick"`
+	Events    []byte `db:"events"`
+	Status    string `db:"status"`
+	Error     string `db:"error"`
+	Context   []byte `db:"context"`
+	CreatedAt int64  `db:"created_at"`
 }
 
 type IsolateListResult struct {

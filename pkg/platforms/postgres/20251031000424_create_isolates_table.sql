@@ -3,6 +3,17 @@ CREATE TYPE isolate_status AS ENUM('awaiting', 'done', 'error');
 
 CREATE SEQUENCE isolate_id_seq START 1;
 
+CREATE FUNCTION make_nulls_array (len INT) RETURNS JSONB AS $$
+DECLARE
+    result JSONB := '[]'::JSONB;
+BEGIN
+    FOR i IN 1..len LOOP
+        result := result || 'null'::JSONB;
+    END LOOP;
+    RETURN result;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
 CREATE TABLE isolates (
     id BIGINT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -12,18 +23,18 @@ CREATE TABLE isolates (
     pc INT NOT NULL,
     line INT NOT NULL,
     tick INT NOT NULL CHECK (tick >= 0),
-    await TEXT[] NOT NULL,
     events JSONB NOT NULL,
+    cache JSONB NOT NULL,
     status isolate_status NOT NULL,
     error TEXT NOT NULL,
     context JSONB NOT NULL,
+    lock INT NOT NULL DEFAULT -1,
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
     CONSTRAINT await_only_for_awaiting CHECK (
         (
             status IN ('done', 'error')
-            AND array_length(await, 1) IS NULL
-            AND events = '[]'::JSONB
+            AND jsonb_array_length(events) = 0
         )
         OR (status = 'awaiting')
     ),
@@ -38,21 +49,35 @@ CREATE TABLE isolates (
 
 CREATE INDEX idx_isolates_status ON isolates (status);
 
-CREATE INDEX idx_isolates_await ON isolates USING GIN (await);
-
 CREATE INDEX idx_isolates_poll ON isolates (id)
 WHERE
     status = 'awaiting';
 
--- migrate:down
-DROP INDEX idx_isolates_poll;
+CREATE INDEX idx_isolates_lock ON isolates (
+    lock
+)
+WHERE
+lock != -1;
 
-DROP INDEX idx_isolates_await;
+CREATE INDEX idx_isolates_awaiting_unlocked ON isolates (id)
+WHERE
+    status = 'awaiting'
+    AND
+lock = -1;
+
+-- migrate:down
+DROP INDEX idx_isolates_awaiting_unlocked;
+
+DROP INDEX idx_isolates_lock;
+
+DROP INDEX idx_isolates_poll;
 
 DROP INDEX idx_isolates_status;
 
 DROP TABLE isolates;
 
 DROP SEQUENCE isolate_id_seq;
+
+DROP FUNCTION make_nulls_array;
 
 DROP TYPE isolate_status;

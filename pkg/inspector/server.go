@@ -74,8 +74,9 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 func loadTemplates() *template.Template {
 	return template.Must(
 		template.New("").Funcs(template.FuncMap{
-			"hash":    hash,
-			"fmtLine": fmtLine,
+			"hash":        hash,
+			"fmtLine":     fmtLine,
+			"formatAwait": formatAwait,
 		}).ParseFS(content, "templates/*.html"),
 	)
 }

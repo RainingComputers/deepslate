@@ -50,6 +50,7 @@
     "nctx",
     "nextval",
     "Normalise",
+    "ORDINALITY",
     "packb",
     "pgxpool",
     "pthread",

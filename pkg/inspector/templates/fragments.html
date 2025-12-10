@@ -16,10 +16,6 @@
             <div class="stat-value">{{ .Summary.Error }}</div>
             <div class="stat-label">Error</div>
         </div>
-        <div class="stat border p" id="stat-lag-{{ hash .Summary.Lag }}">
-            <div class="stat-value">{{ .Summary.Lag }}</div>
-            <div class="stat-label">Lag</div>
-        </div>
     </div>
 {{ end }}
 
@@ -97,9 +93,10 @@
             {{ .Isolate.Tick }}
         </span>
         <span class="kv-key">Awaiting</span>
-        <span class="kv-value" id="iso-await-{{ hash .Isolate.Await }}">
-            {{ range .Isolate.Await }}{{ . }}{{ end }}
-            {{ if not .Isolate.Await }}-{{ end }}
+        {{ $await := formatAwait .Isolate.Events }}
+        <span class="kv-value" id="iso-await-{{ hash $await }}">
+            {{ range $await }}{{ . }}{{ end }}
+            {{ if not $await }}-{{ end }}
         </span>
         <span class="kv-key">Status</span>
         <span class="kv-value" id="iso-status-{{ hash .Isolate.Status }}">
