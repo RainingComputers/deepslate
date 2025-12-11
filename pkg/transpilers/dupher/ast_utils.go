@@ -128,6 +128,14 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ReturnTupleStmtNode)
 		return ok && isReturnTupleStmtNodeEqual(n1, n2)
 
+	case *AddTaskGroupStmtNode:
+		n2, ok := b.(*AddTaskGroupStmtNode)
+		return ok && isAddTaskGroupStmtNodeEqual(n1, n2)
+
+	case *DoneTaskGroupStmtNode:
+		n2, ok := b.(*DoneTaskGroupStmtNode)
+		return ok && isDoneTaskGroupStmtNodeEqual(n1, n2)
+
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
 		return ok && isIdentNodeEqual(n1, n2)
@@ -313,7 +321,7 @@ func isParamEqual(a, b ParamNode) bool {
 }
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
-	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -456,7 +464,7 @@ func isChanRecvNodeEqual(a, b *ChanRecvNode) bool {
 }
 
 func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
-	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -542,4 +550,12 @@ func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
 
 func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
 	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
+}
+
+func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
+	return a.Group == b.Group && IsEqualNode(a.Task, b.Task)
+}
+
+func isDoneTaskGroupStmtNodeEqual(a, b *DoneTaskGroupStmtNode) bool {
+	return a.Group == b.Group
 }

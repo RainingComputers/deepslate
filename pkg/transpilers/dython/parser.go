@@ -404,11 +404,18 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		return p.parseMatchStmt()
 	case RETURN:
 		return p.parseReturnStmt()
-	case DPSLIO:
+	case ASYNC:
+		if p.peekAhead(1) == WITH {
+			return p.parseTaskGroupStmt()
+		}
+
+		return nil, p.error("unexpected async")
+	case ASYNCIO:
 		if p.peekAhead(1) == DOT && p.peekAhead(2) == CREATE_TASK {
 			return p.parseCreateTaskStmt()
 		}
-		return nil, p.error("unexpected dpslio")
+
+		return nil, p.error("unexpected asyncio")
 	case AWAIT:
 		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == PUT {
 			return p.parseQueuePutStmt()
@@ -417,6 +424,12 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		return p.parseExprStmt()
 	case IDENT:
 		switch p.peekAhead(1) {
+		case DOT:
+			if p.peekAhead(2) == CREATE_TASK {
+				return p.parseAddTaskGroupStmt()
+			}
+
+			return p.parseExprStmt()
 		case COLON:
 			return p.parseVarDecl()
 		case EQUAL:
@@ -745,7 +758,7 @@ func (p *Parser) parseReturnStmt() (StmtNode, error) {
 func (p *Parser) parseCreateTaskStmt() (*CreateTaskStmtNode, error) {
 	pos, line, col := p.loc()
 
-	err := p.expect(DPSLIO)
+	err := p.expect(ASYNCIO)
 	if err != nil {
 		return nil, err
 	}
@@ -830,6 +843,106 @@ func (p *Parser) parseQueuePutStmt() (*QueuePutStmtNode, error) {
 	return &QueuePutStmtNode{
 		Queue:    queueName,
 		Value:    value,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseTaskGroupStmt() (*TaskGroupStmtNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(ASYNC)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(WITH)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(TASKGROUP)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(AS)
+	if err != nil {
+		return nil, err
+	}
+
+	name, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
+
+	body, err := p.parseBlock()
+	if err != nil {
+		return nil, err
+	}
+
+	return &TaskGroupStmtNode{
+		Name:     name.Name,
+		Body:     body,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseAddTaskGroupStmt() (*AddTaskGroupStmtNode, error) {
+	pos, line, col := p.loc()
+
+	groupName := p.token.Text
+	err := p.expect(IDENT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(DOT)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CREATE_TASK)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	call, err := p.parseCallExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	callNode, ok := call.(*CallExprNode)
+	if !ok {
+		return nil, p.error("expected call expression")
+	}
+
+	return &AddTaskGroupStmtNode{
+		Group:    groupName,
+		Call:     *callNode,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -997,8 +1110,10 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case OPEN_SQUARE:
 		return p.parseListLiteral()
 	case AWAIT:
-		return p.parseAwaitExpr()
-	case DPSLIO:
+		return p.parseAwaitCallExpr()
+	case IMPURE:
+		return p.parseImpureExpr()
+	case ASYNCIO:
 		return p.parseQueueExpr()
 	case JSONMARSHAL:
 		return p.parseJsonMarshal()
@@ -1133,7 +1248,7 @@ func (p *Parser) parseCallExpr() (ExprNode, error) {
 	}, nil
 }
 
-func (p *Parser) parseAwaitExpr() (ExprNode, error) {
+func (p *Parser) parseAwaitCallExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
 
 	err := p.expect(AWAIT)
@@ -1157,23 +1272,77 @@ func (p *Parser) parseAwaitExpr() (ExprNode, error) {
 		}, nil
 	}
 
-	expr, err := p.parsePrimaryExpr()
+	expr, err := p.parseCallExpr()
 	if err != nil {
 		return nil, err
 	}
 
-	return &AwaitExprNode{
-		X:        expr,
+	callNode, ok := expr.(*CallExprNode)
+	if !ok {
+		return nil, p.error("await statement requires a function call")
+	}
+
+	return &AwaitCallExprNode{
+		X:        *callNode,
+		Impure:   false,
 		Position: pos,
 		Line:     line,
 		Col:      col,
 	}, nil
 }
 
+func (p *Parser) parseImpureExpr() (ExprNode, error) {
+	err := p.expect(IMPURE)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	if p.peek() == AWAIT {
+		awaitExpr, err := p.parseAwaitCallExpr()
+		if err != nil {
+			return nil, err
+		}
+
+		err = p.expect(CLOSE_PAREN)
+		if err != nil {
+			return nil, err
+		}
+
+		awaitNode := awaitExpr.(*AwaitCallExprNode)
+		awaitNode.Impure = true
+
+		return awaitNode, nil
+	}
+
+	callExpr, err := p.parseCallExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	callNode, ok := callExpr.(*CallExprNode)
+	if !ok {
+		return nil, p.error("impure requires a function call")
+	}
+
+	callNode.Impure = true
+
+	return callNode, nil
+}
+
 func (p *Parser) parseQueueExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
 
-	err := p.expect(DPSLIO)
+	err := p.expect(ASYNCIO)
 	if err != nil {
 		return nil, err
 	}

@@ -25,7 +25,7 @@ param ::= ident type
 block ::= "{" stmts "}"
 stmts ::= stmt stmts | empty
 
-stmt ::= var_decl | short_var_decl | short_var_tuple_decl | expr | go_stmt | send_stmt | assign_stmt | assign_tuple_stmt | if_stmt | for_stmt | switch_stmt | select_stmt | return_stmt | return_tuple_stmt
+stmt ::= var_decl | short_var_decl | short_var_tuple_decl | expr | go_stmt | send_stmt | assign_stmt | assign_tuple_stmt | if_stmt | for_stmt | switch_stmt | select_stmt | return_stmt | return_tuple_stmt | add_task_group_stmt | done_task_group_stmt
 
 var_decl ::= "var" ident type | "var" ident type "=" expr
 go_stmt ::= "go" call_expr
@@ -40,6 +40,8 @@ switch_stmt ::= "switch" expr "{" cases "}"
 select_stmt ::= "select" "{" select_cases "}"
 return_stmt ::= "return" | "return" expr
 return_tuple_stmt ::= "return" expr_list
+add_task_group_stmt ::= ident "." "Add" "(" expr ")"
+done_task_group_stmt ::= ident "." "Done" "(" ")"
 
 ident_list ::= ident "," ident | ident "," ident_list
 
@@ -65,7 +67,7 @@ mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mu
 unary_expr ::= "!" unary_expr | "-" unary_expr | primary_expr
 primary_expr ::= ident | literal | call_expr | chan_expr | slice_literal | json_marshal | json_unmarshal | chan_recv | "(" expr ")"
 
-call_expr ::= ident "(" args ")"
+call_expr ::= ident "(" args ")" | "impure" "(" ident "(" args ")" ")"
 args ::= arg_list | empty
 arg_list ::= expr | expr "," arg_list
 

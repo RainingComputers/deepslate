@@ -100,6 +100,14 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ReturnStmtNode)
 		return ok && isReturnStmtNodeEqual(n1, n2)
 
+	case *TaskGroupStmtNode:
+		n2, ok := b.(*TaskGroupStmtNode)
+		return ok && isTaskGroupStmtNodeEqual(n1, n2)
+
+	case *AddTaskGroupStmtNode:
+		n2, ok := b.(*AddTaskGroupStmtNode)
+		return ok && isAddTaskGroupStmtNodeEqual(n1, n2)
+
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
 		return ok && isIdentNodeEqual(n1, n2)
@@ -120,9 +128,9 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*CallExprNode)
 		return ok && isCallExprNodePtrEqual(n1, n2)
 
-	case *AwaitExprNode:
-		n2, ok := b.(*AwaitExprNode)
-		return ok && isAwaitExprNodeEqual(n1, n2)
+	case *AwaitCallExprNode:
+		n2, ok := b.(*AwaitCallExprNode)
+		return ok && isAwaitCallExprNodeEqual(n1, n2)
 
 	case *QueueExprNode:
 		n2, ok := b.(*QueueExprNode)
@@ -244,7 +252,7 @@ func isParamEqual(a, b ParamNode) bool {
 }
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
-	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -362,7 +370,7 @@ func isUnaryExprNodeEqual(a, b *UnaryExprNode) bool {
 }
 
 func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
-	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -375,8 +383,8 @@ func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
 	return true
 }
 
-func isAwaitExprNodeEqual(a, b *AwaitExprNode) bool {
-	return IsEqualNode(a.X, b.X)
+func isAwaitCallExprNodeEqual(a, b *AwaitCallExprNode) bool {
+	return a.Impure == b.Impure && isCallExprNodeEqual(a.X, b.X)
 }
 
 func isQueueExprNodeEqual(a, b *QueueExprNode) bool {
@@ -411,4 +419,12 @@ func isListLiteralNodeEqual(a, b *ListLiteralNode) bool {
 	}
 
 	return true
+}
+
+func isTaskGroupStmtNodeEqual(a, b *TaskGroupStmtNode) bool {
+	return a.Name == b.Name && IsEqualNode(a.Body, b.Body)
+}
+
+func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
+	return a.Group == b.Group && IsEqualNode(a.Call, b.Call)
 }

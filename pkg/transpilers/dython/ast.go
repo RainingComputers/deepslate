@@ -258,6 +258,32 @@ func (r ReturnStmtNode) Loc() (int, int, int) {
 }
 func (r ReturnStmtNode) stmtNode() {}
 
+type TaskGroupStmtNode struct {
+	Name     string
+	Body     BlockNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (t TaskGroupStmtNode) Loc() (int, int, int) {
+	return t.Position, t.Line, t.Col
+}
+func (t TaskGroupStmtNode) stmtNode() {}
+
+type AddTaskGroupStmtNode struct {
+	Group    string
+	Call     CallExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AddTaskGroupStmtNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AddTaskGroupStmtNode) stmtNode() {}
+
 type CaseClauseNode struct {
 	Pattern  ExprNode
 	Body     []StmtNode
@@ -338,6 +364,7 @@ func (u UnaryExprNode) exprNode() {}
 type CallExprNode struct {
 	Fun      string
 	Args     []ExprNode
+	Impure   bool
 	Position int
 	Line     int
 	Col      int
@@ -348,17 +375,18 @@ func (c CallExprNode) Loc() (int, int, int) {
 }
 func (c CallExprNode) exprNode() {}
 
-type AwaitExprNode struct {
-	X        ExprNode
+type AwaitCallExprNode struct {
+	X        CallExprNode
+	Impure   bool
 	Position int
 	Line     int
 	Col      int
 }
 
-func (a AwaitExprNode) Loc() (int, int, int) {
+func (a AwaitCallExprNode) Loc() (int, int, int) {
 	return a.Position, a.Line, a.Col
 }
-func (a AwaitExprNode) exprNode() {}
+func (a AwaitCallExprNode) exprNode() {}
 
 type QueueExprNode struct {
 	Type     TypeNode

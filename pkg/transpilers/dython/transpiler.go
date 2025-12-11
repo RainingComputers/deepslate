@@ -219,6 +219,16 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		return matchStmt(ctx, *n, depth)
 	case *ReturnStmtNode:
 		return return_(ctx, *n)
+	case *TaskGroupStmtNode:
+		return &transpilers.TranspileError{
+			Message: "task groups not implemented",
+			Node:    node,
+		}
+	case *AddTaskGroupStmtNode:
+		return &transpilers.TranspileError{
+			Message: "task groups not implemented",
+			Node:    node,
+		}
 	default:
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("unexpected statement type: %T", node),
@@ -565,10 +575,17 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *UnaryExprNode:
 		return unaryExpr(ctx, *n)
 	case *CallExprNode:
+		if n.Impure {
+			return "", "", &transpilers.TranspileError{
+				Message: "impure calls not implemented",
+				Node:    node,
+			}
+		}
+
 		return callExpr(ctx, *n)
-	case *AwaitExprNode:
+	case *AwaitCallExprNode:
 		return "", "", &transpilers.TranspileError{
-			Message: "await expressions not yet implemented",
+			Message: "await expressions not implemented",
 			Node:    node,
 		}
 	case *QueueExprNode:

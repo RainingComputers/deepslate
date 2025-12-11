@@ -54,6 +54,9 @@ const (
 	COLON
 	DOT
 	DOUBLE_QUOTE
+	ADD
+	DONE
+	IMPURE
 )
 
 type Token struct {
@@ -161,6 +164,12 @@ func tokenKindString(kind TokenKind) string {
 		return "."
 	case DOUBLE_QUOTE:
 		return "\""
+	case ADD:
+		return "Add"
+	case DONE:
+		return "Done"
+	case IMPURE:
+		return "impure"
 	default:
 		return fmt.Sprintf("token(%d)", kind)
 	}

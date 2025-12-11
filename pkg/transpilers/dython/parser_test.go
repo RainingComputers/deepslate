@@ -413,7 +413,7 @@ func TestAsyncAwait(t *testing.T) {
 	stmtTests := []parseTestCase{
 		{
 			name:  "create task",
-			input: "dpslio.create_task(worker())",
+			input: "asyncio.create_task(worker())",
 			want: []dython.StmtNode{
 				&dython.CreateTaskStmtNode{
 					Call: dython.CallExprNode{Fun: "worker", Args: nil},
@@ -436,11 +436,31 @@ func TestAsyncAwait(t *testing.T) {
 		{
 			name:  "await call expression",
 			input: "await foo()",
-			want: &dython.AwaitExprNode{
-				X: &dython.CallExprNode{
+			want: &dython.AwaitCallExprNode{
+				X: dython.CallExprNode{
 					Fun:  "foo",
 					Args: nil,
 				},
+			},
+		},
+		{
+			name:  "impure call expression",
+			input: "impure(foo())",
+			want: &dython.CallExprNode{
+				Fun:    "foo",
+				Args:   nil,
+				Impure: true,
+			},
+		},
+		{
+			name:  "impure await call expression",
+			input: "impure(await foo())",
+			want: &dython.AwaitCallExprNode{
+				X: dython.CallExprNode{
+					Fun:  "foo",
+					Args: nil,
+				},
+				Impure: true,
 			},
 		},
 	}
@@ -451,6 +471,66 @@ func TestAsyncAwait(t *testing.T) {
 
 	runTestTable(t, exprTests, func(t *testing.T, tt parseTestCase) {
 		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
+}
+
+func TestTaskGroup(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "task group statement",
+			input: `async def test():
+    async with TaskGroup() as tg:
+        x = 1`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "test",
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.TaskGroupStmtNode{
+									Name: "tg",
+									Body: dython.BlockNode{
+										Stmts: []dython.StmtNode{
+											&dython.AssignStmtNode{
+												Lhs: "x",
+												Rhs: &dython.BasicLitNode{
+													Kind:  dython.LIT_INT,
+													Value: "1",
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "add task group statement",
+			input: `async def test():
+    tg.create_task(worker())`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "test",
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AddTaskGroupStmtNode{
+									Group: "tg",
+									Call:  dython.CallExprNode{Fun: "worker", Args: nil},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
 	})
 }
 
@@ -467,14 +547,14 @@ func TestQueueOperations(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name:  "queue creation",
-			input: "dpslio.Queue[int]()",
+			input: "asyncio.Queue[int]()",
 			want: &dython.QueueExprNode{
 				Type: &dython.BasicTypeNode{Name: "int"},
 			},
 		},
 		{
 			name:  "queue creation with size",
-			input: "dpslio.Queue[str](10)",
+			input: "asyncio.Queue[str](10)",
 			want: &dython.QueueExprNode{
 				Type: &dython.BasicTypeNode{Name: "str"},
 				Size: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "10"},
@@ -1024,10 +1104,10 @@ func TestParseErrors(t *testing.T) {
 			expectedError: "expected '['",
 		},
 		{
-			name:  "unexpected dpslio",
-			input: "async def foo():\n    dpslio",
+			name:  "unexpected asyncio",
+			input: "async def foo():\n    asyncio",
 
-			expectedError: "unexpected dpslio",
+			expectedError: "unexpected asyncio",
 		},
 		{
 			name:  "for loop missing 'in'",
@@ -1079,9 +1159,87 @@ func TestParseErrors(t *testing.T) {
 		},
 		{
 			name:  "queue creation missing bracket",
-			input: "async def foo():\n    x = dpslio.Queue(int)",
+			input: "async def foo():\n    x = asyncio.Queue(int)",
 
 			expectedError: "expected '['",
+		},
+		{
+			name:  "unexpected async in body",
+			input: "async def foo():\n    async foo()",
+
+			expectedError: "unexpected async",
+		},
+		{
+			name:  "task group missing TaskGroup",
+			input: "async def foo():\n    async with () as tg:\n        x = 1",
+
+			expectedError: "expected 'TaskGroup'",
+		},
+		{
+			name:  "task group missing open paren",
+			input: "async def foo():\n    async with TaskGroup) as tg:\n        x = 1",
+
+			expectedError: "expected '('",
+		},
+		{
+			name:  "task group missing close paren",
+			input: "async def foo():\n    async with TaskGroup( as tg:\n        x = 1",
+
+			expectedError: "expected ')'",
+		},
+		{
+			name:  "task group missing as",
+			input: "async def foo():\n    async with TaskGroup() tg:\n        x = 1",
+
+			expectedError: "expected 'as'",
+		},
+		{
+			name:  "task group missing identifier",
+			input: "async def foo():\n    async with TaskGroup() as :\n        x = 1",
+
+			expectedError: "expected identifier",
+		},
+		{
+			name:  "add task group missing open paren",
+			input: "async def foo():\n    tg.create_task worker())",
+
+			expectedError: "expected '('",
+		},
+		{
+			name:  "add task group missing close paren",
+			input: "async def foo():\n    tg.create_task(worker()",
+
+			expectedError: "expected ')'",
+		},
+		{
+			name:  "add task group missing call expression",
+			input: "async def foo():\n    tg.create_task(123)",
+
+			expectedError: "expected 'IDENT'",
+		},
+		{
+			name:  "await requires call expression",
+			input: "async def foo():\n    x = await 123",
+
+			expectedError: "expected 'IDENT'",
+		},
+		{
+			name:  "impure missing open paren",
+			input: "async def foo():\n    x = impure foo()",
+
+			expectedError: "expected '('",
+		},
+		{
+			name:  "impure missing close paren",
+			input: "async def foo():\n    x = impure(foo()",
+
+			expectedError: "expected ')'",
+		},
+		{
+			name:  "impure missing call expression",
+			input: "async def foo():\n    x = impure(123)",
+
+			expectedError: "expected 'IDENT'",
 		},
 	}
 

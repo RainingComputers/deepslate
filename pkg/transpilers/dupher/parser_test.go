@@ -745,6 +745,25 @@ default:
 				},
 			},
 		},
+		{
+			name:  "add task group statement",
+			input: "wg.Add(worker())",
+			want: []dupher.StmtNode{
+				&dupher.AddTaskGroupStmtNode{
+					Group: "wg",
+					Task:  &dupher.CallExprNode{Fun: "worker", Args: nil},
+				},
+			},
+		},
+		{
+			name:  "done task group statement",
+			input: "wg.Done()",
+			want: []dupher.StmtNode{
+				&dupher.DoneTaskGroupStmtNode{
+					Group: "wg",
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -1338,6 +1357,15 @@ func TestExpressions(t *testing.T) {
 				Data:       &dupher.IdentNode{Name: "bytes"},
 			},
 		},
+		{
+			name:  "impure call expression",
+			input: "impure(foo())",
+			want: &dupher.CallExprNode{
+				Fun:    "foo",
+				Args:   nil,
+				Impure: true,
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -1842,6 +1870,48 @@ func TestParseErrors(t *testing.T) {
 			name:          "tuple short var with invalid RHS",
 			input:         "package main\nfunc test() {\nx, y := @\n}",
 			expectedError: "unexpected token",
+			errorLine:     3,
+		},
+		{
+			name:          "add task group missing open paren",
+			input:         "package main\nfunc test() {\nwg.Add worker())\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "add task group missing close paren",
+			input:         "package main\nfunc test() {\nwg.Add(worker()\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
+		},
+		{
+			name:          "done task group missing open paren",
+			input:         "package main\nfunc test() {\nwg.Done)\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "done task group missing close paren",
+			input:         "package main\nfunc test() {\nwg.Done(\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
+		},
+		{
+			name:          "impure missing open paren",
+			input:         "package main\nfunc test() {\nimpure foo()\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "impure missing close paren",
+			input:         "package main\nfunc test() {\nimpure(foo()\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
+		},
+		{
+			name:          "impure missing call expression",
+			input:         "package main\nfunc test() {\nimpure(123)\n}",
+			expectedError: "impure requires a function call",
 			errorLine:     3,
 		},
 	}

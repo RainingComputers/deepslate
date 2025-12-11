@@ -37,7 +37,9 @@ Tasks
   - timers and request go routine to use this new unified table
   - ensure the tests continue to pass
 
-- We need to add support for the differentiating pure and impure functions
+- [x] Next make Python and Go transpilers treat chan (or asyncio.Queue), sync.WaitGroup (or asyncio.TaskGroup), sync.Mutex (or asyncio.Lock) as string. We need to ensure the ast and the parser and the lexer also supports these types and constructs
+
+- [x] We need to add support for the differentiating pure and impure functions
   - An Impure block will be compiled to an Await instruction that yields
   - That await block will return an effect event, which will be stored in the events table
   - The effect go routine will then pick up this event, run the effect cache the response (just like the requests go routine) and send a platform notification
@@ -51,8 +53,6 @@ Tasks
   - The ones that are surrounded by pure, can be wrapped using the Sync keyword
   - The rest has to be wrapped with Impure blockt
   - Move functions from block.go or blocks.py to stdlib and prelude
-
-- Next make Python and Go transpilers treat chan (or asyncio.Queue), sync.WaitGroup (or asyncio.TaskGroup), sync.Mutex (or asyncio.Lock) as string. We need to ensure the ast and the parser and the lexer also supports these types and constructs
 
 - Add a new table for mutexes, channels and wait groups (use a single table called sync?)
 - Add new event types for

@@ -15,10 +15,10 @@ param ::= ident ":" type
 block ::= ":" INDENT stmts DEDENT
 stmts ::= stmt stmts | empty
 
-stmt ::= var_decl | expr | create_task_stmt | queue_put_stmt | assign_stmt | if_stmt | for_stmt | while_stmt | match_stmt | return_stmt
+stmt ::= var_decl | expr | create_task_stmt | queue_put_stmt | assign_stmt | if_stmt | for_stmt | while_stmt | match_stmt | return_stmt | task_group_stmt | add_task_group_stmt
 
 var_decl ::= ident ":" type | ident ":" type "=" expr
-create_task_stmt ::= "dpslio" "." "create_task" "(" call_expr ")"
+create_task_stmt ::= "asyncio" "." "create_task" "(" call_expr ")"
 queue_put_stmt ::= "await" ident "." "put" "(" expr ")"
 assign_stmt ::= ident "=" expr
 if_stmt ::= "if" expr block | "if" expr block "elif" if_stmt | "if" expr block "else" block
@@ -26,6 +26,8 @@ for_stmt ::= "for" ident "in" expr block | "for" ident "," ident "in" "enumerate
 while_stmt ::= "while" expr block
 match_stmt ::= "match" expr ":" INDENT cases DEDENT
 return_stmt ::= "return" | "return" expr
+task_group_stmt ::= "async" "with" "TaskGroup" "(" ")" "as" ident ":" block
+add_task_group_stmt ::= ident "." "create_task" "(" call_expr ")"
 
 cases ::= case cases | empty
 case ::= "case" expr ":" INDENT stmts DEDENT | "case" "_" ":" INDENT stmts DEDENT
@@ -42,12 +44,12 @@ mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mu
 unary_expr ::= "not" unary_expr | "-" unary_expr | primary_expr
 primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | list_literal | json_marshal | json_unmarshal | isinstance_expr | queue_get | "(" expr ")"
 
-call_expr ::= ident "(" args ")"
-await_call_expr ::= "await" call_expr
+call_expr ::= ident "(" args ")" | "impure" "(" ident "(" args ")" ")"
+await_call_expr ::= "await" call_expr | "impure" "(" "await" call_expr ")"
 args ::= arg_list | empty
 arg_list ::= expr | expr "," arg_list
 
-queue_expr ::= "dpslio" "." "Queue" "[" type "]" "(" ")" | "dpslio" "." "Queue" "[" type "]" "(" expr ")"
+queue_expr ::= "asyncio" "." "Queue" "[" type "]" "(" ")" | "asyncio" "." "Queue" "[" type "]" "(" expr ")"
 
 queue_get ::= "await" ident "." "get" "(" ")"
 

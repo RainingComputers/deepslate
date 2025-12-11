@@ -342,6 +342,31 @@ func (r ReturnTupleStmtNode) Loc() (int, int, int) {
 }
 func (r ReturnTupleStmtNode) stmtNode() {}
 
+type AddTaskGroupStmtNode struct {
+	Group    string
+	Task     ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (a AddTaskGroupStmtNode) Loc() (int, int, int) {
+	return a.Position, a.Line, a.Col
+}
+func (a AddTaskGroupStmtNode) stmtNode() {}
+
+type DoneTaskGroupStmtNode struct {
+	Group    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (d DoneTaskGroupStmtNode) Loc() (int, int, int) {
+	return d.Position, d.Line, d.Col
+}
+func (d DoneTaskGroupStmtNode) stmtNode() {}
+
 type RangeClauseNode struct {
 	Key      string
 	Value    *string
@@ -504,6 +529,7 @@ func (c ChanRecvNode) exprNode() {}
 type CallExprNode struct {
 	Fun      string
 	Args     []ExprNode
+	Impure   bool
 	Position int
 	Line     int
 	Col      int

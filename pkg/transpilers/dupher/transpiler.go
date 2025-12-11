@@ -250,6 +250,16 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		return return_(ctx, *stmtNode)
 	case *ReturnTupleStmtNode:
 		return returnTuple(ctx, *stmtNode)
+	case *AddTaskGroupStmtNode:
+		return &transpilers.TranspileError{
+			Message: "task groups not implemented",
+			Node:    node,
+		}
+	case *DoneTaskGroupStmtNode:
+		return &transpilers.TranspileError{
+			Message: "task groups not implemented",
+			Node:    node,
+		}
 	default:
 		return &transpilers.TranspileError{
 			Message: "unexpected StmtNode type",
@@ -768,6 +778,13 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 			Node:    node,
 		}
 	case *CallExprNode:
+		if exprNode.Impure {
+			return "", "", &transpilers.TranspileError{
+				Message: "impure calls not implemented",
+				Node:    node,
+			}
+		}
+
 		return callExpr(ctx, *exprNode)
 	case *ChanExprNode:
 		return "", "", &transpilers.TranspileError{

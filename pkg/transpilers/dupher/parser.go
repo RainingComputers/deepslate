@@ -584,6 +584,13 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				return p.parseShortVarDecl(name, namePos, nameLine, nameCol)
 			case RECV:
 				return p.parseSendStmt(name, namePos, nameLine, nameCol)
+			case DOT:
+				if p.peekAhead(2) == ADD {
+					return p.parseAddTaskGroupStmt(name, namePos, nameLine, nameCol)
+				}
+				if p.peekAhead(2) == DONE {
+					return p.parseDoneTaskGroupStmt(name, namePos, nameLine, nameCol)
+				}
 			}
 		}
 
@@ -644,6 +651,64 @@ func (p *Parser) parseSendStmt(name string, pos, line, col int) (StmtNode, error
 	return &SendStmtNode{
 		Chan:     name,
 		Value:    value,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseAddTaskGroupStmt(
+	name string,
+	pos, line, col int,
+) (StmtNode, error) {
+	p.next()
+	p.next()
+	p.next()
+
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	task, err := p.parseExpr()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &AddTaskGroupStmtNode{
+		Group:    name,
+		Task:     task,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseDoneTaskGroupStmt(
+	name string,
+	pos, line, col int,
+) (StmtNode, error) {
+	p.next()
+	p.next()
+	p.next()
+
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &DoneTaskGroupStmtNode{
+		Group:    name,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -1327,6 +1392,9 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case TRUE, FALSE, INT, FLOAT, DOUBLE_QUOTE:
 		return p.parseLiteral()
 
+	case IMPURE:
+		return p.parseImpureExpr()
+
 	case IDENT:
 		ident, err := p.parseIdent()
 		if err != nil {
@@ -1399,6 +1467,45 @@ func (p *Parser) parseCallExpr(name string, pos, line, col int) (ExprNode, error
 		Line:     line,
 		Col:      col,
 	}, nil
+}
+
+func (p *Parser) parseImpureExpr() (ExprNode, error) {
+	err := p.expect(IMPURE)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	if p.peek() != IDENT {
+		return nil, p.error("impure requires a function call")
+	}
+
+	name := p.token.Text
+	namePos, nameLine, nameCol := p.loc()
+	p.next()
+
+	if p.peek() != OPEN_PAREN {
+		return nil, p.error("impure requires a function call")
+	}
+
+	callExpr, err := p.parseCallExpr(name, namePos, nameLine, nameCol)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	callNode := callExpr.(*CallExprNode)
+	callNode.Impure = true
+
+	return callNode, nil
 }
 
 func (p *Parser) parseMakeExpr() (ExprNode, error) {

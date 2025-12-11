@@ -60,10 +60,14 @@ const (
 	JSONMARSHAL
 	JSONUNMARSHAL
 	ISINSTANCE
-	DPSLIO
+	ASYNCIO
 	CREATE_TASK
 	PUT
 	GET
+	TASKGROUP
+	WITH
+	AS
+	IMPURE
 )
 
 type Token struct {
@@ -189,14 +193,22 @@ func tokenKindString(kind TokenKind) string {
 		return "json_unmarshal"
 	case ISINSTANCE:
 		return "isinstance"
-	case DPSLIO:
-		return "dpslio"
+	case ASYNCIO:
+		return "asyncio"
 	case CREATE_TASK:
 		return "create_task"
 	case PUT:
 		return "put"
 	case GET:
 		return "get"
+	case TASKGROUP:
+		return "TaskGroup"
+	case WITH:
+		return "with"
+	case AS:
+		return "as"
+	case IMPURE:
+		return "impure"
 	default:
 		return "UNKNOWN"
 	}
@@ -262,14 +274,22 @@ func keywordTokenKind(word string) TokenKind {
 		return JSONUNMARSHAL
 	case "isinstance":
 		return ISINSTANCE
-	case "dpslio":
-		return DPSLIO
+	case "asyncio":
+		return ASYNCIO
 	case "create_task":
 		return CREATE_TASK
 	case "put":
 		return PUT
 	case "get":
 		return GET
+	case "TaskGroup":
+		return TASKGROUP
+	case "with":
+		return WITH
+	case "as":
+		return AS
+	case "impure":
+		return IMPURE
 	default:
 		return IDENT
 	}

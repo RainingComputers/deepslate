@@ -219,6 +219,12 @@ func keywordTokenKind(text string) TokenKind {
 		return TRUE
 	case "false":
 		return FALSE
+	case "Add":
+		return ADD
+	case "Done":
+		return DONE
+	case "impure":
+		return IMPURE
 	default:
 		return IDENT
 	}
