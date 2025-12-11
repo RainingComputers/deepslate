@@ -68,6 +68,7 @@ const (
 	WITH
 	AS
 	IMPURE
+	LOCK
 )
 
 type Token struct {
@@ -209,6 +210,8 @@ func tokenKindString(kind TokenKind) string {
 		return "as"
 	case IMPURE:
 		return "impure"
+	case LOCK:
+		return "Lock"
 	default:
 		return "UNKNOWN"
 	}
@@ -290,6 +293,8 @@ func keywordTokenKind(word string) TokenKind {
 		return AS
 	case "impure":
 		return IMPURE
+	case "Lock":
+		return LOCK
 	default:
 		return IDENT
 	}

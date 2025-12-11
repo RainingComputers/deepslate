@@ -567,6 +567,11 @@ func TestQueueOperations(t *testing.T) {
 				Queue: "q",
 			},
 		},
+		{
+			name:  "lock expression",
+			input: "asyncio.Lock()",
+			want:  &dython.LockExprNode{},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -857,8 +862,8 @@ func TestTypes(t *testing.T) {
 			},
 		},
 		{
-			name: "queue type",
-			input: `async def foo() -> Queue[int]:
+			name: "asyncio queue type",
+			input: `async def foo() -> asyncio.Queue[int]:
     x = 1`,
 			want: &dython.ProgramNode{
 				Decls: []dython.DeclNode{
@@ -867,6 +872,30 @@ func TestTypes(t *testing.T) {
 						Result: &dython.QueueTypeNode{
 							Elem: &dython.BasicTypeNode{Name: "int"},
 						},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "asyncio lock type",
+			input: `async def foo() -> asyncio.Lock:
+    x = 1`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name:   "foo",
+						Result: &dython.LockTypeNode{},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
@@ -1098,8 +1127,8 @@ func TestParseErrors(t *testing.T) {
 			expectedError: "expected ']'",
 		},
 		{
-			name:  "queue type missing bracket",
-			input: "async def foo(x: Queue):\n    x = 1",
+			name:  "asyncio queue type missing bracket",
+			input: "async def foo(x: asyncio.Queue):\n    x = 1",
 
 			expectedError: "expected '['",
 		},
@@ -1168,6 +1197,16 @@ func TestParseErrors(t *testing.T) {
 			input: "async def foo():\n    async foo()",
 
 			expectedError: "unexpected async",
+		},
+		{
+			name:          "lock missing open paren",
+			input:         "async def foo():\n    x = asyncio.Lock)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "lock missing close paren",
+			input:         "async def foo():\n    x = asyncio.Lock(",
+			expectedError: "expected ')'",
 		},
 		{
 			name:  "task group missing TaskGroup",

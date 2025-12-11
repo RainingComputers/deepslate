@@ -260,6 +260,16 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 			Message: "task groups not implemented",
 			Node:    node,
 		}
+	case *LockStmtNode:
+		return &transpilers.TranspileError{
+			Message: "locks not implemented",
+			Node:    node,
+		}
+	case *UnlockStmtNode:
+		return &transpilers.TranspileError{
+			Message: "locks not implemented",
+			Node:    node,
+		}
 	default:
 		return &transpilers.TranspileError{
 			Message: "unexpected StmtNode type",

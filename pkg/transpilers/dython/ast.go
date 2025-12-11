@@ -74,6 +74,17 @@ func (q QueueTypeNode) Loc() (int, int, int) {
 }
 func (q QueueTypeNode) typeNode() {}
 
+type LockTypeNode struct {
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l LockTypeNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l LockTypeNode) typeNode() {}
+
 type UserTypeNode struct {
 	Name     string
 	Position int
@@ -412,6 +423,17 @@ func (q QueueGetNode) Loc() (int, int, int) {
 	return q.Position, q.Line, q.Col
 }
 func (q QueueGetNode) exprNode() {}
+
+type LockExprNode struct {
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l LockExprNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l LockExprNode) exprNode() {}
 
 type JsonMarshalNode struct {
 	Value    ExprNode

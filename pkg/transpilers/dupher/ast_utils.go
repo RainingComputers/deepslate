@@ -136,6 +136,14 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*DoneTaskGroupStmtNode)
 		return ok && isDoneTaskGroupStmtNodeEqual(n1, n2)
 
+	case *LockStmtNode:
+		n2, ok := b.(*LockStmtNode)
+		return ok && isLockStmtNodeEqual(n1, n2)
+
+	case *UnlockStmtNode:
+		n2, ok := b.(*UnlockStmtNode)
+		return ok && isUnlockStmtNodeEqual(n1, n2)
+
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
 		return ok && isIdentNodeEqual(n1, n2)
@@ -558,4 +566,12 @@ func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
 
 func isDoneTaskGroupStmtNodeEqual(a, b *DoneTaskGroupStmtNode) bool {
 	return a.Group == b.Group
+}
+
+func isLockStmtNodeEqual(a, b *LockStmtNode) bool {
+	return a.Ident == b.Ident
+}
+
+func isUnlockStmtNodeEqual(a, b *UnlockStmtNode) bool {
+	return a.Ident == b.Ident
 }

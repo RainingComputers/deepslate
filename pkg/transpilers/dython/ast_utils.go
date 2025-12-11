@@ -36,6 +36,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*QueueTypeNode)
 		return ok && isQueueTypeNodeEqual(n1, n2)
 
+	case *LockTypeNode:
+		n2, ok := b.(*LockTypeNode)
+		return ok && isLockTypeNodeEqual(n1, n2)
+
 	case *UserTypeNode:
 		n2, ok := b.(*UserTypeNode)
 		return ok && isUserTypeNodeEqual(n1, n2)
@@ -140,6 +144,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*QueueGetNode)
 		return ok && isQueueGetNodeEqual(n1, n2)
 
+	case *LockExprNode:
+		n2, ok := b.(*LockExprNode)
+		return ok && isLockExprNodeEqual(n1, n2)
+
 	case *JsonMarshalNode:
 		n2, ok := b.(*JsonMarshalNode)
 		return ok && isJsonMarshalNodeEqual(n1, n2)
@@ -209,6 +217,10 @@ func isListTypeNodeEqual(a, b *ListTypeNode) bool {
 
 func isQueueTypeNodeEqual(a, b *QueueTypeNode) bool {
 	return IsEqualNode(a.Elem, b.Elem)
+}
+
+func isLockTypeNodeEqual(a, b *LockTypeNode) bool {
+	return true
 }
 
 func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
@@ -393,6 +405,10 @@ func isQueueExprNodeEqual(a, b *QueueExprNode) bool {
 
 func isQueueGetNodeEqual(a, b *QueueGetNode) bool {
 	return a.Queue == b.Queue
+}
+
+func isLockExprNodeEqual(a, b *LockExprNode) bool {
+	return true
 }
 
 func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {

@@ -764,6 +764,24 @@ default:
 				},
 			},
 		},
+		{
+			name:  "lock statement",
+			input: "mu.Lock()",
+			want: []dupher.StmtNode{
+				&dupher.LockStmtNode{
+					Ident: "mu",
+				},
+			},
+		},
+		{
+			name:  "unlock statement",
+			input: "mu.Unlock()",
+			want: []dupher.StmtNode{
+				&dupher.UnlockStmtNode{
+					Ident: "mu",
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -1913,6 +1931,30 @@ func TestParseErrors(t *testing.T) {
 			input:         "package main\nfunc test() {\nimpure(123)\n}",
 			expectedError: "impure requires a function call",
 			errorLine:     3,
+		},
+		{
+			name:          "lock missing open paren",
+			input:         "package main\nfunc test() {\nmu.Lock)\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "lock missing close paren",
+			input:         "package main\nfunc test() {\nmu.Lock(\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
+		},
+		{
+			name:          "unlock missing open paren",
+			input:         "package main\nfunc test() {\nmu.Unlock)\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "unlock missing close paren",
+			input:         "package main\nfunc test() {\nmu.Unlock(\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
 		},
 	}
 

@@ -111,6 +111,11 @@ func type_(node TypeNode) (string, error) {
 			Message: "channels not implemented",
 			Node:    node,
 		}
+	case *LockTypeNode:
+		return "", &transpilers.TranspileError{
+			Message: "locks not implemented",
+			Node:    node,
+		}
 	case *ListTypeNode:
 		elemType, err := type_(typeNode.Elem)
 		if err != nil {
@@ -596,6 +601,11 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *QueueGetNode:
 		return "", "", &transpilers.TranspileError{
 			Message: "channels not implemented",
+			Node:    node,
+		}
+	case *LockExprNode:
+		return "", "", &transpilers.TranspileError{
+			Message: "locks not implemented",
 			Node:    node,
 		}
 	case *JsonMarshalNode:

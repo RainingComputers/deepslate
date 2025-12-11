@@ -367,6 +367,30 @@ func (d DoneTaskGroupStmtNode) Loc() (int, int, int) {
 }
 func (d DoneTaskGroupStmtNode) stmtNode() {}
 
+type LockStmtNode struct {
+	Ident    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l LockStmtNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l LockStmtNode) stmtNode() {}
+
+type UnlockStmtNode struct {
+	Ident    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (u UnlockStmtNode) Loc() (int, int, int) {
+	return u.Position, u.Line, u.Col
+}
+func (u UnlockStmtNode) stmtNode() {}
+
 type RangeClauseNode struct {
 	Key      string
 	Value    *string

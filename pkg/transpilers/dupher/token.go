@@ -57,6 +57,8 @@ const (
 	ADD
 	DONE
 	IMPURE
+	LOCK
+	UNLOCK
 )
 
 type Token struct {
@@ -170,6 +172,10 @@ func tokenKindString(kind TokenKind) string {
 		return "Done"
 	case IMPURE:
 		return "impure"
+	case LOCK:
+		return "Lock"
+	case UNLOCK:
+		return "Unlock"
 	default:
 		return fmt.Sprintf("token(%d)", kind)
 	}

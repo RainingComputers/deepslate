@@ -147,8 +147,8 @@ func (p *Parser) parseType() (TypeNode, error) {
 		if err != nil {
 			return nil, err
 		}
-	case QUEUE:
-		baseType, err = p.parseQueueType()
+	case ASYNCIO:
+		baseType, err = p.parseAsyncioType()
 		if err != nil {
 			return nil, err
 		}
@@ -209,9 +209,13 @@ func (p *Parser) parseListType() (TypeNode, error) {
 
 func (p *Parser) parseQueueType() (TypeNode, error) {
 	pos, line, col := p.loc()
-	p.next()
 
-	err := p.expect(OPEN_SQUARE)
+	err := p.expect(QUEUE)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_SQUARE)
 	if err != nil {
 		return nil, err
 	}
@@ -227,6 +231,38 @@ func (p *Parser) parseQueueType() (TypeNode, error) {
 	}
 
 	return &QueueTypeNode{Elem: elem, Position: pos, Line: line, Col: col}, nil
+}
+
+func (p *Parser) parseAsyncioType() (TypeNode, error) {
+	err := p.expect(ASYNCIO)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(DOT)
+	if err != nil {
+		return nil, err
+	}
+
+	switch p.peek() {
+	case QUEUE:
+		return p.parseQueueType()
+	case LOCK:
+		return p.parseLockType()
+	default:
+		return nil, p.error(fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text))
+	}
+}
+
+func (p *Parser) parseLockType() (TypeNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(LOCK)
+	if err != nil {
+		return nil, err
+	}
+
+	return &LockTypeNode{Position: pos, Line: line, Col: col}, nil
 }
 
 func (p *Parser) parseUserType() (TypeNode, error) {
@@ -1114,7 +1150,7 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case IMPURE:
 		return p.parseImpureExpr()
 	case ASYNCIO:
-		return p.parseQueueExpr()
+		return p.parseAsyncioExpr()
 	case JSONMARSHAL:
 		return p.parseJsonMarshal()
 	case JSONUNMARSHAL:
@@ -1339,9 +1375,7 @@ func (p *Parser) parseImpureExpr() (ExprNode, error) {
 	return callNode, nil
 }
 
-func (p *Parser) parseQueueExpr() (ExprNode, error) {
-	pos, line, col := p.loc()
-
+func (p *Parser) parseAsyncioExpr() (ExprNode, error) {
 	err := p.expect(ASYNCIO)
 	if err != nil {
 		return nil, err
@@ -1352,7 +1386,20 @@ func (p *Parser) parseQueueExpr() (ExprNode, error) {
 		return nil, err
 	}
 
-	err = p.expect(QUEUE)
+	switch p.peek() {
+	case QUEUE:
+		return p.parseQueueExpr()
+	case LOCK:
+		return p.parseLockExpr()
+	default:
+		return nil, p.error(fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text))
+	}
+}
+
+func (p *Parser) parseQueueExpr() (ExprNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(QUEUE)
 	if err != nil {
 		return nil, err
 	}
@@ -1393,6 +1440,31 @@ func (p *Parser) parseQueueExpr() (ExprNode, error) {
 	return &QueueExprNode{
 		Type:     typ,
 		Size:     size,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseLockExpr() (ExprNode, error) {
+	pos, line, col := p.loc()
+
+	err := p.expect(LOCK)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &LockExprNode{
 		Position: pos,
 		Line:     line,
 		Col:      col,
