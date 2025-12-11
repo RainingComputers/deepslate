@@ -1,4 +1,4 @@
-.PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync
+.PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync cloc clocincludetests
 
 DYTHON_DIR = pkg/runtimes/dython
 
@@ -66,6 +66,12 @@ up:
 
 checkcgogensync:
 	$(call check_libdpsl_header)
+
+cloc:
+	scc --not-match='test_.*\.py$$|.*_test\.go$$' $(DIR)
+
+clocincludetests:
+	scc $(DIR)
 
 # run a python module in the dython directory using uv
 define cd_uv
