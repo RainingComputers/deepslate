@@ -553,7 +553,6 @@ type CallExprNode struct {
 	Package   string
 	Fun       string
 	Args      []ExprNode
-	Impure    bool
 	TypeParam TypeNode
 	Position  int
 	Line      int

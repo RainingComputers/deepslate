@@ -1328,15 +1328,6 @@ func TestExpressions(t *testing.T) {
 				},
 			},
 		},
-		{
-			name:  "impure call expression",
-			input: "impure(foo())",
-			want: &dupher.CallExprNode{
-				Fun:    "foo",
-				Args:   nil,
-				Impure: true,
-			},
-		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -1877,24 +1868,6 @@ func TestParseErrors(t *testing.T) {
 			input:         "package main\nfunc test() {\nwg.Done(\n}",
 			expectedError: "expected ')'",
 			errorLine:     4,
-		},
-		{
-			name:          "impure missing open paren",
-			input:         "package main\nfunc test() {\nimpure foo()\n}",
-			expectedError: "expected '('",
-			errorLine:     3,
-		},
-		{
-			name:          "impure missing close paren",
-			input:         "package main\nfunc test() {\nimpure(foo()\n}",
-			expectedError: "expected ')'",
-			errorLine:     4,
-		},
-		{
-			name:          "impure missing call expression",
-			input:         "package main\nfunc test() {\nimpure(123)\n}",
-			expectedError: "impure requires a function call",
-			errorLine:     3,
 		},
 		{
 			name:          "lock missing open paren",

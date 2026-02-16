@@ -264,7 +264,7 @@ func isParamEqual(a, b ParamNode) bool {
 }
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
-	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -382,7 +382,7 @@ func isUnaryExprNodeEqual(a, b *UnaryExprNode) bool {
 }
 
 func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
-	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -396,7 +396,7 @@ func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
 }
 
 func isAwaitCallExprNodeEqual(a, b *AwaitCallExprNode) bool {
-	return a.Impure == b.Impure && isCallExprNodeEqual(a.X, b.X)
+	return isCallExprNodeEqual(a.X, b.X)
 }
 
 func isQueueExprNodeEqual(a, b *QueueExprNode) bool {

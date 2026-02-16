@@ -67,7 +67,6 @@ const (
 	TASKGROUP
 	WITH
 	AS
-	IMPURE
 	LOCK
 )
 
@@ -208,8 +207,6 @@ func tokenKindString(kind TokenKind) string {
 		return "with"
 	case AS:
 		return "as"
-	case IMPURE:
-		return "impure"
 	case LOCK:
 		return "Lock"
 	default:
@@ -291,8 +288,6 @@ func keywordTokenKind(word string) TokenKind {
 		return WITH
 	case "as":
 		return AS
-	case "impure":
-		return IMPURE
 	case "Lock":
 		return LOCK
 	default:

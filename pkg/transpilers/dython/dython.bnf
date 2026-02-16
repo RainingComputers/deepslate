@@ -44,8 +44,8 @@ mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mu
 unary_expr ::= "not" unary_expr | "-" unary_expr | primary_expr
 primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | lock_expr | list_literal | json_marshal | json_unmarshal | isinstance_expr | queue_get | "(" expr ")"
 
-call_expr ::= ident "(" args ")" | "impure" "(" ident "(" args ")" ")"
-await_call_expr ::= "await" call_expr | "impure" "(" "await" call_expr ")"
+call_expr ::= ident "(" args ")"
+await_call_expr ::= "await" call_expr
 args ::= arg_list | empty
 arg_list ::= expr | expr "," arg_list
 

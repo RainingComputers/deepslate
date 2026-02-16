@@ -375,7 +375,6 @@ func (u UnaryExprNode) exprNode() {}
 type CallExprNode struct {
 	Fun      string
 	Args     []ExprNode
-	Impure   bool
 	Position int
 	Line     int
 	Col      int
@@ -388,7 +387,6 @@ func (c CallExprNode) exprNode() {}
 
 type AwaitCallExprNode struct {
 	X        CallExprNode
-	Impure   bool
 	Position int
 	Line     int
 	Col      int

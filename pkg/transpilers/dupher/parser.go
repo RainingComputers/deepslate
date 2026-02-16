@@ -1443,9 +1443,6 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case TRUE, FALSE, INT, FLOAT, DOUBLE_QUOTE:
 		return p.parseLiteral()
 
-	case IMPURE:
-		return p.parseImpureExpr()
-
 	case IDENT:
 		ident, err := p.parseIdent()
 		if err != nil {
@@ -1570,49 +1567,6 @@ func (p *Parser) parseTypeParamExpr() (TypeNode, error) {
 	}
 
 	return typeParam, nil
-}
-
-func (p *Parser) parseImpureExpr() (ExprNode, error) {
-	err := p.expect(IMPURE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	if p.peek() != IDENT {
-		return nil, p.error("impure requires a function call")
-	}
-
-	ident, err := p.parseIdent()
-	if err != nil {
-		return nil, err
-	}
-
-	if p.peek() != OPEN_PAREN {
-		return nil, p.error("impure requires a function call")
-	}
-
-	callExpr, err := p.parseCallExpr(
-		"", ident.Name, nil,
-		ident.Position, ident.Line, ident.Col,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	callNode := callExpr.(*CallExprNode)
-	callNode.Impure = true
-
-	return callNode, nil
 }
 
 func (p *Parser) parseMakeExpr() (ExprNode, error) {

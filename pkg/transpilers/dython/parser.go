@@ -1149,8 +1149,6 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		return p.parseListLiteral()
 	case AWAIT:
 		return p.parseAwaitCallExpr()
-	case IMPURE:
-		return p.parseImpureExpr()
 	case ASYNCIO:
 		return p.parseAsyncioExpr()
 	case JSONMARSHAL:
@@ -1322,59 +1320,10 @@ func (p *Parser) parseAwaitCallExpr() (ExprNode, error) {
 
 	return &AwaitCallExprNode{
 		X:        *callNode,
-		Impure:   false,
 		Position: pos,
 		Line:     line,
 		Col:      col,
 	}, nil
-}
-
-func (p *Parser) parseImpureExpr() (ExprNode, error) {
-	err := p.expect(IMPURE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	if p.peek() == AWAIT {
-		awaitExpr, err := p.parseAwaitCallExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(CLOSE_PAREN)
-		if err != nil {
-			return nil, err
-		}
-
-		awaitNode := awaitExpr.(*AwaitCallExprNode)
-		awaitNode.Impure = true
-
-		return awaitNode, nil
-	}
-
-	callExpr, err := p.parseCallExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	callNode, ok := callExpr.(*CallExprNode)
-	if !ok {
-		return nil, p.error("impure requires a function call")
-	}
-
-	callNode.Impure = true
-
-	return callNode, nil
 }
 
 func (p *Parser) parseAsyncioExpr() (ExprNode, error) {

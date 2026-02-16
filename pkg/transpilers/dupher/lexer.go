@@ -223,8 +223,6 @@ func keywordTokenKind(text string) TokenKind {
 		return ADD
 	case "Done":
 		return DONE
-	case "impure":
-		return IMPURE
 	case "Lock":
 		return LOCK
 	case "Unlock":

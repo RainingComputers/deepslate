@@ -443,26 +443,6 @@ func TestAsyncAwait(t *testing.T) {
 				},
 			},
 		},
-		{
-			name:  "impure call expression",
-			input: "impure(foo())",
-			want: &dython.CallExprNode{
-				Fun:    "foo",
-				Args:   nil,
-				Impure: true,
-			},
-		},
-		{
-			name:  "impure await call expression",
-			input: "impure(await foo())",
-			want: &dython.AwaitCallExprNode{
-				X: dython.CallExprNode{
-					Fun:  "foo",
-					Args: nil,
-				},
-				Impure: true,
-			},
-		},
 	}
 
 	runTestTable(t, stmtTests, func(t *testing.T, tt parseTestCase) {
@@ -1259,24 +1239,6 @@ func TestParseErrors(t *testing.T) {
 		{
 			name:  "await requires call expression",
 			input: "async def foo():\n    x = await 123",
-
-			expectedError: "expected 'IDENT'",
-		},
-		{
-			name:  "impure missing open paren",
-			input: "async def foo():\n    x = impure foo()",
-
-			expectedError: "expected '('",
-		},
-		{
-			name:  "impure missing close paren",
-			input: "async def foo():\n    x = impure(foo()",
-
-			expectedError: "expected ')'",
-		},
-		{
-			name:  "impure missing call expression",
-			input: "async def foo():\n    x = impure(123)",
 
 			expectedError: "expected 'IDENT'",
 		},

@@ -322,7 +322,7 @@ func isParamEqual(a, b ParamNode) bool {
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
 	if a.Fun != b.Fun || a.Package != b.Package ||
-		a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+		len(a.Args) != len(b.Args) {
 		return false
 	}
 
@@ -470,7 +470,7 @@ func isChanRecvNodeEqual(a, b *ChanRecvNode) bool {
 
 func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
 	if a.Fun != b.Fun || a.Package != b.Package ||
-		a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+		len(a.Args) != len(b.Args) {
 		return false
 	}
 

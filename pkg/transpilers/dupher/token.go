@@ -56,7 +56,6 @@ const (
 	DOUBLE_QUOTE
 	ADD
 	DONE
-	IMPURE
 	LOCK
 	UNLOCK
 )
@@ -170,8 +169,6 @@ func tokenKindString(kind TokenKind) string {
 		return "Add"
 	case DONE:
 		return "Done"
-	case IMPURE:
-		return "impure"
 	case LOCK:
 		return "Lock"
 	case UNLOCK:

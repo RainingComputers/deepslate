@@ -580,13 +580,6 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *UnaryExprNode:
 		return unaryExpr(ctx, *n)
 	case *CallExprNode:
-		if n.Impure {
-			return "", "", &transpilers.TranspileError{
-				Message: "impure calls not implemented",
-				Node:    node,
-			}
-		}
-
 		return callExpr(ctx, *n)
 	case *AwaitCallExprNode:
 		return "", "", &transpilers.TranspileError{
