@@ -49,10 +49,12 @@ func DSTranspilePython(
 //export DSTranspileGo
 func DSTranspileGo(
 	source *C.char,
+	dir *C.char,
 	result **C.char,
 	errOut **C.char,
 ) C.int {
 	sourceStr := C.GoString(source)
+	dirStr := C.GoString(dir)
 
 	tokens := dupher.Tokenize(sourceStr)
 
@@ -62,7 +64,7 @@ func DSTranspileGo(
 		return 0
 	}
 
-	output, err := dupher.Transpile(*ast, sourceStr)
+	output, err := dupher.Transpile(*ast, sourceStr, dirStr)
 	if err != nil {
 		setError(errOut, err)
 		return 0

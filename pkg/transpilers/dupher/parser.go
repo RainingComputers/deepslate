@@ -167,7 +167,7 @@ func (p *Parser) parseImportDecl() (ImportDeclNode, error) {
 }
 
 func (p *Parser) parseImportSpec() ([]ImportSpecNode, error) {
-	if p.peek() == DOUBLE_QUOTE || p.peek() == DOT {
+	if p.peek() == DOUBLE_QUOTE {
 		spec, err := p.parseImportItem()
 		if err != nil {
 			return nil, err
@@ -212,19 +212,12 @@ func (p *Parser) parseImportList() ([]ImportSpecNode, error) {
 func (p *Parser) parseImportItem() (ImportSpecNode, error) {
 	line, col := p.token.Line, p.token.Col
 
-	isDot := false
-	if p.peek() == DOT {
-		isDot = true
-		p.next()
-	}
-
 	path, err := p.parseString()
 	if err != nil {
 		return ImportSpecNode{}, err
 	}
 
 	return ImportSpecNode{
-		IsDot:    isDot,
 		Path:     path,
 		Position: 0,
 		Line:     line,
@@ -1463,16 +1456,19 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 			return p.parseDurationLiteral(ident.Position, ident.Line, ident.Col)
 		}
 
-		if ident.Name == "JsonMarshal" && p.peek() == OPEN_PAREN {
-			return p.parseJsonMarshal(ident.Position, ident.Line, ident.Col)
-		}
-
-		if ident.Name == "JsonUnmarshal" && p.peek() == OPEN_SQUARE {
-			return p.parseJsonUnmarshal(ident.Position, ident.Line, ident.Col)
+		if p.peek() == DOT {
+			return p.parsePkgQualifiedCallExpr(ident)
 		}
 
 		if p.peek() == OPEN_PAREN {
-			return p.parseCallExpr(ident.Name, ident.Position, ident.Line, ident.Col)
+			return p.parseCallExpr(
+				"",
+				ident.Name,
+				nil,
+				ident.Position,
+				ident.Line,
+				ident.Col,
+			)
 		}
 
 		return ident, nil
@@ -1505,8 +1501,39 @@ func (p *Parser) parseDurationLiteral(pos, line, col int) (ExprNode, error) {
 	}, nil
 }
 
-func (p *Parser) parseCallExpr(name string, pos, line, col int) (ExprNode, error) {
+func (p *Parser) parsePkgQualifiedCallExpr(
+	pkg *IdentNode,
+) (ExprNode, error) {
 	p.next()
+
+	fun, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
+
+	var typeParam TypeNode
+
+	if p.peek() == OPEN_SQUARE {
+		typeParam, err = p.parseTypeParamExpr()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return p.parseCallExpr(
+		pkg.Name, fun.Name, typeParam,
+		pkg.Position, pkg.Line, pkg.Col,
+	)
+}
+
+func (p *Parser) parseCallExpr(
+	pkg string, name string, typeParam TypeNode,
+	pos, line, col int,
+) (ExprNode, error) {
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
 
 	args, err := p.parseArgs()
 	if err != nil {
@@ -1519,12 +1546,30 @@ func (p *Parser) parseCallExpr(name string, pos, line, col int) (ExprNode, error
 	}
 
 	return &CallExprNode{
-		Fun:      name,
-		Args:     args,
-		Position: pos,
-		Line:     line,
-		Col:      col,
+		Package:   pkg,
+		Fun:       name,
+		Args:      args,
+		TypeParam: typeParam,
+		Position:  pos,
+		Line:      line,
+		Col:       col,
 	}, nil
+}
+
+func (p *Parser) parseTypeParamExpr() (TypeNode, error) {
+	p.next()
+
+	typeParam, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	return typeParam, nil
 }
 
 func (p *Parser) parseImpureExpr() (ExprNode, error) {
@@ -1542,15 +1587,19 @@ func (p *Parser) parseImpureExpr() (ExprNode, error) {
 		return nil, p.error("impure requires a function call")
 	}
 
-	name := p.token.Text
-	namePos, nameLine, nameCol := p.loc()
-	p.next()
+	ident, err := p.parseIdent()
+	if err != nil {
+		return nil, err
+	}
 
 	if p.peek() != OPEN_PAREN {
 		return nil, p.error("impure requires a function call")
 	}
 
-	callExpr, err := p.parseCallExpr(name, namePos, nameLine, nameCol)
+	callExpr, err := p.parseCallExpr(
+		"", ident.Name, nil,
+		ident.Position, ident.Line, ident.Col,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1659,70 +1708,6 @@ func (p *Parser) parseElemList() ([]ExprNode, error) {
 	}
 
 	return p.parseExprList()
-}
-
-func (p *Parser) parseJsonMarshal(pos, line, col int) (ExprNode, error) {
-	err := p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	value, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	return &JsonMarshalNode{
-		Value:    value,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseJsonUnmarshal(pos, line, col int) (ExprNode, error) {
-	err := p.expect(OPEN_SQUARE)
-	if err != nil {
-		return nil, err
-	}
-
-	targetType, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_SQUARE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	return &JsonUnmarshalNode{
-		TargetType: targetType,
-		Data:       data,
-		Position:   pos,
-		Line:       line,
-		Col:        col,
-	}, nil
 }
 
 func (p *Parser) parseExprList() ([]ExprNode, error) {

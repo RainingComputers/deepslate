@@ -250,7 +250,9 @@ func (p *Parser) parseAsyncioType() (TypeNode, error) {
 	case LOCK:
 		return p.parseLockType()
 	default:
-		return nil, p.error(fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text))
+		return nil, p.error(
+			fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text),
+		)
 	}
 }
 
@@ -1392,7 +1394,9 @@ func (p *Parser) parseAsyncioExpr() (ExprNode, error) {
 	case LOCK:
 		return p.parseLockExpr()
 	default:
-		return nil, p.error(fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text))
+		return nil, p.error(
+			fmt.Sprintf("expected 'Queue' or 'Lock' got '%s'", p.token.Text),
+		)
 	}
 }
 

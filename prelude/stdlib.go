@@ -1,0 +1,173 @@
+package prelude
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/RainingComputers/deepslate/pkg/platforms"
+	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
+)
+
+type Context = platforms.Context
+
+func HttpListen(method, url string) ([]byte, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func HttpListenImpl(
+	line int,
+	method func(Context) string,
+	url func(Context) string,
+	ret func(Context, []byte, *string),
+) runtime.AwaitBlock {
+	return runtime.Await(
+		line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.HttpListenEvent{
+				Method: method(ctx),
+				Url:    url(ctx),
+			}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			httpNotify, ok := notify.(platforms.HttpListenEventNotify)
+			if !ok {
+				return errors.New(
+					"invalid event notify type for HttpListenEvent",
+				)
+			}
+
+			if httpNotify.Err != "" {
+				ret(ctx, nil, &httpNotify.Err)
+				return nil
+			}
+
+			ret(ctx, httpNotify.Response, nil)
+			return nil
+		},
+	)
+}
+
+func HttpRequest(
+	method, url string,
+	headers map[string]string,
+	data []byte,
+) ([]byte, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func HttpRequestImpl(
+	line int,
+	method func(Context) string,
+	url func(Context) string,
+	headers func(Context) map[string]string,
+	data func(Context) []byte,
+	ret func(Context, []byte, *string),
+) runtime.AwaitBlock {
+	return runtime.Await(
+		line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.HttpRequestEvent{
+				Method:  method(ctx),
+				Url:     url(ctx),
+				Headers: headers(ctx),
+				Data:    data(ctx),
+			}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			httpNotify, ok := notify.(platforms.HttpListenEventNotify)
+			if !ok {
+				return errors.New(
+					"invalid event notify type for HttpRequestEvent",
+				)
+			}
+
+			if httpNotify.Err != "" {
+				ret(ctx, nil, &httpNotify.Err)
+				return nil
+			}
+
+			ret(ctx, httpNotify.Response, nil)
+			return nil
+		},
+	)
+}
+
+func Sleep(d time.Duration) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func SleepImpl(
+	line int,
+	duration func(Context) time.Duration,
+) runtime.AwaitBlock {
+	return runtime.Await(
+		line,
+		func(ctx Context) (platforms.Event, error) {
+			dur := duration(ctx)
+			expire := dur.Milliseconds() + ctx.MillisNow()
+			key := "timer-" + dur.String() + "-" + ctx.GenKey()
+
+			return platforms.TimerEvent{
+				Id: key, Expire: uint64(expire),
+			}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			_, ok := notify.(platforms.TimerEventNotify)
+			if !ok {
+				return errors.New(
+					"invalid event notify type for TimerEvent",
+				)
+			}
+
+			return nil
+		},
+	)
+}
+
+func JsonMarshal(v any) ([]byte, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func JsonMarshalImpl(
+	line int,
+	value func(Context) any,
+	ret func(Context, []byte, *string),
+) runtime.SyncBlock {
+	return runtime.Sync(line, func(ctx Context) {
+		v := value(ctx)
+		bytes, err := json.Marshal(v)
+
+		var errPtr *string
+		if err != nil {
+			errMsg := err.Error()
+			errPtr = &errMsg
+		}
+
+		ret(ctx, bytes, errPtr)
+	})
+}
+
+func JsonUnmarshal[T any](data []byte) (T, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func JsonUnmarshalImpl[T any](
+	line int,
+	data func(Context) []byte,
+	ret func(Context, T, *string),
+) runtime.SyncBlock {
+	return runtime.Sync(line, func(ctx Context) {
+		bytes := data(ctx)
+		var result T
+		err := json.Unmarshal(bytes, &result)
+
+		var errPtr *string
+		if err != nil {
+			errMsg := err.Error()
+			errPtr = &errMsg
+		}
+
+		ret(ctx, result, errPtr)
+	})
+}

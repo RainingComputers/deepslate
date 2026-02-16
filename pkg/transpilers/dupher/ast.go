@@ -27,7 +27,6 @@ func (p PackageDeclNode) Loc() (int, int, int) {
 }
 
 type ImportSpecNode struct {
-	IsDot    bool
 	Path     string
 	Position int
 	Line     int
@@ -551,12 +550,14 @@ func (c ChanRecvNode) Loc() (int, int, int) {
 func (c ChanRecvNode) exprNode() {}
 
 type CallExprNode struct {
-	Fun      string
-	Args     []ExprNode
-	Impure   bool
-	Position int
-	Line     int
-	Col      int
+	Package   string
+	Fun       string
+	Args      []ExprNode
+	Impure    bool
+	TypeParam TypeNode
+	Position  int
+	Line      int
+	Col       int
 }
 
 func (c CallExprNode) Loc() (int, int, int) {
@@ -576,31 +577,6 @@ func (c ChanExprNode) Loc() (int, int, int) {
 	return c.Position, c.Line, c.Col
 }
 func (c ChanExprNode) exprNode() {}
-
-type JsonMarshalNode struct {
-	Value    ExprNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (j JsonMarshalNode) Loc() (int, int, int) {
-	return j.Position, j.Line, j.Col
-}
-func (j JsonMarshalNode) exprNode() {}
-
-type JsonUnmarshalNode struct {
-	TargetType TypeNode
-	Data       ExprNode
-	Position   int
-	Line       int
-	Col        int
-}
-
-func (j JsonUnmarshalNode) Loc() (int, int, int) {
-	return j.Position, j.Line, j.Col
-}
-func (j JsonUnmarshalNode) exprNode() {}
 
 type SliceLiteralNode struct {
 	Type     TypeNode

@@ -53,6 +53,7 @@
     "ORDINALITY",
     "packb",
     "pgxpool",
+    "pkgs",
     "pthread",
     "pybindgen",
     "pycache",

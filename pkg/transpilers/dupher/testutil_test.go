@@ -1,6 +1,7 @@
 package dupher_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -114,11 +115,13 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	validateGoSyntax(t, addStub(tt.input, stubInput()), tt.name+" input")
+	dupherRoot := repoRoot()
+	validateGoSyntax(t, tt.input, tt.name+" input", dupherRoot)
 
 	quotedInput := strconv.Quote(tt.input)
 	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
-	validateGoSyntax(t, addStub(want, stubOutput()), tt.name+" want")
+
+	validateGoSyntax(t, want, tt.name+" want", dupherRoot)
 
 	tokens := dupher.Tokenize(tt.input)
 	got_ast, err := dupher.Parse(tokens, tt.input)
@@ -126,7 +129,7 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	got, err := dupher.Transpile(*got_ast, tt.input)
+	got, err := dupher.Transpile(*got_ast, tt.input, transpileDir(dupherRoot))
 	if err != nil {
 		t.Fatalf("transpile error %v", err)
 	}
@@ -137,13 +140,14 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 }
 
 func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
+	dupherRoot := repoRoot()
 	tokens := dupher.Tokenize(tt.input)
 	ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error %v", err)
 	}
 
-	_, err = dupher.Transpile(*ast, tt.input)
+	_, err = dupher.Transpile(*ast, tt.input, transpileDir(dupherRoot))
 	if err == nil {
 		t.Fatalf("expected transpile error but got nil")
 	}
@@ -162,60 +166,86 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	}
 }
 
-func validateGoSyntax(t *testing.T, code string, testName string) {
-	tempFile, err := os.CreateTemp("", "test_*.go")
-	if err != nil {
-		t.Fatalf("failed to create temp file for %s %v", testName, err)
-	}
-	defer os.Remove(tempFile.Name())
-	defer tempFile.Close()
+func validateGoSyntax(
+	t *testing.T,
+	code string,
+	testName string,
+	dupherRoot string,
+) {
+	t.Helper()
 
-	_, err = tempFile.WriteString(code)
+	tmpDir, err := os.MkdirTemp("", "dupher_test_*")
 	if err != nil {
-		t.Fatalf("failed to write to temp file for %s %v", testName, err)
+		t.Fatalf("failed to create temp dir for %s %v", testName, err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	goMod := fmt.Sprintf(
+		"module test\n\ngo 1.25.1\n\n"+
+			"require (\n"+
+			"\tgithub.com/RainingComputers/deepslate v0.0.0\n"+
+			"\tgithub.com/RainingComputers/deepslate/prelude v0.0.0\n"+
+			")\n\n"+
+			"replace github.com/RainingComputers/deepslate => %s\n"+
+			"replace github.com/RainingComputers/deepslate/prelude => %s\n",
+		dupherRoot,
+		filepath.Join(dupherRoot, "prelude"),
+	)
+
+	err = os.WriteFile(
+		filepath.Join(tmpDir, "go.mod"),
+		[]byte(goMod), 0644,
+	)
+	if err != nil {
+		t.Fatalf("failed to write go.mod for %s %v", testName, err)
 	}
 
-	fmtCmd := exec.Command("go", "fmt", tempFile.Name())
+	code += "\nfunc main() {}\n"
+
+	mainPath := filepath.Join(tmpDir, "main.go")
+	err = os.WriteFile(
+		mainPath, []byte(code), 0644,
+	)
+	if err != nil {
+		t.Fatalf("failed to write main.go for %s %v", testName, err)
+	}
+
+	fmtCmd := exec.Command("go", "fmt", mainPath)
+	fmtCmd.Dir = tmpDir
 	fmtOutput, fmtErr := fmtCmd.CombinedOutput()
 	if fmtErr != nil {
-		t.Errorf("go fmt failed for %s:\n%s", testName, string(fmtOutput))
+		t.Errorf(
+			"go fmt failed for %s:\n%s",
+			testName, string(fmtOutput),
+		)
 	}
 
 	compCmd := exec.Command(
-		"go",
-		"build",
-		"-o",
+		"go", "build", "-mod=mod", "-o",
 		filepath.Join(os.TempDir(), "dummy"),
-		tempFile.Name(),
+		".",
 	)
+	compCmd.Dir = tmpDir
 	compOutput, err := compCmd.CombinedOutput()
 	if err != nil {
-		t.Errorf("go compilation failed for %s:\n%s", testName, string(compOutput))
+		t.Errorf(
+			"go build failed for %s:\n%s",
+			testName, string(compOutput),
+		)
 	}
 }
 
-func addStub(code string, stub string) string {
-	if strings.Contains(code, "import (") {
-		return strings.Replace(code, ")\n", ")"+stub, 1)
-	} else {
-		return strings.Replace(code, "package main", "package main"+stub, 1)
-	}
+func transpileDir(dupherRoot string) string {
+	return filepath.Join(dupherRoot, "prelude")
 }
 
-func stubInput() string {
-	data, err := os.ReadFile("../../../prelude/stubs.go")
+func repoRoot() string {
+	wd, err := os.Getwd()
 	if err != nil {
 		panic(err)
 	}
 
-	content := string(data)
-	content = strings.Replace(content, "package prelude", "", 1)
-
-	return "\n" + content + "\nfunc main() {}\n\n"
-}
-
-func stubOutput() string {
-	return "\nfunc main() {}\n"
+	return filepath.Dir(filepath.Dir(filepath.Dir(wd)))
 }
 
 func isEqualWant(a, b any) bool {

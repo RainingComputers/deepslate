@@ -118,33 +118,40 @@ func SliceLiterals() ds.ProgramBlock {
 			name: "function calls",
 			input: `package main
 
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
 func EffectFunctions() {
 	var data []byte
 	var err error
-	data, err = HttpListen("GET", "http://example.com")
-	data, err = HttpRequest("POST", "http://api.com", nil, data)
+	data, err = prelude.HttpListen("GET", "http://example.com")
+	data, err = prelude.HttpRequest("POST", "http://api.com", nil, data)
 	_ = data
 	_ = err
-	Sleep(5 * time.Second)
+	prelude.Sleep(5 * time.Second)
 }
 `,
 			want: `package main
 import (
 	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
 )
 func EffectFunctions() ds.ProgramBlock {
-	return ds.Program(ds.Body(3,
-		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
-		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		ds.HttpListen(6, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_20_0__", (value0)); ctx.SetVar("__return_20_1__", (value1)) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_20_0__"))) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_20_1__"))) }),
-		ds.HttpRequest(7, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
-		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_34_0__"))) }),
-		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
-		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
-		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-		ds.Sleep(10, func(ctx ds.Context) ds.Duration { return ((5) * (ds.Second)) }),
+	return ds.Program(ds.Body(8,
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		prelude.HttpListenImpl(11, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_29_0__", (value0)); ctx.SetVar("__return_29_1__", (value1)) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_29_0__"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_29_1__"))) }),
+		prelude.HttpRequestImpl(12, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_45_0__", (value0)); ctx.SetVar("__return_45_1__", (value1)) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_45_0__"))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_45_1__"))) }),
+		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
+		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+		prelude.SleepImpl(15, func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }),
 	), <input>)
 }
 `,
@@ -153,37 +160,34 @@ func EffectFunctions() ds.ProgramBlock {
 			name: "json marshal and unmarshal",
 			input: `package main
 
-func JsonOperations() {
-	var data []int = []int{1, 2, 3}
-	var bytes []byte
+import "github.com/RainingComputers/deepslate/prelude"
+
+func JsonFunctions() {
+	var data []byte
 	var err error
-	bytes, err = JsonMarshal(data)
-	_ = bytes
-	var numbers []int
-	numbers, err = JsonUnmarshal[[]int](bytes)
-	_ = numbers
+	data, err = prelude.JsonMarshal(42)
+	result, err := prelude.JsonUnmarshal[[]int](data)
+	_ = result
 	_ = err
 }
 `,
 			want: `package main
 import (
 	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/prelude"
 )
-func JsonOperations() ds.ProgramBlock {
-	return ds.Program(ds.Body(3,
-		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("data", ([]int{1, 2, 3})) }),
-		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("bytes", (nil)) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		ds.JsonMarshal(7, func(ctx ds.Context) any { return ds.GetVar[[]int](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_36_0__", (value0)); ctx.SetVar("__return_36_1__", (value1)) }),
-		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("bytes", (ds.GetVar[[]byte](ctx, "__return_36_0__"))) }),
-		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_36_1__"))) }),
-		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "bytes"))) }),
-		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("numbers", (nil)) }),
-		ds.JsonUnmarshal[[]int](10, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "bytes") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__return_52_0__", (value0)); ctx.SetVar("__return_52_1__", (value1)) }),
-		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("numbers", (ds.GetVar[[]int](ctx, "__return_52_0__"))) }),
-		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_52_1__"))) }),
-		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "numbers"))) }),
-		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+func JsonFunctions() ds.ProgramBlock {
+	return ds.Program(ds.Body(5,
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
+		prelude.JsonMarshalImpl(8, func(ctx ds.Context) any { return 42 }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_24_0__", (value0)); ctx.SetVar("__return_24_1__", (value1)) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_24_0__"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_24_1__"))) }),
+		prelude.JsonUnmarshalImpl[[]int](9, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("result", (ds.GetVar[[]int](ctx, "__return_34_0__"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "result"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
 	), <input>)
 }
 `,
@@ -677,8 +681,9 @@ func TypeMismatchVar() {
 		{
 			name: "rhs has no value - short var decl",
 			input: `package main
+import "github.com/RainingComputers/deepslate/prelude"
 func RhsNoValue() {
-	x := Sleep(5 * time.Second)
+	x := prelude.Sleep(5 * time.Second)
 }
 `,
 			expectedError: "rhs has no value",
@@ -686,9 +691,10 @@ func RhsNoValue() {
 		{
 			name: "rhs has no value - assign",
 			input: `package main
+import "github.com/RainingComputers/deepslate/prelude"
 func AssignNoValue() {
 	var x int
-	x = Sleep(5 * time.Second)
+	x = prelude.Sleep(5 * time.Second)
 }
 `,
 			expectedError: "rhs has no value",
@@ -786,13 +792,32 @@ func UnaryMinusNonNumeric() {
 			expectedError: "type string cannot be used with operator -",
 		},
 		{
-			name: "function calls not implemented",
+			name: "non-package function call",
 			input: `package main
 func CustomFuncCall() {
 	customFunc()
 }
 `,
-			expectedError: "function calls not implemented",
+			expectedError: "expected package-qualified function call",
+		},
+		{
+			name: "package not found",
+			input: `package main
+func PackageNotFound() {
+	unknown.Foo()
+}
+`,
+			expectedError: "package not found",
+		},
+		{
+			name: "symbol not found in package",
+			input: `package main
+import "github.com/RainingComputers/deepslate/prelude"
+func SymbolNotFound() {
+	prelude.UnknownFunc()
+}
+`,
+			expectedError: "symbol not found",
 		},
 		{
 			name: "channels not implemented - ChanExprNode",
@@ -816,8 +841,9 @@ func SliceElemMismatch() {
 		{
 			name: "function requires wrong number of arguments",
 			input: `package main
+import "github.com/RainingComputers/deepslate/prelude"
 func FuncArgCount() {
-	_ = HttpListen("GET")
+	data, err := prelude.HttpListen("GET")
 }
 `,
 			expectedError: "HttpListen requires 2 argument(s)",
@@ -825,8 +851,9 @@ func FuncArgCount() {
 		{
 			name: "function argument type mismatch",
 			input: `package main
+import "github.com/RainingComputers/deepslate/prelude"
 func FuncArgType() {
-	_ = HttpListen(42, "http://example.com")
+	data, err := prelude.HttpListen(42, "http://example.com")
 }
 `,
 			expectedError: "HttpListen argument 1 expects type string but got int",
@@ -839,6 +866,15 @@ func ReturnMissing() int {
 }
 `,
 			expectedError: "return without value in function with return type int",
+		},
+		{
+			name: "direct import of runtime package is not allowed",
+			input: `package main
+import "github.com/RainingComputers/deepslate/pkg"
+func Foo() {
+}
+`,
+			expectedError: "direct import of runtime package is not allowed",
 		},
 	}
 

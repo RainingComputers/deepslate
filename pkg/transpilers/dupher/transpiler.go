@@ -11,17 +11,25 @@ type transpileContext struct {
 	varTypes map[string]string
 	retType  string
 	stmts    []string
+	imports  map[string]ImportMetadata
 }
 
-func Transpile(node ProgramNode, source string) (string, error) {
+func Transpile(
+	node ProgramNode, source string, dir string,
+) (string, error) {
 	program := packageDecl(*node.PackageDecl)
 
+	importsMeta, err := loadImports(node.Imports, dir)
+	if err != nil {
+		return "", err
+	}
+
 	if len(node.Decls) > 0 {
-		program += dupherImport()
+		program += dupherImport(node.Imports)
 	}
 
 	for _, declNode := range node.Decls {
-		declNodeStr, err := decl(declNode, source)
+		declNodeStr, err := decl(declNode, source, importsMeta)
 		if err != nil {
 			return "", err
 		}
@@ -36,10 +44,14 @@ func packageDecl(node PackageDeclNode) string {
 	return package_(node.Name)
 }
 
-func decl(node DeclNode, source string) (string, error) {
+func decl(
+	node DeclNode,
+	source string,
+	importsMeta map[string]ImportMetadata,
+) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
-		return funcDecl(*declNode, source)
+		return funcDecl(*declNode, source, importsMeta)
 	default:
 		return "", &transpilers.TranspileError{
 			Message: "unexpected DeclNode type",
@@ -48,9 +60,14 @@ func decl(node DeclNode, source string) (string, error) {
 	}
 }
 
-func funcDecl(node FuncDeclNode, source string) (string, error) {
+func funcDecl(
+	node FuncDeclNode,
+	source string,
+	importsMeta map[string]ImportMetadata,
+) (string, error) {
 	ctx := &transpileContext{
 		varTypes: make(map[string]string),
+		imports:  importsMeta,
 	}
 
 	paramsNodeStr, err := params(ctx, node.Params)
@@ -801,16 +818,6 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 			Message: "channels not implemented",
 			Node:    node,
 		}
-	case *JsonMarshalNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "JsonMarshal requires tuple assignment",
-			Node:    node,
-		}
-	case *JsonUnmarshalNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "JsonUnmarshal requires tuple assignment",
-			Node:    node,
-		}
 	case *SliceLiteralNode:
 		return sliceLiteral(ctx, *exprNode)
 	default:
@@ -825,13 +832,9 @@ func exprTuple(ctx *transpileContext, node ExprNode) ([]string, []string, error)
 	switch n := node.(type) {
 	case *CallExprNode:
 		return callExprMaybeTuple(ctx, *n)
-	case *JsonMarshalNode:
-		return jsonMarshal(ctx, *n)
-	case *JsonUnmarshalNode:
-		return jsonUnmarshal(ctx, *n)
 	default:
 		return nil, nil, &transpilers.TranspileError{
-			Message: "expected function call or json operation with tuple return type",
+			Message: "expected function call with tuple return type",
 			Node:    node,
 		}
 	}
@@ -864,8 +867,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 	case LIT_BOOL:
 		return node.Value, "bool", nil
 	case LIT_DURATION:
-		value := strings.Replace(node.Value, "time.", "ds.", 1)
-		return value, "ds.Duration", nil
+		return node.Value, "time.Duration", nil
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected BasicLitNode type",
@@ -885,9 +887,9 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return "", "", err
 	}
 
-	if node.Op == "*" && ((xType == "int" && yType == "ds.Duration") ||
-		(xType == "ds.Duration" && yType == "int")) {
-		return binaryOp(xStr, node.Op, yStr), "ds.Duration", nil
+	if node.Op == "*" && ((xType == "int" && yType == "time.Duration") ||
+		(xType == "time.Duration" && yType == "int")) {
+		return binaryOp(xStr, node.Op, yStr), "time.Duration", nil
 	}
 
 	isNilComparison := (xType == "nil" && strings.HasPrefix(yType, "*")) ||
@@ -975,33 +977,56 @@ func callExprMaybeTuple(
 	ctx *transpileContext,
 	node CallExprNode,
 ) ([]string, []string, error) {
-	funcArgTypes := map[string][]string{
-		"HttpListen":  {"string", "string"},
-		"HttpRequest": {"string", "string", "map[string]string", "[]byte"},
-		"Sleep":       {"ds.Duration"},
-	}
-
-	funcRetTypes := map[string][]string{
-		"HttpListen":  {"[]byte", "*string"},
-		"HttpRequest": {"[]byte", "*string"},
-	}
-
-	argTypes, ok := funcArgTypes[node.Fun]
-	if !ok {
+	if node.Package == "" {
 		return nil, nil, &transpilers.TranspileError{
-			Message: "function calls not implemented",
+			Message: "expected package-qualified function call",
 			Node:    &node,
 		}
 	}
 
-	retTypes := funcRetTypes[node.Fun]
-	args, retVarNames, err := argsList(ctx, node.Args, argTypes, node.Fun, node, retTypes)
+	pkgMeta, ok := ctx.imports[node.Package]
+	if !ok {
+		return nil, nil, &transpilers.TranspileError{
+			Message: "package not found",
+			Node:    &node,
+		}
+	}
+
+	funcMeta, ok := pkgMeta.Funcs[node.Fun]
+	if !ok {
+		return nil, nil, &transpilers.TranspileError{
+			Message: "symbol not found",
+			Node:    &node,
+		}
+	}
+
+	if funcMeta.Err != nil {
+		return nil, nil, funcMeta.Err
+	}
+
+	if !funcMeta.ReturnsBlock {
+		return nil, nil, &transpilers.TranspileError{
+			Message: "non-block functions not implemented",
+			Node:    &node,
+		}
+	}
+
+	retTypes, funcName, err := callExprFuncNameAndRetTypes(
+		node, funcMeta.Ret, funcMeta.TypeArg,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	args, retVarNames, err := argsList(
+		ctx, node.Args, funcMeta.Args, node.Fun, node, retTypes,
+	)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, allArgs))
+	ctx.stmts = append(ctx.stmts, funcCall(node.Package, funcName, allArgs))
 
 	if len(retVarNames) == 0 {
 		return []string{}, []string{}, nil
@@ -1015,77 +1040,30 @@ func callExprMaybeTuple(
 	return getVarExprs, retTypes, nil
 }
 
-func jsonMarshal(
-	ctx *transpileContext,
-	node JsonMarshalNode,
-) ([]string, []string, error) {
-	valueExpr, _, err := expr(ctx, node.Value)
+func callExprFuncNameAndRetTypes(
+	node CallExprNode,
+	funcMetaRetTypes []string,
+	funcMetaTypeArg string,
+) ([]string, string, error) {
+	if node.TypeParam == nil {
+		return funcMetaRetTypes, implFuncName(node.Fun), nil
+	}
+
+	typeParamStr, err := type_(node.TypeParam)
 	if err != nil {
-		return nil, nil, err
+		return nil, "", err
 	}
 
-	valueArg := funcLit("any", valueExpr)
-
-	retTypes := []string{"[]byte", "*string"}
-	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
-
-	args := []string{
-		fmt.Sprintf("%d", node.Line),
-		valueArg,
-		retFunc(retVarNames, retTypes),
-	}
-
-	ctx.stmts = append(ctx.stmts, funcCall("JsonMarshal", args))
-
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
-}
-
-func jsonUnmarshal(
-	ctx *transpileContext,
-	node JsonUnmarshalNode,
-) ([]string, []string, error) {
-	dataExpr, dataType, err := expr(ctx, node.Data)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if dataType != "[]byte" {
-		return nil, nil, &transpilers.TranspileError{
-			Message: fmt.Sprintf("JsonUnmarshal expects []byte but got %s", dataType),
-			Node:    &node,
+	resolvedRet := make([]string, len(funcMetaRetTypes))
+	for i, metaRetType := range funcMetaRetTypes {
+		if metaRetType == funcMetaTypeArg {
+			resolvedRet[i] = typeParamStr
+		} else {
+			resolvedRet[i] = metaRetType
 		}
 	}
 
-	targetType, err := type_(node.TargetType)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	dataArg := funcLit("[]byte", dataExpr)
-
-	retTypes := []string{targetType, "*string"}
-	retVarNames := []string{retVar(node.Position, 0), retVar(node.Position, 1)}
-
-	args := []string{
-		fmt.Sprintf("%d", node.Line),
-		dataArg,
-		retFunc(retVarNames, retTypes),
-	}
-
-	funcName := fmt.Sprintf("JsonUnmarshal[%s]", targetType)
-	ctx.stmts = append(ctx.stmts, funcCall(funcName, args))
-
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
+	return resolvedRet, genericImplFuncName(node.Fun, typeParamStr), nil
 }
 
 func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string, error) {

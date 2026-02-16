@@ -44,7 +44,7 @@ import "fmt"`,
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
-					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
+					{Specs: []dupher.ImportSpecNode{{Path: "fmt"}}},
 				},
 				Decls: []dupher.DeclNode{},
 			},
@@ -57,8 +57,8 @@ import "strings"`,
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
-					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
-					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "strings"}}},
+					{Specs: []dupher.ImportSpecNode{{Path: "fmt"}}},
+					{Specs: []dupher.ImportSpecNode{{Path: "strings"}}},
 				},
 				Decls: []dupher.DeclNode{},
 			},
@@ -75,41 +75,9 @@ import (
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
 					{Specs: []dupher.ImportSpecNode{
-						{IsDot: false, Path: "fmt"},
-						{IsDot: false, Path: "strings"},
-						{IsDot: false, Path: "io"},
-					}},
-				},
-				Decls: []dupher.DeclNode{},
-			},
-		},
-		{
-			name: "dot import",
-			input: `package main
-import . "fmt"`,
-			want: &dupher.ProgramNode{
-				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
-				Imports: []dupher.ImportDeclNode{
-					{Specs: []dupher.ImportSpecNode{{IsDot: true, Path: "fmt"}}},
-				},
-				Decls: []dupher.DeclNode{},
-			},
-		},
-		{
-			name: "grouped imports with dot",
-			input: `package main
-import (
-	. "fmt"
-	"strings"
-	. "io"
-)`,
-			want: &dupher.ProgramNode{
-				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
-				Imports: []dupher.ImportDeclNode{
-					{Specs: []dupher.ImportSpecNode{
-						{IsDot: true, Path: "fmt"},
-						{IsDot: false, Path: "strings"},
-						{IsDot: true, Path: "io"},
+						{Path: "fmt"},
+						{Path: "strings"},
+						{Path: "io"},
 					}},
 				},
 				Decls: []dupher.DeclNode{},
@@ -150,7 +118,7 @@ import "fmt"`,
 			want: &dupher.ProgramNode{
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
-					{Specs: []dupher.ImportSpecNode{{IsDot: false, Path: "fmt"}}},
+					{Specs: []dupher.ImportSpecNode{{Path: "fmt"}}},
 				},
 				Decls: []dupher.DeclNode{},
 			},
@@ -168,8 +136,8 @@ import (
 				PackageDecl: &dupher.PackageDeclNode{Name: "main"},
 				Imports: []dupher.ImportDeclNode{
 					{Specs: []dupher.ImportSpecNode{
-						{IsDot: false, Path: "fmt"},
-						{IsDot: false, Path: "strings"},
+						{Path: "fmt"},
+						{Path: "strings"},
 					}},
 				},
 				Decls: []dupher.DeclNode{},
@@ -1320,59 +1288,44 @@ func TestExpressions(t *testing.T) {
 			},
 		},
 		{
-			name:  "JsonMarshal with identifier",
-			input: "JsonMarshal(data)",
-			want: &dupher.JsonMarshalNode{
-				Value: &dupher.IdentNode{Name: "data"},
+			name:  "package call no args",
+			input: "prelude.Sleep()",
+			want: &dupher.CallExprNode{
+				Package: "prelude",
+				Fun:     "Sleep",
+				Args:    nil,
 			},
 		},
 		{
-			name:  "JsonMarshal with binary expression",
-			input: "JsonMarshal(x + y)",
-			want: &dupher.JsonMarshalNode{
-				Value: &dupher.BinaryExprNode{
-					X:  &dupher.IdentNode{Name: "x"},
-					Op: "+",
-					Y:  &dupher.IdentNode{Name: "y"},
+			name:  "package call with args",
+			input: `prelude.HttpListen("GET", "/path")`,
+			want: &dupher.CallExprNode{
+				Package: "prelude",
+				Fun:     "HttpListen",
+				Args: []dupher.ExprNode{
+					&dupher.BasicLitNode{
+						Kind:  dupher.LIT_STRING,
+						Value: "GET",
+					},
+					&dupher.BasicLitNode{
+						Kind:  dupher.LIT_STRING,
+						Value: "/path",
+					},
 				},
 			},
 		},
 		{
-			name:  "JsonMarshal with function call",
-			input: "JsonMarshal(getUser())",
-			want: &dupher.JsonMarshalNode{
-				Value: &dupher.CallExprNode{
-					Fun:  "getUser",
-					Args: nil,
-				},
-			},
-		},
-		{
-			name:  "JsonUnmarshal with slice type",
-			input: "JsonUnmarshal[[]int](bytes)",
-			want: &dupher.JsonUnmarshalNode{
-				TargetType: &dupher.SliceTypeNode{
+			name:  "package call with type param",
+			input: "prelude.JsonUnmarshal[[]int](data)",
+			want: &dupher.CallExprNode{
+				Package: "prelude",
+				Fun:     "JsonUnmarshal",
+				TypeParam: &dupher.SliceTypeNode{
 					Elem: &dupher.BasicTypeNode{Name: "int"},
 				},
-				Data: &dupher.IdentNode{Name: "bytes"},
-			},
-		},
-		{
-			name:  "JsonUnmarshal with chan type",
-			input: "JsonUnmarshal[chan string](data)",
-			want: &dupher.JsonUnmarshalNode{
-				TargetType: &dupher.ChanTypeNode{
-					Elem: &dupher.BasicTypeNode{Name: "string"},
+				Args: []dupher.ExprNode{
+					&dupher.IdentNode{Name: "data"},
 				},
-				Data: &dupher.IdentNode{Name: "data"},
-			},
-		},
-		{
-			name:  "JsonUnmarshal with basic type",
-			input: "JsonUnmarshal[int](bytes)",
-			want: &dupher.JsonUnmarshalNode{
-				TargetType: &dupher.BasicTypeNode{Name: "int"},
-				Data:       &dupher.IdentNode{Name: "bytes"},
 			},
 		},
 		{
@@ -1848,33 +1801,44 @@ func TestParseErrors(t *testing.T) {
 			errorLine:     3,
 		},
 		{
-			name:          "JsonMarshal missing close paren",
-			input:         "package main\nfunc test() {\nJsonMarshal(x\n}",
-			expectedError: "expected ')'",
-			errorLine:     4,
-		},
-		{
-			name: "JsonUnmarshal missing type bracket",
-			input: "package main\nfunc test() {\n" +
-				"x := JsonUnmarshal int](data)\n}",
-			expectedError: "unexpected token ']'",
+			name:          "package call missing function name",
+			input:         "package main\nfunc test() {\npkg.123()\n}",
+			expectedError: "expected identifier",
 			errorLine:     3,
 		},
 		{
-			name:          "JsonUnmarshal missing close bracket",
-			input:         "package main\nfunc test() {\nJsonUnmarshal[int(data)\n}",
-			expectedError: "expected ']'",
-			errorLine:     3,
-		},
-		{
-			name:          "JsonUnmarshal missing open paren",
-			input:         "package main\nfunc test() {\nJsonUnmarshal[int]data)\n}",
+			name:          "package call missing open paren no type param",
+			input:         "package main\nfunc test() {\npkg.Foo + 1\n}",
 			expectedError: "expected '('",
 			errorLine:     3,
 		},
 		{
-			name:          "JsonUnmarshal missing close paren",
-			input:         "package main\nfunc test() {\nJsonUnmarshal[int](data\n}",
+			name:          "package call missing close bracket",
+			input:         "package main\nfunc test() {\npkg.Foo[int(data)\n}",
+			expectedError: "expected ']'",
+			errorLine:     3,
+		},
+		{
+			name:          "package call invalid type param",
+			input:         "package main\nfunc test() {\npkg.Foo[)(data)\n}",
+			expectedError: "expected type",
+			errorLine:     3,
+		},
+		{
+			name:          "package call missing open paren after type param",
+			input:         "package main\nfunc test() {\npkg.Foo[int]data)\n}",
+			expectedError: "expected '('",
+			errorLine:     3,
+		},
+		{
+			name:          "package call missing close paren",
+			input:         "package main\nfunc test() {\npkg.Foo[int](data\n}",
+			expectedError: "expected ')'",
+			errorLine:     4,
+		},
+		{
+			name:          "package call no type param missing close paren",
+			input:         "package main\nfunc test() {\npkg.Foo(data\n}",
 			expectedError: "expected ')'",
 			errorLine:     4,
 		},

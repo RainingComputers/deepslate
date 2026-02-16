@@ -2,19 +2,12 @@ package deepslate
 
 import (
 	"context"
-	"time"
 
 	"github.com/RainingComputers/deepslate/pkg/inspector"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
 	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
 )
-
-/* -=[ Duration Type Re-exported ]=- */
-
-type Duration = time.Duration
-
-const Second = time.Second
 
 /* -=[ Execution Context ]=- */
 
@@ -58,44 +51,6 @@ func Pass(line int) PassBlock              { return runtime.Pass(line) }
 func Goto(line int, name string) GotoBlock { return runtime.Goto(line, name) }
 func Program(body Block, source string) ProgramBlock {
 	return runtime.Program(body, source)
-}
-
-/* -=[ Standard Library Blocks ]=- */
-
-func HttpListen(
-	line int,
-	method func(Context) string,
-	url func(Context) string,
-	ret func(Context, []byte, *string),
-) AwaitBlock {
-	return runtime.HttpListen(line, method, url, ret)
-}
-func HttpRequest(
-	line int,
-	method func(Context) string,
-	url func(Context) string,
-	headers func(Context) map[string]string,
-	data func(Context) []byte,
-	ret func(Context, []byte, *string),
-) AwaitBlock {
-	return runtime.HttpRequest(line, method, url, headers, data, ret)
-}
-func Sleep(line int, duration func(Context) Duration) AwaitBlock {
-	return runtime.Sleep(line, duration)
-}
-func JsonMarshal(
-	line int,
-	value func(Context) any,
-	ret func(Context, []byte, *string),
-) SyncBlock {
-	return runtime.JsonMarshal(line, value, ret)
-}
-func JsonUnmarshal[T any](
-	line int,
-	data func(Context) []byte,
-	ret func(Context, T, *string),
-) SyncBlock {
-	return runtime.JsonUnmarshal(line, data, ret)
 }
 
 /* -=[ Worker Pool ]=- */

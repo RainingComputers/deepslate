@@ -93,12 +93,30 @@ func package_(name string) string {
 	return fmt.Sprintf("package %s\n", name)
 }
 
-func dupherImport() string {
-	return "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n)\n"
+func dupherImport(imports []ImportDeclNode) string {
+	res := "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n"
+
+	for _, importDecl := range imports {
+		for _, spec := range importDecl.Specs {
+			res += fmt.Sprintf("\t\"%s\"\n", spec.Path)
+		}
+	}
+
+	res += ")\n"
+
+	return res
 }
 
 func trimSpecSuffix(name string) string {
 	return strings.TrimSuffix(name, "Spec")
+}
+
+func implFuncName(name string) string {
+	return name + "Impl"
+}
+
+func genericImplFuncName(name string, typeParam string) string {
+	return fmt.Sprintf("%sImpl[%s]", name, typeParam)
 }
 
 func flowFunc(name, params, body, source string) string {
@@ -149,9 +167,9 @@ func ifWrap(cond string, yes string, no string, line int) string {
 	)
 }
 
-func funcCall(funcName string, args []string) string {
+func funcCall(pkg string, funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("ds.%s(%s)", funcName, argsStr)
+	return fmt.Sprintf("%s.%s(%s)", pkg, funcName, argsStr)
 }
 
 func getVar(name string, typ string) string {
@@ -172,6 +190,10 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.Goto(%d, \"%s\")", line, name)
+}
+
+func notSameType(lhs, rhs string) bool {
+	return lhs != "nil" && rhs != "any" && lhs != rhs
 }
 
 func argsList(
@@ -196,7 +218,7 @@ func argsList(
 			return nil, nil, err
 		}
 
-		if argType != "nil" && argType != argTypes[i] {
+		if notSameType(argType, argTypes[i]) {
 			return nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",

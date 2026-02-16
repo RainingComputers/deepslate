@@ -15,17 +15,19 @@ func TestWorker(t *testing.T) {
 			name: "even_odd_counter",
 			source: `package main
 
+import "github.com/RainingComputers/deepslate/prelude"
+
 func Counter() {
 	var evenCount int = 0
 	var oddCount int = 0
 
 	for {
-		requestData, err := HttpListen("POST", "/numbers")
+		requestData, err := prelude.HttpListen("POST", "/numbers")
 		if err != nil {
 			return err
 		}
 
-		numbers, err := JsonUnmarshal[[]int](requestData)
+		numbers, err := prelude.JsonUnmarshal[[]int](requestData)
 		if err != nil {
 			return err
 		}
@@ -98,12 +100,14 @@ func Counter() {
 			name: "sleep_timer",
 			source: `package main
 
+import "github.com/RainingComputers/deepslate/prelude"
+
 func SleepTest() {
 	var counter int = 0
 	counter = 1
-	Sleep(1 * time.Second)
+	prelude.Sleep(1 * time.Second)
 	counter = 2
-	Sleep(1 * time.Second)
+	prelude.Sleep(1 * time.Second)
 	counter = 3
 }
 `,
@@ -142,6 +146,8 @@ func SleepTest() {
 			name: "http_request",
 			source: `package main
 
+import "github.com/RainingComputers/deepslate/prelude"
+
 func HttpRequestTest() {
 	var responseData []byte
 	var err error
@@ -149,8 +155,9 @@ func HttpRequestTest() {
 	var success bool = false
 	var fail bool = false
 
-	responseData, err = HttpRequest("GET", "http://localhost:18766/health", nil, nil)
-	status, err = JsonUnmarshal[string](responseData)
+	url := "http://localhost:18766/health"
+	responseData, err = prelude.HttpRequest("GET", url, nil, nil)
+	status, err = prelude.JsonUnmarshal[string](responseData)
 
 	if err == nil {
 		success = true
@@ -174,7 +181,7 @@ func HttpRequestTest() {
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
-					BeforePC:   5,
+					BeforePC:   6,
 					Terminated: true,
 				},
 			},

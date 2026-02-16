@@ -18,3 +18,5 @@ pkg/runtimes/dython/deepslate/libdpsl.so.dSYM/
 SUMMARY.md
 node_modules
 .vscode/c_cpp_properties.json
+pass.txt
+TASKS.md

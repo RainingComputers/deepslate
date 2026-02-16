@@ -37,14 +37,14 @@ func run() error {
 		return err
 	}
 
-	output, err := dupher.Transpile(*ast, source)
-	if err != nil {
-		return err
-	}
-
 	dir := filepath.Dir(sourceFile)
 	base := filepath.Base(sourceFile)
 	destFile := filepath.Join(dir, strings.TrimSuffix(base, ".ds.go")+".go")
+
+	output, err := dupher.Transpile(*ast, source, dir)
+	if err != nil {
+		return err
+	}
 
 	err = os.WriteFile(destFile, []byte(output), 0644)
 	if err != nil {

@@ -176,14 +176,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*SliceLiteralNode)
 		return ok && isSliceLiteralNodeEqual(n1, n2)
 
-	case *JsonMarshalNode:
-		n2, ok := b.(*JsonMarshalNode)
-		return ok && isJsonMarshalNodeEqual(n1, n2)
-
-	case *JsonUnmarshalNode:
-		n2, ok := b.(*JsonUnmarshalNode)
-		return ok && isJsonUnmarshalNodeEqual(n1, n2)
-
 	case *RangeClauseNode:
 		n2, ok := b.(*RangeClauseNode)
 		return ok && isRangeClauseEqual(n1, n2)
@@ -329,7 +321,12 @@ func isParamEqual(a, b ParamNode) bool {
 }
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
-	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Package != b.Package ||
+		a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	if !IsEqualNode(a.TypeParam, b.TypeParam) {
 		return false
 	}
 
@@ -472,7 +469,12 @@ func isChanRecvNodeEqual(a, b *ChanRecvNode) bool {
 }
 
 func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
-	if a.Fun != b.Fun || a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+	if a.Fun != b.Fun || a.Package != b.Package ||
+		a.Impure != b.Impure || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	if !IsEqualNode(a.TypeParam, b.TypeParam) {
 		return false
 	}
 
@@ -530,7 +532,7 @@ func isImportDeclEqual(a, b ImportDeclNode) bool {
 }
 
 func isImportSpecEqual(a, b ImportSpecNode) bool {
-	return a.IsDot == b.IsDot && a.Path == b.Path
+	return a.Path == b.Path
 }
 
 func isRangeClauseEqual(a, b *RangeClauseNode) bool {
@@ -550,14 +552,6 @@ func isRangeClauseEqual(a, b *RangeClauseNode) bool {
 	}
 
 	return a.Key == b.Key && IsEqualNode(a.X, b.X)
-}
-
-func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
-	return IsEqualNode(a.Value, b.Value)
-}
-
-func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
-	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
 }
 
 func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
