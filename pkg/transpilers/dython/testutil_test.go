@@ -119,11 +119,11 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	validatePythonSyntax(t, addStub(tt.input), tt.name+" input")
+	validatePythonSyntax(t, addPreludeImport(tt.input), tt.name+" input")
 
 	quotedInput := strconv.Quote(tt.input)
 	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
-	validatePythonSyntax(t, want, tt.name+" want")
+	validatePythonSyntax(t, addPreludeImport(want), tt.name+" want")
 
 	tokens := dython.Tokenize(tt.input)
 	got_ast, err := dython.Parse(tokens, tt.input)
@@ -131,7 +131,7 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	got, err := dython.Transpile(*got_ast, tt.input)
+	got, err := dython.Transpile(*got_ast, tt.input, testImportMetadata)
 	if err != nil {
 		t.Fatalf("transpile error %v", err)
 	}
@@ -148,7 +148,7 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	_, err = dython.Transpile(*ast, tt.input)
+	_, err = dython.Transpile(*ast, tt.input, testImportMetadata)
 	if err == nil {
 		t.Fatalf("expected transpile error but got nil")
 	}
@@ -167,15 +167,55 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 	}
 }
 
-func addStub(code string) string {
-	data, err := os.ReadFile("../../runtimes/dython/deepslate/stdlib.py")
-	if err != nil {
-		panic(err)
+func testImportMetadata(
+	funcName string,
+) (transpilers.FuncMetadataOptional, error) {
+	found := func(
+		meta transpilers.FuncMetadata,
+	) (transpilers.FuncMetadataOptional, error) {
+		return transpilers.FuncMetadataOptional{
+			Ok: true, Metadata: meta,
+		}, nil
 	}
 
-	stubContent := string(data)
+	switch funcName {
+	case "http_listen":
+		return found(transpilers.FuncMetadata{
+			Args:     []string{"str", "str"},
+			Ret:      []string{"bytes"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "http_request":
+		return found(transpilers.FuncMetadata{
+			Args:     []string{"str", "str", "dict[str,str]", "bytes"},
+			Ret:      []string{"bytes"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "sleep":
+		return found(transpilers.FuncMetadata{
+			Args:     []string{"float"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "json_marshal":
+		return found(transpilers.FuncMetadata{
+			Args:     []string{"any"},
+			Ret:      []string{"bytes"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "json_unmarshal":
+		return found(transpilers.FuncMetadata{
+			Args:     []string{"bytes"},
+			Ret:      []string{"T"},
+			TypeArg:  "T",
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	default:
+		return transpilers.FuncMetadataOptional{Ok: false}, nil
+	}
+}
 
-	return stubContent + "\n" + code
+func addPreludeImport(code string) string {
+	return "from deepslate.prelude import *\n" + code
 }
 
 func validatePythonSyntax(t *testing.T, code string, testName string) {
@@ -206,7 +246,7 @@ func validatePythonSyntax(t *testing.T, code string, testName string) {
 
 	flake8Cmd := exec.Command(
 		flake8Path,
-		"--ignore=E501,E302,E128,W391,F841",
+		"--ignore=E501,E302,E128,W391,F841,F403,F401,F405",
 		tempFile.Name(),
 	)
 	flake8Output, err := flake8Cmd.CombinedOutput()

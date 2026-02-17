@@ -373,11 +373,12 @@ func (u UnaryExprNode) Loc() (int, int, int) {
 func (u UnaryExprNode) exprNode() {}
 
 type CallExprNode struct {
-	Fun      string
-	Args     []ExprNode
-	Position int
-	Line     int
-	Col      int
+	Fun       string
+	TypeParam TypeNode
+	Args      []ExprNode
+	Position  int
+	Line      int
+	Col       int
 }
 
 func (c CallExprNode) Loc() (int, int, int) {
@@ -432,31 +433,6 @@ func (l LockExprNode) Loc() (int, int, int) {
 	return l.Position, l.Line, l.Col
 }
 func (l LockExprNode) exprNode() {}
-
-type JsonMarshalNode struct {
-	Value    ExprNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (j JsonMarshalNode) Loc() (int, int, int) {
-	return j.Position, j.Line, j.Col
-}
-func (j JsonMarshalNode) exprNode() {}
-
-type JsonUnmarshalNode struct {
-	TargetType TypeNode
-	Data       ExprNode
-	Position   int
-	Line       int
-	Col        int
-}
-
-func (j JsonUnmarshalNode) Loc() (int, int, int) {
-	return j.Position, j.Line, j.Col
-}
-func (j JsonUnmarshalNode) exprNode() {}
 
 type IsInstanceNode struct {
 	Value    ExprNode

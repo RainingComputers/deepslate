@@ -1,25 +1,38 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <stdlib.h>
+#include <string.h>
 #include "libdpsl.h"
 
 static PyObject* PlatformError;
 static PyObject* PlatformShutdownError;
 
+static int import_metadata_func_py_to_c(
+    void* opaque, char* func_name, char** result_bytes, int* result_len
+);
+
 static PyObject* py_transpile(PyObject* self, PyObject* args) {
     const char* source;
+    PyObject* import_metadata;
     char* result = NULL;
     char* error = NULL;
     int ok;
     PyObject* py_result;
 
-    if (!PyArg_ParseTuple(args, "s", &source)) {
+    if (!PyArg_ParseTuple(args, "sO", &source, &import_metadata)) {
         return NULL;
     }
 
+    Py_INCREF(import_metadata);
+
     Py_BEGIN_ALLOW_THREADS
-    ok = DSTranspilePython((char*)source, &result, &error);
+    ok = DSTranspilePython(
+        (char*)source, import_metadata_func_py_to_c,
+        (void*)import_metadata, &result, &error
+    );
     Py_END_ALLOW_THREADS
+
+    Py_DECREF(import_metadata);
 
     if (!ok) {
         PyErr_SetString(PlatformError, error);
@@ -30,6 +43,51 @@ static PyObject* py_transpile(PyObject* self, PyObject* args) {
     py_result = PyUnicode_FromString(result);
     free(result);
     return py_result;
+}
+
+static int import_metadata_func_py_to_c(
+    void* opaque,
+    char* func_name,
+    char** result_bytes,
+    int* result_len
+) {
+    PyGILState_STATE gstate = PyGILState_Ensure();
+
+    PyObject* import_metadata = (PyObject*)opaque;
+    PyObject* result = PyObject_CallFunction(import_metadata, "s", func_name);
+    if (result == NULL) {
+        PyErr_Clear();
+        *result_bytes = NULL;
+        *result_len = 0;
+        PyGILState_Release(gstate);
+        return 0;
+    }
+
+    char* buf;
+    Py_ssize_t len;
+
+    if (PyBytes_AsStringAndSize(result, &buf, &len) < 0) {
+        PyErr_Clear();
+        Py_DECREF(result);
+        *result_bytes = NULL;
+        *result_len = 0;
+        PyGILState_Release(gstate);
+        return 0;
+    }
+
+    *result_bytes = (char*)malloc(len);
+    if (*result_bytes == NULL) {
+        Py_DECREF(result);
+        *result_len = 0;
+        PyGILState_Release(gstate);
+        return 0;
+    }
+    memcpy(*result_bytes, buf, len);
+    *result_len = (int)len;
+
+    Py_DECREF(result);
+    PyGILState_Release(gstate);
+    return 1;
 }
 
 static PyObject* py_new_postgres(PyObject* self, PyObject* args) {
@@ -295,7 +353,7 @@ static PyObject* py_listen_recv(PyObject* self, PyObject* args) {
     Py_END_ALLOW_THREADS
 
     if (!ok) {
-        if (strcmp(error, "python worker: shutdown") == 0) {
+        if (strcmp(error, "ffi worker: shutdown") == 0) {
             PyErr_SetString(PlatformShutdownError, error);
         } else {
             PyErr_SetString(PlatformError, error);

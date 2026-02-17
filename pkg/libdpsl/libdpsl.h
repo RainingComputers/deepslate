@@ -26,6 +26,19 @@ extern const char *_GoStringPtr(_GoString_ s);
 #include <stdlib.h>
 #include <stdint.h>
 
+typedef int (*import_metadata_func)(void*, char*, char**, int*);
+
+__attribute__((unused))
+static int call_import_metadata_func(
+	import_metadata_func fn,
+	void* opaque,
+	char* func_name,
+	char** result,
+	int* result_len
+) {
+    return fn(opaque, func_name, result, result_len);
+}
+
 #line 1 "cgo-generated-wrapper"
 
 
@@ -88,7 +101,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
-extern int DSTranspilePython(char* source, char** result, char** errOut);
+extern int DSTranspilePython(char* source, import_metadata_func metadataFunc, void* opaque, char** result, char** errOut);
 extern int DSTranspileGo(char* source, char* dir, char** result, char** errOut);
 extern int DSNewPostgres(uint64_t id, char* dburl, char* addr, uint64_t interval, uint64_t timerRes, uint64_t limit, uint64_t* handle, char** errOut);
 extern int DSSpawnInspector(uint64_t platformHandle, char* addr, uint64_t* shutdownHandle, char** errOut);

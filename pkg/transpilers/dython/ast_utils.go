@@ -148,14 +148,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*LockExprNode)
 		return ok && isLockExprNodeEqual(n1, n2)
 
-	case *JsonMarshalNode:
-		n2, ok := b.(*JsonMarshalNode)
-		return ok && isJsonMarshalNodeEqual(n1, n2)
-
-	case *JsonUnmarshalNode:
-		n2, ok := b.(*JsonUnmarshalNode)
-		return ok && isJsonUnmarshalNodeEqual(n1, n2)
-
 	case *IsInstanceNode:
 		n2, ok := b.(*IsInstanceNode)
 		return ok && isIsInstanceNodeEqual(n1, n2)
@@ -265,6 +257,10 @@ func isParamEqual(a, b ParamNode) bool {
 
 func isCallExprNodeEqual(a, b CallExprNode) bool {
 	if a.Fun != b.Fun || len(a.Args) != len(b.Args) {
+		return false
+	}
+
+	if !IsEqualNode(a.TypeParam, b.TypeParam) {
 		return false
 	}
 
@@ -386,6 +382,10 @@ func isCallExprNodePtrEqual(a, b *CallExprNode) bool {
 		return false
 	}
 
+	if !IsEqualNode(a.TypeParam, b.TypeParam) {
+		return false
+	}
+
 	for i := range a.Args {
 		if !IsEqualNode(a.Args[i], b.Args[i]) {
 			return false
@@ -409,14 +409,6 @@ func isQueueGetNodeEqual(a, b *QueueGetNode) bool {
 
 func isLockExprNodeEqual(a, b *LockExprNode) bool {
 	return true
-}
-
-func isJsonMarshalNodeEqual(a, b *JsonMarshalNode) bool {
-	return IsEqualNode(a.Value, b.Value)
-}
-
-func isJsonUnmarshalNodeEqual(a, b *JsonUnmarshalNode) bool {
-	return IsEqualNode(a.TargetType, b.TargetType) && IsEqualNode(a.Data, b.Data)
 }
 
 func isIsInstanceNodeEqual(a, b *IsInstanceNode) bool {

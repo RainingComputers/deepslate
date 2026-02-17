@@ -3,7 +3,6 @@ package runtime_test
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	runtime "github.com/RainingComputers/deepslate/pkg/runtimes/dupher"
@@ -268,10 +267,15 @@ func TestIsolate(t *testing.T) {
 				),
 				runtime.BodyLabeled(
 					2, "loop",
-					runtime.Sleep(
+					runtime.Await(
 						3,
-						func(ctx runtime.Context) time.Duration {
-							return 100 * time.Millisecond
+						func(ctx runtime.Context) (platforms.Event, error) {
+							return platforms.TimerEvent{
+								Id: "test-timer", Expire: 100,
+							}, nil
+						},
+						func(ctx runtime.Context, notify platforms.EventNotify) error {
+							return nil
 						},
 					),
 					runtime.Sync(4, func(ctx runtime.Context) {

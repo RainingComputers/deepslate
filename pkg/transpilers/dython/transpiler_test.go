@@ -98,10 +98,10 @@ def slice_literals() -> ds.ProgramBlock:
 def effect_functions() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("data", (b""))),
-        ds.http_listen(3, lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__return_19_0__", (value)))),
+        http_listen.impl(3, lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__return_19_0__", (value)))),
         ds.sync(3, lambda ctx: ctx.set_var("data", (ctx.get_var("__return_19_0__")))),
         ds.sync(4, lambda ctx: ctx.set_var("_", (ctx.get_var("data")))),
-        ds.sleep(5, lambda ctx: 5.0)), <input>)
+        sleep.impl(5, lambda ctx: 5.0)), <input>)
 `,
 		},
 		{
@@ -113,7 +113,7 @@ def effect_functions() -> ds.ProgramBlock:
     _ = bytes_data
     numbers: list[int]
     if isinstance(bytes_data, bytes):
-        numbers = json_unmarshal(bytes_data, list[int])
+        numbers = json_unmarshal[list[int]](bytes_data)
     _ = numbers
 `,
 			want: `from deepslate import blocks as ds
@@ -121,12 +121,12 @@ def json_operations() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("data", ([1, 2, 3]))),
         ds.sync(3, lambda ctx: ctx.set_var("bytes_data", (b""))),
-        ds.json_marshal(4, lambda ctx: ctx.get_var("data"), lambda ctx, value: (ctx.set_var("__return_34_0__", (value)))),
+        json_marshal.impl(4, lambda ctx: ctx.get_var("data"), lambda ctx, value: (ctx.set_var("__return_34_0__", (value)))),
         ds.sync(4, lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_34_0__")))),
         ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("bytes_data")))),
         ds.sync(6, lambda ctx: ctx.set_var("numbers", (None))),
         ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data"), bytes), ds.body(57,
-            ds.json_unmarshal(8, lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value: (ctx.set_var("__return_62_0__", (value)))),
+            json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value: (ctx.set_var("__return_62_0__", (value)))),
             ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_62_0__"))))), ds.body(7, ds.pass_block(7))),
         ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers"))))), <input>)
 `,
@@ -499,10 +499,10 @@ func TestTranspileErrors(t *testing.T) {
 			input: `async def test() -> int:
     data: str = "test"
     result: int
-    result = json_unmarshal(data, int)
+    result = json_unmarshal[int](data)
     return result
 `,
-			expectedError: "json_unmarshal expects bytes but got str",
+			expectedError: "json_unmarshal argument 1 expects type bytes but got str",
 		},
 		{
 			name: "for loop requires list type",

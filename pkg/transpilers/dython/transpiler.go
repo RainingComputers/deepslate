@@ -23,9 +23,13 @@ type transpileContext struct {
 	varTypes map[string]string
 	retType  string
 	stmts    []string
+	imports  func(string) (transpilers.FuncMetadataOptional, error)
 }
 
-func Transpile(node ProgramNode, source string) (string, error) {
+func Transpile(
+	node ProgramNode, source string,
+	importMetadata func(string) (transpilers.FuncMetadataOptional, error),
+) (string, error) {
 	if len(node.Decls) == 0 {
 		return "", nil
 	}
@@ -33,7 +37,15 @@ func Transpile(node ProgramNode, source string) (string, error) {
 	program := dupherImport()
 
 	for _, declNode := range node.Decls {
-		declNodeStr, err := decl(declNode, source)
+		funcDeclNode, ok := declNode.(*FuncDeclNode)
+		if !ok {
+			return "", &transpilers.TranspileError{
+				Message: "unexpected DeclNode type",
+				Node:    declNode,
+			}
+		}
+
+		declNodeStr, err := funcDecl(*funcDeclNode, source, importMetadata)
 		if err != nil {
 			return "", err
 		}
@@ -44,21 +56,13 @@ func Transpile(node ProgramNode, source string) (string, error) {
 	return program, nil
 }
 
-func decl(node DeclNode, source string) (string, error) {
-	switch declNode := node.(type) {
-	case *FuncDeclNode:
-		return funcDecl(*declNode, source)
-	default:
-		return "", &transpilers.TranspileError{
-			Message: "unexpected DeclNode type",
-			Node:    node,
-		}
-	}
-}
-
-func funcDecl(node FuncDeclNode, source string) (string, error) {
+func funcDecl(
+	node FuncDeclNode, source string,
+	importMetadata func(string) (transpilers.FuncMetadataOptional, error),
+) (string, error) {
 	ctx := &transpileContext{
 		varTypes: make(map[string]string),
+		imports:  importMetadata,
 	}
 
 	paramsNodeStr, err := params(ctx, node.Params)
@@ -86,7 +90,7 @@ func funcDecl(node FuncDeclNode, source string) (string, error) {
 }
 
 func params(ctx *transpileContext, node []ParamNode) (string, error) {
-	res := ""
+	result := ""
 
 	for idx, paramNode := range node {
 		paramType, err := type_(paramNode.Type)
@@ -96,10 +100,10 @@ func params(ctx *transpileContext, node []ParamNode) (string, error) {
 
 		ctx.varTypes[paramNode.Name] = paramType
 
-		res += param(paramNode.Name, paramType, idx < len(node)-1)
+		result += param(paramNode.Name, paramType, idx < len(node)-1)
 	}
 
-	return res, nil
+	return result, nil
 }
 
 func type_(node TypeNode) (string, error) {
@@ -411,7 +415,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		defaultNodeStr = emptyBody(node.Line)
 	}
 
-	res := ""
+	result := ""
 
 	for i := len(caseNodes) - 1; i >= 0; i-- {
 		caseNode := caseNodes[i]
@@ -448,13 +452,13 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 			noBodyStr = defaultNodeStr
 		} else {
 			noBodyStr = bodyWrap(
-				[]string{indentStmt(depth+1, res)}, depth+1, "", caseNode.Line)
+				[]string{indentStmt(depth+1, result)}, depth+1, "", caseNode.Line)
 		}
 
-		res = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
+		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
 	}
 
-	ctx.stmts = append(ctx.stmts, res)
+	ctx.stmts = append(ctx.stmts, result)
 	return nil
 }
 
@@ -601,10 +605,6 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 			Message: "locks not implemented",
 			Node:    node,
 		}
-	case *JsonMarshalNode:
-		return jsonMarshal(ctx, *n)
-	case *JsonUnmarshalNode:
-		return jsonUnmarshal(ctx, *n)
 	case *IsInstanceNode:
 		return isinstance(ctx, *n)
 	case *ListLiteralNode:
@@ -735,34 +735,53 @@ func unaryExpr(ctx *transpileContext, node UnaryExprNode) (string, string, error
 }
 
 func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) {
-	funcArgTypes := map[string][]string{
-		"http_listen":  {"str", "str"},
-		"http_request": {"str", "str", "dict[str,str]", "bytes"},
-		"sleep":        {"float"},
-	}
-
-	funcRetTypes := map[string]string{
-		"http_listen":  "bytes",
-		"http_request": "bytes",
-	}
-
-	argTypes, ok := funcArgTypes[node.Fun]
-	if !ok {
+	metaOptional, err := ctx.imports(node.Fun)
+	if err != nil {
 		return "", "", &transpilers.TranspileError{
-			Message: "function calls not implemented",
+			Message: err.Error(),
 			Node:    &node,
 		}
 	}
 
-	retType := funcRetTypes[node.Fun]
+	if !metaOptional.Ok {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s is not defined", node.Fun,
+			),
+			Node: &node,
+		}
+	}
 
-	args, retVarName, err := argsList(ctx, node.Args, argTypes, node.Fun, node, retType)
+	funcMeta := metaOptional.Metadata
+
+	if funcMeta.Err != "" {
+		return "", "", &transpilers.TranspileError{
+			Message: funcMeta.Err,
+			Node:    &node,
+		}
+	}
+
+	if funcMeta.FuncType != transpilers.FuncTypeBlock {
+		return "", "", &transpilers.TranspileError{
+			Message: "non-block functions not implemented",
+			Node:    &node,
+		}
+	}
+
+	retType, err := callExprRetType(node, funcMeta.Ret, funcMeta.TypeArg)
+	if err != nil {
+		return "", "", err
+	}
+
+	args, retVarName, err := argsList(
+		ctx, node.Args, funcMeta.Args, node.Fun, node, retType,
+	)
 	if err != nil {
 		return "", "", err
 	}
 
 	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCall(node.Fun, allArgs))
+	ctx.stmts = append(ctx.stmts, funcCallImpl(node.Fun, allArgs))
 
 	if retVarName == "" {
 		return "", "", nil
@@ -771,54 +790,47 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	return getVar(retVarName, retType), retType, nil
 }
 
-func jsonMarshal(
-	ctx *transpileContext,
-	node JsonMarshalNode,
-) (string, string, error) {
-	valueExpr, _, err := expr(ctx, node.Value)
-	if err != nil {
-		return "", "", err
-	}
-
-	valueArg := funcLit(valueExpr)
-	retVarName := retVar(node.Position, 0)
-
-	args := []string{fmt.Sprintf("%d", node.Line), valueArg, retFunc(retVarName)}
-
-	ctx.stmts = append(ctx.stmts, funcCall("json_marshal", args))
-
-	return getVar(retVarName, "bytes"), "bytes", nil
-}
-
-func jsonUnmarshal(
-	ctx *transpileContext,
-	node JsonUnmarshalNode,
-) (string, string, error) {
-	dataExpr, dataType, err := expr(ctx, node.Data)
-	if err != nil {
-		return "", "", err
-	}
-
-	if dataType != "bytes" {
-		return "", "", &transpilers.TranspileError{
-			Message: fmt.Sprintf("json_unmarshal expects bytes but got %s", dataType),
+func callExprRetType(
+	node CallExprNode,
+	funcMetaRetTypes []string,
+	funcMetaTypeArg string,
+) (string, error) {
+	if len(funcMetaRetTypes) > 1 {
+		return "", &transpilers.TranspileError{
+			Message: "multiple return values not supported",
 			Node:    &node,
 		}
 	}
 
-	targetType, err := type_(node.TargetType)
-	if err != nil {
-		return "", "", err
+	if node.TypeParam != nil {
+		if funcMetaTypeArg == "" {
+			return "", &transpilers.TranspileError{
+				Message: fmt.Sprintf("type parameter not supported for %s", node.Fun),
+				Node:    &node,
+			}
+		}
+
+		typeParamStr, err := type_(node.TypeParam)
+		if err != nil {
+			return "", err
+		}
+
+		return typeParamStr, nil
 	}
 
-	dataArg := funcLit(dataExpr)
-	retVarName := retVar(node.Position, 0)
+	if funcMetaTypeArg != "" {
+		return "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s requires a type parameter", node.Fun),
+			Node:    &node,
+		}
+	}
 
-	args := []string{fmt.Sprintf("%d", node.Line), dataArg, retFunc(retVarName)}
+	if len(funcMetaRetTypes) == 0 {
+		return "", nil
+	}
 
-	ctx.stmts = append(ctx.stmts, funcCall("json_unmarshal", args))
+	return funcMetaRetTypes[0], nil
 
-	return getVar(retVarName, targetType), targetType, nil
 }
 
 func isinstance(

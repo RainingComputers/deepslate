@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
+	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher/imports"
 )
 
 type transpileContext struct {
 	varTypes map[string]string
 	retType  string
 	stmts    []string
-	imports  map[string]ImportMetadata
+	imports  map[string]imports.ImportMetadata
 }
 
 func Transpile(
@@ -19,9 +20,12 @@ func Transpile(
 ) (string, error) {
 	program := packageDecl(*node.PackageDecl)
 
-	importsMeta, err := loadImports(node.Imports, dir)
+	importsMeta, err := imports.LoadImports(importPaths(node), dir)
 	if err != nil {
-		return "", err
+		return "", &transpilers.TranspileError{
+			Message: err.Error(),
+			Node:    &node.Imports[0].Specs[0],
+		}
 	}
 
 	if len(node.Decls) > 0 {
@@ -40,6 +44,17 @@ func Transpile(
 	return program, nil
 }
 
+func importPaths(node ProgramNode) []string {
+	var paths []string
+	for _, decl := range node.Imports {
+		for _, spec := range decl.Specs {
+			paths = append(paths, spec.Path)
+		}
+	}
+
+	return paths
+}
+
 func packageDecl(node PackageDeclNode) string {
 	return package_(node.Name)
 }
@@ -47,7 +62,7 @@ func packageDecl(node PackageDeclNode) string {
 func decl(
 	node DeclNode,
 	source string,
-	importsMeta map[string]ImportMetadata,
+	importsMeta map[string]imports.ImportMetadata,
 ) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
@@ -63,7 +78,7 @@ func decl(
 func funcDecl(
 	node FuncDeclNode,
 	source string,
-	importsMeta map[string]ImportMetadata,
+	importsMeta map[string]imports.ImportMetadata,
 ) (string, error) {
 	ctx := &transpileContext{
 		varTypes: make(map[string]string),
@@ -95,7 +110,7 @@ func funcDecl(
 }
 
 func params(ctx *transpileContext, node []ParamNode) (string, error) {
-	res := ""
+	result := ""
 
 	for idx, paramNode := range node {
 		paramType, err := type_(paramNode.Type)
@@ -105,10 +120,10 @@ func params(ctx *transpileContext, node []ParamNode) (string, error) {
 
 		ctx.varTypes[paramNode.Name] = paramType
 
-		res += param(paramNode.Name, paramType, idx < len(node)-1)
+		result += param(paramNode.Name, paramType, idx < len(node)-1)
 	}
 
-	return res, nil
+	return result, nil
 }
 
 func type_(node TypeNode) (string, error) {
@@ -588,7 +603,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 		defaultNodeStr = emptyBody(node.Line)
 	}
 
-	res := ""
+	result := ""
 
 	for i := len(caseNodes) - 1; i >= 0; i-- {
 		caseNode := caseNodes[i]
@@ -630,13 +645,13 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 		} else {
 			nextCaseLine := caseNodes[i+1].Line
 			noBodyStr = bodyWrap(
-				[]string{indentStmt(depth+1, res)}, depth+1, "", nextCaseLine)
+				[]string{indentStmt(depth+1, result)}, depth+1, "", nextCaseLine)
 		}
 
-		res = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
+		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
 	}
 
-	ctx.stmts = append(ctx.stmts, res)
+	ctx.stmts = append(ctx.stmts, result)
 	return nil
 }
 
@@ -993,11 +1008,14 @@ func callExprMaybeTuple(
 		}
 	}
 
-	if funcMeta.Err != nil {
-		return nil, nil, funcMeta.Err
+	if funcMeta.Err != "" {
+		return nil, nil, &transpilers.TranspileError{
+			Message: funcMeta.Err,
+			Node:    &node,
+		}
 	}
 
-	if !funcMeta.ReturnsBlock {
+	if funcMeta.FuncType != imports.FuncTypeBlock {
 		return nil, nil, &transpilers.TranspileError{
 			Message: "non-block functions not implemented",
 			Node:    &node,
@@ -1005,7 +1023,7 @@ func callExprMaybeTuple(
 	}
 
 	retTypes, funcName, err := callExprFuncNameAndRetTypes(
-		node, funcMeta.Ret, funcMeta.TypeArg,
+		node, funcMeta,
 	)
 	if err != nil {
 		return nil, nil, err
@@ -1035,11 +1053,24 @@ func callExprMaybeTuple(
 
 func callExprFuncNameAndRetTypes(
 	node CallExprNode,
-	funcMetaRetTypes []string,
-	funcMetaTypeArg string,
+	funcMeta imports.FuncMetadata,
 ) ([]string, string, error) {
 	if node.TypeParam == nil {
-		return funcMetaRetTypes, implFuncName(node.Fun), nil
+		if funcMeta.TypeArg != "" {
+			return nil, "", &transpilers.TranspileError{
+				Message: fmt.Sprintf("%s requires a type parameter", node.Fun),
+				Node:    &node,
+			}
+		}
+
+		return funcMeta.Ret, funcMeta.ImplName, nil
+	}
+
+	if funcMeta.TypeArg == "" {
+		return nil, "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("type parameter not supported for %s", node.Fun),
+			Node:    &node,
+		}
 	}
 
 	typeParamStr, err := type_(node.TypeParam)
@@ -1047,16 +1078,16 @@ func callExprFuncNameAndRetTypes(
 		return nil, "", err
 	}
 
-	resolvedRet := make([]string, len(funcMetaRetTypes))
-	for i, metaRetType := range funcMetaRetTypes {
-		if metaRetType == funcMetaTypeArg {
+	resolvedRet := make([]string, len(funcMeta.Ret))
+	for i, metaRetType := range funcMeta.Ret {
+		if metaRetType == funcMeta.TypeArg {
 			resolvedRet[i] = typeParamStr
 		} else {
 			resolvedRet[i] = metaRetType
 		}
 	}
 
-	return resolvedRet, genericImplFuncName(node.Fun, typeParamStr), nil
+	return resolvedRet, genericFuncName(funcMeta.ImplName, typeParamStr), nil
 }
 
 func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string, error) {
@@ -1067,7 +1098,7 @@ func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string,
 
 	sliceType := sliceType(elemType)
 
-	res := sliceLitPrefix(elemType)
+	result := sliceLitPrefix(elemType)
 
 	for idx, elemNode := range node.Elems {
 		elemNodeStr, elemExprType, err := expr(ctx, elemNode)
@@ -1087,13 +1118,13 @@ func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string,
 		}
 
 		if idx < len(node.Elems)-1 {
-			res += elemWithComma(elemNodeStr)
+			result += elemWithComma(elemNodeStr)
 		} else {
-			res += elemNodeStr
+			result += elemNodeStr
 		}
 	}
 
-	res += "}"
+	result += "}"
 
-	return res, sliceType, nil
+	return result, sliceType, nil
 }

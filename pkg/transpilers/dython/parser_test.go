@@ -559,7 +559,7 @@ func TestQueueOperations(t *testing.T) {
 	})
 }
 
-func TestJsonOperations(t *testing.T) {
+func TestCallExprAndBuiltins(t *testing.T) {
 	wrapExpr := func(input string) string {
 		return "async def test():\n    x = " + input
 	}
@@ -571,18 +571,29 @@ func TestJsonOperations(t *testing.T) {
 
 	tests := []parseTestCase{
 		{
-			name:  "json marshal",
+			name:  "simple call",
 			input: "json_marshal(data)",
-			want: &dython.JsonMarshalNode{
-				Value: &dython.IdentNode{Name: "data"},
+			want: &dython.CallExprNode{
+				Fun:  "json_marshal",
+				Args: []dython.ExprNode{&dython.IdentNode{Name: "data"}},
 			},
 		},
 		{
-			name:  "json unmarshal",
-			input: "json_unmarshal(data, int)",
-			want: &dython.JsonUnmarshalNode{
-				TargetType: &dython.BasicTypeNode{Name: "int"},
-				Data:       &dython.IdentNode{Name: "data"},
+			name:  "call with type param",
+			input: "json_unmarshal[int](data)",
+			want: &dython.CallExprNode{
+				Fun:       "json_unmarshal",
+				TypeParam: &dython.BasicTypeNode{Name: "int"},
+				Args:      []dython.ExprNode{&dython.IdentNode{Name: "data"}},
+			},
+		},
+		{
+			name:  "call with list type param",
+			input: "json_unmarshal[list[int]](data)",
+			want: &dython.CallExprNode{
+				Fun:       "json_unmarshal",
+				TypeParam: &dython.ListTypeNode{Elem: &dython.BasicTypeNode{Name: "int"}},
+				Args:      []dython.ExprNode{&dython.IdentNode{Name: "data"}},
 			},
 		},
 		{
@@ -1164,7 +1175,7 @@ func TestParseErrors(t *testing.T) {
 			name:  "json_unmarshal missing comma",
 			input: "async def foo():\n    x = json_unmarshal(data int)",
 
-			expectedError: "expected ','",
+			expectedError: "expected ')'",
 		},
 		{
 			name:  "queue creation missing bracket",

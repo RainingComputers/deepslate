@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import tempfile
 import threading
@@ -16,7 +17,8 @@ from deepslate.isolate import Isolate, new_isolate
 from deepslate.errors import IsolateError
 from deepslate.compiler import compile, Branch, Jump
 from deepslate.worker import spawn_workers
-from deepslate.stdlib import compile_flow
+import deepslate.prelude as prelude_module
+from deepslate.transpile import transpile_flow, transpile_source
 
 
 @dataclass
@@ -205,7 +207,8 @@ def run_worker_test(
 ) -> None:
     mypy_validate(tc.source, tc.name)
 
-    program_name, program = compile_flow(tc.source)
+    func_name = flow_func_name(tc.source)
+    program_name, program = transpile_flow(tc.source, func_name, prelude_module)
     programs = {program_name: program}
 
     spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(2, platform_handle, programs)
@@ -282,11 +285,20 @@ def run_worker_test(
         shutdown_fn()
 
 
+def flow_func_name(source: str) -> str:
+    match = re.search(r"(?:async\s+)?def\s+(\w+)", source)
+    if match is None:
+        raise ValueError("no function definition found in source")
+
+    return match.group(1)
+
+
 def mypy_validate(source: str, name: str) -> None:
-    transpiled = libdpsl.transpile(source)
+    transpiled = transpile_source(source, prelude_module)
+    imports = "from deepslate.prelude import *\n"
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as temp:
-        temp.write(transpiled)
+        temp.write(imports + transpiled)
         temp.flush()
 
         result = subprocess.run(

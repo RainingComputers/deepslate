@@ -1129,7 +1129,11 @@ func (p *Parser) parseUnaryExpr() (ExprNode, error) {
 func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	switch p.peek() {
 	case IDENT:
-		return p.parseIdentOrCall()
+		if p.peekAhead(1) == OPEN_PAREN || p.peekAhead(1) == OPEN_SQUARE {
+			return p.parseCallExpr()
+		}
+
+		return p.parseIdent()
 	case INT_LIT, FLOAT_LIT, STRING_LIT, TRUE, FALSE:
 		return p.parseLiteral()
 	case OPEN_PAREN:
@@ -1151,10 +1155,6 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 		return p.parseAwaitCallExpr()
 	case ASYNCIO:
 		return p.parseAsyncioExpr()
-	case JSONMARSHAL:
-		return p.parseJsonMarshal()
-	case JSONUNMARSHAL:
-		return p.parseJsonUnmarshal()
 	case ISINSTANCE:
 		return p.parseIsInstance()
 	default:
@@ -1215,42 +1215,6 @@ func (p *Parser) parseLiteral() (ExprNode, error) {
 	}
 }
 
-func (p *Parser) parseIdentOrCall() (ExprNode, error) {
-	pos, line, col := p.loc()
-
-	name := p.token.Text
-	p.next()
-
-	if p.peek() == OPEN_PAREN {
-		p.next()
-
-		args, err := p.parseArgs()
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(CLOSE_PAREN)
-		if err != nil {
-			return nil, err
-		}
-
-		return &CallExprNode{
-			Fun:      name,
-			Args:     args,
-			Position: pos,
-			Line:     line,
-			Col:      col,
-		}, nil
-	}
-
-	return &IdentNode{
-		Name:     name,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
 func (p *Parser) parseCallExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
 
@@ -1258,6 +1222,22 @@ func (p *Parser) parseCallExpr() (ExprNode, error) {
 	err := p.expect(IDENT)
 	if err != nil {
 		return nil, err
+	}
+
+	var typeParam TypeNode
+
+	if p.peek() == OPEN_SQUARE {
+		p.next()
+
+		typeParam, err = p.parseType()
+		if err != nil {
+			return nil, err
+		}
+
+		err = p.expect(CLOSE_SQUARE)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	err = p.expect(OPEN_PAREN)
@@ -1276,11 +1256,12 @@ func (p *Parser) parseCallExpr() (ExprNode, error) {
 	}
 
 	return &CallExprNode{
-		Fun:      name,
-		Args:     args,
-		Position: pos,
-		Line:     line,
-		Col:      col,
+		Fun:       name,
+		TypeParam: typeParam,
+		Args:      args,
+		Position:  pos,
+		Line:      line,
+		Col:       col,
 	}, nil
 }
 
@@ -1421,79 +1402,6 @@ func (p *Parser) parseLockExpr() (ExprNode, error) {
 		Position: pos,
 		Line:     line,
 		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseJsonMarshal() (ExprNode, error) {
-	pos, line, col := p.loc()
-
-	err := p.expect(JSONMARSHAL)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	value, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	return &JsonMarshalNode{
-		Value:    value,
-		Position: pos,
-		Line:     line,
-		Col:      col,
-	}, nil
-}
-
-func (p *Parser) parseJsonUnmarshal() (ExprNode, error) {
-	pos, line, col := p.loc()
-
-	err := p.expect(JSONUNMARSHAL)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(COMMA)
-	if err != nil {
-		return nil, err
-	}
-
-	typ, err := p.parseType()
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_PAREN)
-	if err != nil {
-		return nil, err
-	}
-
-	return &JsonUnmarshalNode{
-		TargetType: typ,
-		Data:       data,
-		Position:   pos,
-		Line:       line,
-		Col:        col,
 	}, nil
 }
 

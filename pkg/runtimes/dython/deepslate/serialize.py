@@ -1,4 +1,5 @@
-from typing import Any
+from enum import IntEnum
+from typing import Any, Optional
 from dataclasses import dataclass, field
 
 import msgpack
@@ -226,6 +227,48 @@ def deser_ctx(data: bytes) -> Context:
     )
 
     return Context(vars=_uninter_context(nctx))
+
+
+class FuncType(IntEnum):
+    PURE = 0
+    IMPURE = 1
+    BLOCK = 2
+
+
+@dataclass
+class FuncMetadata:
+    func_type: FuncType
+    err: str
+    args: list[str] = field(default_factory=list)
+    ret: str = ""
+    type_arg: str = ""
+    impl_name: str = ""
+
+
+@dataclass
+class FuncMetadataOptional:
+    ok: bool
+    metadata: Optional[FuncMetadata]
+
+
+def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
+    return msgpack.packb(
+        {
+            "ok": meta.ok,
+            "metadata": (
+                {
+                    "func_type": meta.metadata.func_type,
+                    "err": meta.metadata.err,
+                    "args": meta.metadata.args,
+                    "ret": [meta.metadata.ret] if meta.metadata.ret else [],
+                    "type_arg": meta.metadata.type_arg,
+                    "impl_name": meta.metadata.impl_name,
+                }
+                if meta.metadata is not None
+                else {}
+            ),
+        }
+    )
 
 
 def deser_notification(

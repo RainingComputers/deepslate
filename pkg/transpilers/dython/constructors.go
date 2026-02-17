@@ -13,22 +13,22 @@ func indent(depth int) string {
 }
 
 func bodyWrap(stmts []string, depth int, label string, line int) string {
-	var res string
+	var result string
 	if label != "" {
-		res = bodyLabelStartWrap(label, line)
+		result = bodyLabelStartWrap(label, line)
 	} else {
-		res = fmt.Sprintf("ds.body(%d,\n", line)
+		result = fmt.Sprintf("ds.body(%d,\n", line)
 	}
 
 	for i, stmt := range stmts {
 		if i == len(stmts)-1 {
-			res += stmt + ")"
+			result += stmt + ")"
 		} else {
-			res += stmt + ",\n"
+			result += stmt + ",\n"
 		}
 	}
 
-	return res
+	return result
 }
 
 func label(position int) string {
@@ -130,9 +130,9 @@ func ifWrap(cond string, yes string, no string, line int) string {
 	)
 }
 
-func funcCall(funcName string, args []string) string {
+func funcCallImpl(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
-	return fmt.Sprintf("ds.%s(%s)", funcName, argsStr)
+	return fmt.Sprintf("%s.impl(%s)", funcName, argsStr)
 }
 
 func getVar(name string, typ string) string {
@@ -157,6 +157,10 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
+}
+
+func notSameType(lhs string, rhs string) bool {
+	return lhs != "None" && rhs != "any" && lhs != rhs
 }
 
 func argsList(
@@ -185,7 +189,7 @@ func argsList(
 			return nil, "", err
 		}
 
-		if argType != "None" && argType != argTypes[i] {
+		if notSameType(argType, argTypes[i]) {
 			return nil, "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",

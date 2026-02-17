@@ -1,11 +1,14 @@
 # flake8: noqa: E302
+
+from typing import Callable
+
 class PlatformError(Exception):
     pass
 
 class PlatformShutdownError(PlatformError):
     pass
 
-def transpile(source: str) -> str: ...
+def transpile(source: str, import_metadata: Callable[[str], bytes]) -> str: ...
 def new_postgres(
     id: int,
     dburl: str,

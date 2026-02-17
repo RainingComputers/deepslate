@@ -3,6 +3,19 @@ package main
 /*
 #include <stdlib.h>
 #include <stdint.h>
+
+typedef int (*import_metadata_func)(void*, char*, char**, int*);
+
+__attribute__((unused))
+static int call_import_metadata_func(
+	import_metadata_func fn,
+	void* opaque,
+	char* func_name,
+	char** result,
+	int* result_len
+) {
+    return fn(opaque, func_name, result, result_len);
+}
 */
 import "C"
 
@@ -15,6 +28,7 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/inspector"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
+	"github.com/RainingComputers/deepslate/pkg/transpilers"
 	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher"
 	"github.com/RainingComputers/deepslate/pkg/transpilers/dython"
 	"github.com/vmihailenco/msgpack/v5"
@@ -23,6 +37,8 @@ import (
 //export DSTranspilePython
 func DSTranspilePython(
 	source *C.char,
+	metadataFunc C.import_metadata_func,
+	opaque unsafe.Pointer,
 	result **C.char,
 	errOut **C.char,
 ) C.int {
@@ -36,7 +52,9 @@ func DSTranspilePython(
 		return 0
 	}
 
-	output, err := dython.Transpile(*ast, sourceStr)
+	output, err := dython.Transpile(
+		*ast, sourceStr, goMetadataFunc(metadataFunc, opaque),
+	)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -506,6 +524,45 @@ func setError(errOut **C.char, err error) {
 	}
 
 	*errOut = C.CString(err.Error())
+}
+
+func goMetadataFunc(
+	metadataFunc C.import_metadata_func,
+	opaque unsafe.Pointer,
+) func(string) (transpilers.FuncMetadataOptional, error) {
+	return func(funcName string) (transpilers.FuncMetadataOptional, error) {
+		cFuncName := C.CString(funcName)
+		defer C.free(unsafe.Pointer(cFuncName))
+
+		var cResult *C.char
+		var cResultLen C.int
+
+		ok := C.call_import_metadata_func(
+			metadataFunc, opaque, cFuncName, &cResult, &cResultLen,
+		)
+		defer C.free(unsafe.Pointer(cResult))
+		if ok == 0 || cResult == nil {
+			return transpilers.FuncMetadataOptional{},
+				&FFIError{
+					Message: "import metadata callback failed",
+				}
+		}
+
+		data := C.GoBytes(
+			unsafe.Pointer(cResult), cResultLen,
+		)
+
+		meta, err := transpilers.DeserFuncMetadataOptional(data)
+		if err != nil {
+			return transpilers.FuncMetadataOptional{},
+				&FFIError{
+					Message: "deserialize metadata",
+					Err:     err,
+				}
+		}
+
+		return meta, nil
+	}
 }
 
 func main() {}

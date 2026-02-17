@@ -15,11 +15,10 @@ from deepslate.blocks import (
     if_,
     goto,
     body_labeled,
-    sleep,
     await_block,
-    TimerEvent,
-    TimerEventNotify,
 )
+from deepslate.platform import TimerEvent, TimerEventNotify
+from deepslate.prelude import sleep_impl
 from deepslate.errors import DSError
 
 
@@ -261,7 +260,7 @@ from deepslate.errors import DSError
                     body_labeled(
                         2,
                         "loop",
-                        sleep(3, lambda ctx: 0.0001),
+                        sleep_impl(3, lambda ctx: 0.0001),
                         sync(
                             4,
                             lambda ctx: ctx.set_var(

@@ -15,8 +15,8 @@ from deepslate.blocks import (
     if_,
     await_block,
     goto,
-    TimerEvent,
 )
+from deepslate.platform import TimerEvent
 
 
 @pytest.mark.parametrize(

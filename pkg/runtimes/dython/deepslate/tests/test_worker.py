@@ -32,7 +32,7 @@ async def counter():
         if not isinstance(request_data, bytes):
             return request_data
 
-        numbers = json_unmarshal(request_data, list[int])
+        numbers = json_unmarshal[list[int]](request_data)
 
         for idx, num in enumerate(numbers):
             if num % 2 == 0:
@@ -100,7 +100,7 @@ async def http_request_test():
     if not isinstance(response_data, bytes):
         success = False
     else:
-        status = json_unmarshal(response_data, str)
+        status = json_unmarshal[str](response_data)
         success = True
 """,
             steps=[

@@ -42,9 +42,9 @@ add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
 mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
 unary_expr ::= "not" unary_expr | "-" unary_expr | primary_expr
-primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | lock_expr | list_literal | json_marshal | json_unmarshal | isinstance_expr | queue_get | "(" expr ")"
+primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | lock_expr | list_literal | isinstance_expr | queue_get | "(" expr ")"
 
-call_expr ::= ident "(" args ")"
+call_expr ::= ident "(" args ")" | ident "[" type "]" "(" args ")"
 await_call_expr ::= "await" call_expr
 args ::= arg_list | empty
 arg_list ::= expr | expr "," arg_list
@@ -55,8 +55,6 @@ lock_expr ::= "asyncio" "." "Lock" "(" ")"
 
 queue_get ::= "await" ident "." "get" "(" ")"
 
-json_marshal ::= "json_marshal" "(" expr ")"
-json_unmarshal ::= "json_unmarshal" "(" expr "," type ")"
 isinstance_expr ::= "isinstance" "(" expr "," type ")"
 
 list_literal ::= "[" elem_list "]"

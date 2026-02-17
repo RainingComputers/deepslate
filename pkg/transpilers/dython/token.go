@@ -57,8 +57,6 @@ const (
 	PERCENT
 	PIPE
 	ENUMERATE
-	JSONMARSHAL
-	JSONUNMARSHAL
 	ISINSTANCE
 	ASYNCIO
 	CREATE_TASK
@@ -187,10 +185,6 @@ func tokenKindString(kind TokenKind) string {
 		return "|"
 	case ENUMERATE:
 		return "enumerate"
-	case JSONMARSHAL:
-		return "json_marshal"
-	case JSONUNMARSHAL:
-		return "json_unmarshal"
 	case ISINSTANCE:
 		return "isinstance"
 	case ASYNCIO:
@@ -268,10 +262,6 @@ func keywordTokenKind(word string) TokenKind {
 		return QUEUE
 	case "enumerate":
 		return ENUMERATE
-	case "json_marshal":
-		return JSONMARSHAL
-	case "json_unmarshal":
-		return JSONUNMARSHAL
 	case "isinstance":
 		return ISINSTANCE
 	case "asyncio":

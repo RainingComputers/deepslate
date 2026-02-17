@@ -9,19 +9,19 @@ import (
 )
 
 func bodyWrap(stmts []string, depth int, label string, line int) string {
-	var res string
+	var result string
 	if label != "" {
-		res = bodyLabelStartWrap(label, line)
+		result = bodyLabelStartWrap(label, line)
 	} else {
-		res = fmt.Sprintf("ds.Body(%d,\n", line)
+		result = fmt.Sprintf("ds.Body(%d,\n", line)
 	}
 
 	for _, stmt := range stmts {
-		res += stmt + ",\n"
+		result += stmt + ",\n"
 	}
-	res += indentStmt(depth-1, ")")
+	result += indentStmt(depth-1, ")")
 
-	return res
+	return result
 }
 
 func label(position int) string {
@@ -94,29 +94,25 @@ func package_(name string) string {
 }
 
 func dupherImport(imports []ImportDeclNode) string {
-	res := "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n"
+	result := "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n"
 
 	for _, importDecl := range imports {
 		for _, spec := range importDecl.Specs {
-			res += fmt.Sprintf("\t\"%s\"\n", spec.Path)
+			result += fmt.Sprintf("\t\"%s\"\n", spec.Path)
 		}
 	}
 
-	res += ")\n"
+	result += ")\n"
 
-	return res
+	return result
 }
 
 func trimSpecSuffix(name string) string {
 	return strings.TrimSuffix(name, "Spec")
 }
 
-func implFuncName(name string) string {
-	return name + "Impl"
-}
-
-func genericImplFuncName(name string, typeParam string) string {
-	return fmt.Sprintf("%sImpl[%s]", name, typeParam)
+func genericFuncName(name string, typeParam string) string {
+	return fmt.Sprintf("%s[%s]", name, typeParam)
 }
 
 func flowFunc(name, params, body, source string) string {

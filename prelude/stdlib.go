@@ -11,6 +11,7 @@ import (
 
 type Context = platforms.Context
 
+//deepslate:block HttpListenImpl
 func HttpListen(method, url string) ([]byte, error) {
 	panic("this is a stub function only to be used in .ds.go files")
 }
@@ -48,6 +49,7 @@ func HttpListenImpl(
 	)
 }
 
+//deepslate:block HttpRequestImpl
 func HttpRequest(
 	method, url string,
 	headers map[string]string,
@@ -93,6 +95,7 @@ func HttpRequestImpl(
 	)
 }
 
+//deepslate:block SleepImpl
 func Sleep(d time.Duration) {
 	panic("this is a stub function only to be used in .ds.go files")
 }
@@ -125,6 +128,7 @@ func SleepImpl(
 	)
 }
 
+//deepslate:block JsonMarshalImpl
 func JsonMarshal(v any) ([]byte, error) {
 	panic("this is a stub function only to be used in .ds.go files")
 }
@@ -148,6 +152,7 @@ func JsonMarshalImpl(
 	})
 }
 
+//deepslate:block JsonUnmarshalImpl
 func JsonUnmarshal[T any](data []byte) (T, error) {
 	panic("this is a stub function only to be used in .ds.go files")
 }

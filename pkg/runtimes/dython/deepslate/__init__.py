@@ -1,13 +1,13 @@
+from deepslate.decorators import pure, impure, block, flow
 from deepslate.platform import new_postgres, shutdown_platform
+from deepslate.transpile import transpile_flow
 from deepslate.worker import spawn_workers, spawn_inspector
-from deepslate.stdlib import (
+from deepslate.prelude import (
     http_listen,
     http_request,
     sleep,
     json_marshal,
     json_unmarshal,
-    compile_flow,
-    flow,
 )
 
 __all__ = [
@@ -20,6 +20,9 @@ __all__ = [
     "sleep",
     "json_marshal",
     "json_unmarshal",
-    "compile_flow",
+    "transpile_flow",
     "flow",
+    "pure",
+    "impure",
+    "block",
 ]
