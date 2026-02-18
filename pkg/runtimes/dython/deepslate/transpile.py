@@ -1,10 +1,12 @@
+import inspect
+import sys
 from types import ModuleType
-from typing import Any
+from typing import Any, Callable
 
 from deepslate import libdpsl
 from deepslate.blocks import ProgramBlock
 from deepslate.imports import import_metadata
-from deepslate.serialize import ser_func_metadata_optional
+from deepslate.types import ser_func_metadata_optional
 
 
 def transpile_flow(
@@ -30,3 +32,19 @@ def transpile_source(source: str, module: ModuleType) -> str:
         return ser_func_metadata_optional(meta)
 
     return libdpsl.transpile(source, metadata_func)
+
+
+def flow(func: Callable) -> Callable[[], Any]:
+    module = sys.modules[func.__module__]
+
+    source = inspect.getsource(func)
+    source = source.replace("@flow", "").lstrip()
+
+    func_name = func.__name__
+
+    _, program = transpile_flow(source, func_name, module)
+
+    def wrapper() -> Any:
+        return program
+
+    return wrapper

@@ -1,8 +1,8 @@
-from typing import Protocol, Any, Callable
+from typing import Protocol, Callable
 from dataclasses import dataclass
 
 from deepslate.errors import DSError
-from deepslate.platform import Context, Event, EventNotify
+from deepslate.types import Context, Event, EventNotify
 
 
 StartFunc = Callable[[Context], Event | DSError]
@@ -136,10 +136,3 @@ def goto(line: int, name: str) -> GotoBlock:
 
 def program(body_blk: Block, source: str) -> ProgramBlock:
     return ProgramBlock(body=body_blk, source=source)
-
-
-def err_cast(v: Any) -> DSError | None:
-    if v is None:
-        return None
-
-    return v

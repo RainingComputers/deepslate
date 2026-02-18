@@ -1,18 +1,18 @@
 import ast
+import collections.abc
 import inspect
 import textwrap
 from types import ModuleType, UnionType
-from typing import Any, Callable, TypeVar, get_args, get_origin
+from typing import Any, Callable, TypeVar, Union, get_args, get_origin
 
 from deepslate.errors import DSError
-from deepslate.platform import Context
-from deepslate.serialize import FuncMetadata, FuncMetadataOptional, FuncType
+from deepslate.types import Context, FuncMetadata, FuncMetadataOptional, FuncType
 
 
-BASE_TYPES = {str: "str", int: "int", float: "float", bytes: "bytes", bool: "bool"}
+BASIC_TYPES = {str: "str", int: "int", float: "float", bytes: "bytes", bool: "bool"}
 
 
-class DeepslateAnnotated[**P, R]:
+class _DeepslateAnnotated[**P, R]:
     def __init__(
         self,
         func: Callable[P, R],
@@ -29,43 +29,56 @@ class DeepslateAnnotated[**P, R]:
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         return self._func(*args, **kwargs)
 
-    def __getitem__(self, item: Any) -> "DeepslateAnnotated[P, R]":
+    def __getitem__(self, item: Any) -> "_DeepslateAnnotated[P, R]":
         return self
 
 
 def import_metadata(module: ModuleType, func_name: str) -> FuncMetadataOptional:
     func = getattr(module, func_name, None)
 
-    if not isinstance(func, DeepslateAnnotated):
+    if not isinstance(func, _DeepslateAnnotated):
         return FuncMetadataOptional(ok=False, metadata=None)
 
     return FuncMetadataOptional(ok=True, metadata=func.metadata)
 
 
-def mark_pure[**P, R](
-    func: Callable[P, R],
-) -> DeepslateAnnotated[P, R]:
-    return DeepslateAnnotated(func, non_block_func_metadata(func, FuncType.PURE))
+def pure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+    return _mark_pure(func)
 
 
-def mark_impure[**P, R](
-    func: Callable[P, R],
-) -> DeepslateAnnotated[P, R]:
-    return DeepslateAnnotated(func, non_block_func_metadata(func, FuncType.IMPURE))
+def impure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+    return _mark_impure(func)
 
 
-def mark_block[**P, R](
+def block[**P, R](
+    impl_fn: Callable[..., Any],
+) -> Callable[[Callable[P, R]], _DeepslateAnnotated[P, R]]:
+    def decorator(stub_func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+        return _mark_block(impl_fn, stub_func)
+
+    return decorator
+
+
+def _mark_pure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE))
+
+
+def _mark_impure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.IMPURE))
+
+
+def _mark_block[**P, R](
     impl_func: Callable[..., Any], stub_func: Callable[P, R]
-) -> DeepslateAnnotated[P, R]:
-    return DeepslateAnnotated(
-        stub_func, block_func_metadata(impl_func, stub_func), impl=impl_func
+) -> _DeepslateAnnotated[P, R]:
+    return _DeepslateAnnotated(
+        stub_func, _block_func_metadata(impl_func, stub_func), impl=impl_func
     )
 
 
-def non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadata:
+def _non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadata:
     name = func.__name__
 
-    args, ret, type_arg, err = dython_func_type(name, func)
+    args, ret, type_arg, err = _dython_func_type(name, func)
     if err:
         return FuncMetadata(func_type=func_type, err=err)
 
@@ -74,73 +87,38 @@ def non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadata
     )
 
 
-def block_func_metadata(
-    impl_func: Callable,
-    stub_func: Callable,
-) -> FuncMetadata:
+def _block_func_metadata(impl_func: Callable, stub_func: Callable) -> FuncMetadata:
     impl_name = impl_func.__name__
     stub_name = stub_func.__name__
     stub_sig = inspect.signature(stub_func)
     impl_sig = inspect.signature(impl_func)
-    impl_params = list(impl_sig.parameters.values())
-    stub_params = list(stub_sig.parameters.values())
 
-    err = block_return(impl_name, impl_func)
-    if err:
-        return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
-
-    if has_decorator(impl_func):
+    if _has_decorator(impl_func):
         return FuncMetadata(
             func_type=FuncType.BLOCK,
             err=f"impl function {impl_name} must not have a decorator",
             impl_name=impl_name,
         )
 
-    if len(impl_params) < 1:
-        return FuncMetadata(
-            func_type=FuncType.BLOCK,
-            err=f"block function {impl_name} must have at least one parameter",
-            impl_name=impl_name,
-        )
-
-    err = line_int(impl_name, impl_params[0])
+    args, ret, type_arg, err = _dython_func_type(stub_name, stub_func)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    args, ret, type_arg, err = dython_func_type(stub_name, stub_func)
+    ctx_type, err = _context_arg(impl_name, impl_func)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    ctx_type, err = context_arg(impl_name, impl_func)
+    err = _block_func_params(stub_name, impl_name, stub_sig, impl_sig, ctx_type, ret)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    err = block_func_sig(
-        stub_name,
-        impl_name,
-        stub_sig,
-        impl_params,
-        stub_params,
-        ctx_type,
-        ret,
-    )
+    err = _block_func_type_params(stub_name, impl_name, stub_func, impl_func)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    if type_arg:
-        stub_type_params: tuple[Any, ...] = getattr(stub_func, "__type_params__", ())
-        impl_type_params: tuple[Any, ...] = getattr(impl_func, "__type_params__", ())
-
-        if impl_type_params:
-            expected_tp = str(stub_type_params[0])
-            actual_tp = str(impl_type_params[0])
-
-            if expected_tp != actual_tp:
-                return FuncMetadata(
-                    func_type=FuncType.BLOCK,
-                    err=f"type parameter of {impl_name} does not match stub {stub_name}",
-                    impl_name=impl_name,
-                )
+    err = _block_func_return(impl_name, impl_func)
+    if err:
+        return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
     return FuncMetadata(
         func_type=FuncType.BLOCK,
@@ -152,139 +130,91 @@ def block_func_metadata(
     )
 
 
-def block_func_sig(
+def _block_func_params(
     stub_name: str,
     impl_name: str,
     stub_sig: inspect.Signature,
-    impl_params: list[inspect.Parameter],
-    stub_params: list[inspect.Parameter],
+    impl_sig: inspect.Signature,
     ctx_type: Any,
     ret: str,
 ) -> str:
-    expected_len = block_func_param_len(stub_params, ret)
+    impl_params = list(impl_sig.parameters.values())
+    stub_params = list(stub_sig.parameters.values())
+
+    expected_len = _block_func_param_len(stub_params, ret)
     if len(impl_params) != expected_len:
         return (
             f"parameter count {len(impl_params)}"
             f" of {impl_name} does not match stub {stub_name}"
         )
 
-    for i in range(len(stub_params)):
-        if isinstance(stub_params[i].annotation, TypeVar):
-            continue
+    err = _line_int(impl_name, impl_params[0])
+    if err:
+        return err
 
-        expected = context_func_type(ctx_type, stub_params[i].annotation)
+    for i in range(len(stub_params)):
+        expected = _context_func_type(ctx_type, stub_params[i].annotation)
         actual = impl_params[i + 1].annotation
 
         if str(expected) != str(actual):
             return f"parameter {i + 1} of {impl_name} does not match stub {stub_name}"
 
     if ret:
-        stub_ret = stub_sig.return_annotation
+        expected = _context_ret_func_type(ctx_type, stub_sig.return_annotation)
+        actual = impl_params[-1].annotation
 
-        if not isinstance(stub_ret, TypeVar):
-            expected = context_ret_func_type(ctx_type, stub_ret)
-            actual = impl_params[-1].annotation
-
-            if str(expected) != str(actual):
-                return f"ret parameter of {impl_name} does not match stub {stub_name}"
+        if str(expected) != str(actual):
+            return f"ret parameter of {impl_name} does not match stub {stub_name}"
 
     return ""
 
 
-def block_func_param_len(
-    stub_params: list[inspect.Parameter],
-    ret: str,
-) -> int:
+def _block_func_type_params(
+    stub_name: str, impl_name: str, stub_func: Callable, impl_func: Callable
+) -> str:
+    stub_type_params: tuple[Any, ...] = getattr(stub_func, "__type_params__", ())
+    impl_type_params: tuple[Any, ...] = getattr(impl_func, "__type_params__", ())
+
+    if len(impl_type_params) != len(stub_type_params):
+        return f"number of type parameters of {impl_name} does not match stub {stub_name}"
+
+    for i in range(len(stub_type_params)):
+        expected = stub_type_params[i]
+        actual = impl_type_params[i]
+
+        if str(expected) != str(actual):
+            return f"type parameter of {impl_name} does not match stub {stub_name}"
+
+    return ""
+
+
+def _block_func_param_len(stub_params: list[inspect.Parameter], ret: str) -> int:
     if ret:
         return 1 + len(stub_params) + 1
 
     return 1 + len(stub_params)
 
 
-def dython_func_type(
-    name: str,
-    func: Callable,
-) -> tuple[list[str], str, str, str]:
+def _dython_func_type(name: str, func: Callable) -> tuple[list[str], str, str, str]:
     sig = inspect.signature(func)
 
-    param_types = [param.annotation for param in sig.parameters.values()]
-    args, err = dython_tuple_type(param_types, 0)
+    params = [param.annotation for param in sig.parameters.values()]
+    args, err = _dython_types(params, 0)
     if err:
         return [], "", "", err
 
-    ret, err = dython_type(sig.return_annotation)
+    ret, err = _dython_type(sig.return_annotation, allow_any=False)
     if err:
         return [], "", "", err
 
-    type_arg, err = dython_type_param(name, func)
+    type_arg, err = _dython_type_param(name, func)
     if err:
         return [], "", "", err
 
     return args, ret, type_arg, ""
 
 
-def dython_tuple_type(
-    annotations: list[type],
-    start: int,
-) -> tuple[list[str], str]:
-    result: list[str] = []
-
-    for i in range(start, len(annotations)):
-        typ, err = dython_type(annotations[i])
-        if err:
-            return [], err
-
-        result.append(typ)
-
-    return result, ""
-
-
-def dython_type(annotation: Any) -> tuple[str, str]:
-    if annotation is None or annotation is inspect.Parameter.empty:
-        return "", ""
-
-    if annotation in BASE_TYPES:
-        return BASE_TYPES[annotation], ""
-
-    if annotation is Any:
-        return "any", ""
-
-    if isinstance(annotation, TypeVar):
-        return annotation.__name__, ""
-
-    origin = get_origin(annotation)
-
-    if origin is UnionType:
-        args = get_args(annotation)
-        if len(args) == 2 and (args[1] is DSError or args[1] is type(None)):
-            return dython_type(args[0])
-
-    if origin is list:
-        args = get_args(annotation)
-        if args:
-            inner, err = dython_type(args[0])
-            if err:
-                return "", err
-
-            return f"list[{inner}]", ""
-
-    if origin is dict:
-        args = get_args(annotation)
-        if len(args) == 2:
-            key, err = dython_type(args[0])
-            if err:
-                return "", err
-
-            val, err = dython_type(args[1])
-            if err:
-                return "", err
-
-            return f"dict[{key},{val}]", ""
-
-    return "", f"unsupported type {annotation}"
-
-
-def dython_type_param(name: str, func: Callable) -> tuple[str, str]:
+def _dython_type_param(name: str, func: Callable) -> tuple[str, str]:
     type_params: tuple[Any, ...] = getattr(func, "__type_params__", ())
 
     if len(type_params) == 0:
@@ -296,30 +226,90 @@ def dython_type_param(name: str, func: Callable) -> tuple[str, str]:
     return type_params[0].__name__, ""
 
 
-def line_int(name: str, param: inspect.Parameter) -> str:
+def _dython_types(
+    annotations: list[type], start: int, allow_any: bool = True
+) -> tuple[list[str], str]:
+    result: list[str] = []
+
+    for i in range(start, len(annotations)):
+        type_, err = _dython_type(annotations[i], allow_any)
+        if err:
+            return [], err
+
+        result.append(type_)
+
+    return result, ""
+
+
+def _dython_type(annotation: Any, allow_any: bool = True) -> tuple[str, str]:
+    if annotation is None or annotation is inspect.Parameter.empty:
+        return "", ""
+
+    if annotation in BASIC_TYPES:
+        return BASIC_TYPES[annotation], ""
+
+    if annotation is Any and allow_any:
+        return "any", ""
+
+    if isinstance(annotation, TypeVar):
+        if not annotation.__infer_variance__:
+            return "", "unsupported type param syntax"
+
+        return annotation.__name__, ""
+
+    origin = get_origin(annotation)
+
+    if origin is UnionType or origin is Union:
+        args = get_args(annotation)
+        if _result_union(args):
+            return _dython_type(args[0])
+
+    if origin is list:
+        args = get_args(annotation)
+        if args:
+            inner, err = _dython_type(args[0])
+            if err:
+                return "", err
+
+            return f"list[{inner}]", ""
+
+    if origin is dict:
+        args = get_args(annotation)
+        if len(args) == 2:
+            key, err = _dython_type(args[0])
+            if err:
+                return "", err
+
+            val, err = _dython_type(args[1])
+            if err:
+                return "", err
+
+            return f"dict[{key},{val}]", ""
+
+    return "", f"unsupported type {annotation}"
+
+
+def _line_int(name: str, param: inspect.Parameter) -> str:
     if param.name == "line" and param.annotation is int:
         return ""
 
     return f"first parameter of {name} must be 'line int'"
 
 
-def block_return(name: str, impl_func: Callable) -> str:
+def _block_func_return(name: str, impl_func: Callable) -> str:
     sig = inspect.signature(impl_func)
     ret_annotation = sig.return_annotation
 
     if ret_annotation is inspect.Parameter.empty:
         return f"block function {name} must have exactly one return value"
 
-    if not block_type(ret_annotation):
+    if not (inspect.isclass(ret_annotation) and hasattr(ret_annotation, "is_block")):
         return f"return type of {name} must be a Block type"
 
     return ""
 
 
-def context_arg(
-    name: str,
-    func: Callable,
-) -> tuple[Any, str]:
+def _context_arg(name: str, func: Callable) -> tuple[Any, str]:
     sig = inspect.signature(func)
     impl_params = list(sig.parameters.values())
 
@@ -329,7 +319,7 @@ def context_arg(
     callback_annotation = impl_params[1].annotation
     origin = get_origin(callback_annotation)
 
-    if origin is None or not issubclass(origin, Callable):  # type: ignore[arg-type]
+    if origin is not collections.abc.Callable:
         return None, f"parameter 1 of {name} is not a function"
 
     callback_args = get_args(callback_annotation)
@@ -345,7 +335,19 @@ def context_arg(
     return ctx_type, ""
 
 
-def has_decorator(func: Callable) -> bool:
+def _context_func_type(ctx: Any, param: Any) -> Any:
+    return Callable[[ctx], param]
+
+
+def _context_ret_func_type(ctx: Any, ret: Any) -> Any:
+    return Callable[[ctx, ret], None]
+
+
+def _result_union(args: tuple[Any, ...]) -> bool:
+    return len(args) == 2 and (args[1] is DSError or args[1] is type(None))
+
+
+def _has_decorator(func: Callable) -> bool:
     source = inspect.getsource(func)
     source = textwrap.dedent(source)
     tree = ast.parse(source)
@@ -355,18 +357,3 @@ def has_decorator(func: Callable) -> bool:
         return len(fd.decorator_list) > 0
 
     return False
-
-
-def block_type(type_: Any) -> bool:
-    if type_ is type(None) or type_ is None:
-        return True
-
-    return inspect.isclass(type_) and type_.__name__.endswith("Block")
-
-
-def context_func_type(ctx: Any, param: Any) -> Any:
-    return Callable[[ctx], param]
-
-
-def context_ret_func_type(ctx: Any, ret: Any) -> Any:
-    return Callable[[ctx, ret], None]

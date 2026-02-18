@@ -121,6 +121,7 @@ func importMetadata(
 	}
 
 	scope := pkg.Types.Scope()
+
 	funcs, err := collectDirectives(pkg)
 	if err != nil {
 		return ImportMetadata{}, err
@@ -159,24 +160,6 @@ func collectImpureFuncs(
 	}
 }
 
-func nonBlockFuncMetadata(
-	name string,
-	sig *types.Signature,
-	funcType FuncType,
-) (string, FuncMetadata) {
-	args, ret, typeArg, errMsg := dupherFuncType(name, sig)
-	if errMsg != "" {
-		return name, FuncMetadata{Err: errMsg}
-	}
-
-	return name, FuncMetadata{
-		Args:     args,
-		Ret:      ret,
-		TypeArg:  typeArg,
-		FuncType: funcType,
-	}
-}
-
 func collectBlockFuncs(
 	scope *types.Scope,
 	funcs map[string]map[string]annotatedFunc,
@@ -209,6 +192,24 @@ func collectBlockFuncs(
 	}
 }
 
+func nonBlockFuncMetadata(
+	name string,
+	sig *types.Signature,
+	funcType FuncType,
+) (string, FuncMetadata) {
+	args, ret, typeArg, errMsg := dupherFuncType(name, sig)
+	if errMsg != "" {
+		return name, FuncMetadata{Err: errMsg}
+	}
+
+	return name, FuncMetadata{
+		Args:     args,
+		Ret:      ret,
+		TypeArg:  typeArg,
+		FuncType: funcType,
+	}
+}
+
 func blockFuncMetadata(
 	stubName string,
 	stubFunc *types.Func,
@@ -218,31 +219,12 @@ func blockFuncMetadata(
 ) (string, FuncMetadata) {
 	stubSig := stubFunc.Type().(*types.Signature)
 	implSig := implFunc.Type().(*types.Signature)
-	implParams := implSig.Params()
-	stubParams := stubSig.Params()
-
-	errMsg := blockReturn(implName, implSig)
-	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
-	}
 
 	if hasDirective(implName, funcs) {
 		return stubName, FuncMetadata{Err: fmt.Sprintf(
 			"impl function %s must not have a deepslate pragma",
 			implName,
 		)}
-	}
-
-	if implParams.Len() < 1 {
-		return stubName, FuncMetadata{Err: fmt.Sprintf(
-			"block function %s must have at least one parameter",
-			implName,
-		)}
-	}
-
-	errMsg = lineInt(implName, implParams.At(0))
-	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
 	}
 
 	args, ret, typeArg, errMsg := dupherFuncType(
@@ -257,23 +239,23 @@ func blockFuncMetadata(
 		return stubName, FuncMetadata{Err: errMsg}
 	}
 
-	errMsg = blockFuncSig(
-		stubName, implName, stubSig, implParams, stubParams, ctxType, ret,
+	errMsg = blockFuncParams(
+		stubName, implName, stubSig, implSig, ctxType, ret,
 	)
 	if errMsg != "" {
 		return stubName, FuncMetadata{Err: errMsg}
 	}
 
-	if typeArg != "" {
-		expected := stubSig.TypeParams().At(0).String()
-		actual := implSig.TypeParams().At(0).String()
+	errMsg = blockFuncTypeParams(
+		stubName, implName, stubSig, implSig,
+	)
+	if errMsg != "" {
+		return stubName, FuncMetadata{Err: errMsg}
+	}
 
-		if expected != actual {
-			return stubName, FuncMetadata{Err: fmt.Sprintf(
-				"type parameter of %s does not match stub %s",
-				implName, stubName,
-			)}
-		}
+	errMsg = blockFuncReturn(implName, implSig)
+	if errMsg != "" {
+		return stubName, FuncMetadata{Err: errMsg}
 	}
 
 	return stubName, FuncMetadata{
@@ -285,21 +267,28 @@ func blockFuncMetadata(
 	}
 }
 
-func blockFuncSig(
+func blockFuncParams(
 	stubName string,
 	implName string,
 	stubSig *types.Signature,
-	implParams *types.Tuple,
-	stubParams *types.Tuple,
+	implSig *types.Signature,
 	ctxType types.Type,
 	ret []string,
 ) string {
+	implParams := implSig.Params()
+	stubParams := stubSig.Params()
+
 	expectedLen := blockFuncParamLen(stubParams, ret)
 	if implParams.Len() != expectedLen {
 		return fmt.Sprintf(
 			"parameter count %d of %s does not match stub %s",
 			implParams.Len(), implName, stubName,
 		)
+	}
+
+	errMsg := lineInt(implName, implParams.At(0))
+	if errMsg != "" {
+		return errMsg
 	}
 
 	for i := 0; i < stubParams.Len(); i++ {
@@ -329,6 +318,37 @@ func blockFuncSig(
 	return ""
 }
 
+func blockFuncTypeParams(
+	stubName string,
+	implName string,
+	stubSig *types.Signature,
+	implSig *types.Signature,
+) string {
+	implTypeParams := implSig.TypeParams()
+	stubTypeParams := stubSig.TypeParams()
+
+	if implTypeParams.Len() != stubTypeParams.Len() {
+		return fmt.Sprintf(
+			"number of type parameters of %s does not match stub %s",
+			implName, stubName,
+		)
+	}
+
+	for i := 0; i < stubTypeParams.Len(); i++ {
+		expected := stubTypeParams.At(i).String()
+		actual := implTypeParams.At(i).String()
+
+		if expected != actual {
+			return fmt.Sprintf(
+				"type parameter of %s does not match stub %s",
+				implName, stubName,
+			)
+		}
+	}
+
+	return ""
+}
+
 func blockFuncParamLen(
 	stubParams *types.Tuple,
 	ret []string,
@@ -344,12 +364,12 @@ func dupherFuncType(
 	name string,
 	sig *types.Signature,
 ) ([]string, []string, string, string) {
-	args, errMsg := dupherTupleType(sig.Params(), 0)
+	args, errMsg := dupherTypes(sig.Params(), 0, true)
 	if errMsg != "" {
 		return nil, nil, "", errMsg
 	}
 
-	ret, errMsg := dupherTupleType(sig.Results(), 0)
+	ret, errMsg := dupherTypes(sig.Results(), 0, false)
 	if errMsg != "" {
 		return nil, nil, "", errMsg
 	}
@@ -362,14 +382,35 @@ func dupherFuncType(
 	return args, ret, typeArg, ""
 }
 
-func dupherTupleType(
+func dupherTypeParam(
+	name string,
+	sig *types.Signature,
+) (string, string) {
+	typeParams := sig.TypeParams()
+
+	if typeParams == nil || typeParams.Len() == 0 {
+		return "", ""
+	}
+
+	if typeParams.Len() > 1 {
+		return "", fmt.Sprintf(
+			"function %s must have at most one type parameter",
+			name,
+		)
+	}
+
+	return typeParams.At(0).Obj().Name(), ""
+}
+
+func dupherTypes(
 	tuple *types.Tuple,
 	start int,
+	allowAny bool,
 ) ([]string, string) {
 	var result []string
 
 	for i := start; i < tuple.Len(); i++ {
-		typ, errMsg := dupherType(tuple.At(i).Type())
+		typ, errMsg := dupherType(tuple.At(i).Type(), allowAny)
 		if errMsg != "" {
 			return nil, errMsg
 		}
@@ -380,7 +421,7 @@ func dupherTupleType(
 	return result, ""
 }
 
-func dupherType(t types.Type) (string, string) {
+func dupherType(t types.Type, allowAny bool) (string, string) {
 	t = types.Unalias(t)
 
 	switch typ := t.(type) {
@@ -394,7 +435,7 @@ func dupherType(t types.Type) (string, string) {
 		return typ.Name(), ""
 
 	case *types.Slice:
-		elem, errMsg := dupherType(typ.Elem())
+		elem, errMsg := dupherType(typ.Elem(), allowAny)
 		if errMsg != "" {
 			return "", errMsg
 		}
@@ -402,12 +443,12 @@ func dupherType(t types.Type) (string, string) {
 		return "[]" + elem, ""
 
 	case *types.Map:
-		key, errMsg := dupherType(typ.Key())
+		key, errMsg := dupherType(typ.Key(), allowAny)
 		if errMsg != "" {
 			return "", errMsg
 		}
 
-		val, errMsg := dupherType(typ.Elem())
+		val, errMsg := dupherType(typ.Elem(), allowAny)
 		if errMsg != "" {
 			return "", errMsg
 		}
@@ -444,6 +485,10 @@ func dupherType(t types.Type) (string, string) {
 			)
 		}
 
+		if !allowAny {
+			return "", "unexpected type any"
+		}
+
 		return "any", ""
 
 	case *types.TypeParam:
@@ -456,26 +501,6 @@ func dupherType(t types.Type) (string, string) {
 	}
 }
 
-func dupherTypeParam(
-	name string,
-	sig *types.Signature,
-) (string, string) {
-	typeParams := sig.TypeParams()
-
-	if typeParams == nil || typeParams.Len() == 0 {
-		return "", ""
-	}
-
-	if typeParams.Len() > 1 {
-		return "", fmt.Sprintf(
-			"function %s must have at most one type parameter",
-			name,
-		)
-	}
-
-	return typeParams.At(0).Obj().Name(), ""
-}
-
 func lineInt(name string, type_ *types.Var) string {
 	basicType, ok := type_.Type().(*types.Basic)
 	if ok && basicType.Kind() == types.Int && type_.Name() == "line" {
@@ -485,7 +510,7 @@ func lineInt(name string, type_ *types.Var) string {
 	return fmt.Sprintf("first parameter of %s must be 'line int'", name)
 }
 
-func blockReturn(name string, sig *types.Signature) string {
+func blockFuncReturn(name string, sig *types.Signature) string {
 	results := sig.Results()
 
 	if results.Len() != 1 {

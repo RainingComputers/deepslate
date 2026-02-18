@@ -36,10 +36,6 @@ func sliceType(elemType string) string {
 	return fmt.Sprintf("[]%s", elemType)
 }
 
-func tupleType(types []string) string {
-	return strings.Join(types, ",")
-}
-
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("((%s) %s (%s))", left, op, right)
 }

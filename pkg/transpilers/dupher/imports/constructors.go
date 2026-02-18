@@ -18,16 +18,16 @@ func contextFuncType(
 func contextRetFuncType(
 	ctx types.Type, results *types.Tuple,
 ) *types.Signature {
-	vars := make([]*types.Var, results.Len()+1)
+	params := make([]*types.Var, results.Len()+1)
 
-	vars[0] = types.NewVar(0, nil, "", ctx)
+	params[0] = types.NewVar(0, nil, "", ctx)
 	for i := 0; i < results.Len(); i++ {
-		vars[i+1] = types.NewVar(0, nil, "", coerceErrorType(results.At(i).Type()))
+		params[i+1] = types.NewVar(0, nil, "", coerceErrorType(results.At(i).Type()))
 	}
 
 	return types.NewSignatureType(
 		nil, nil, nil,
-		types.NewTuple(vars...),
+		types.NewTuple(params...),
 		nil,
 		false,
 	)

@@ -512,7 +512,7 @@ func TestTranspileErrors(t *testing.T) {
         y: int = i
     return 0
 `,
-			expectedError: "for loop requires list type, got int",
+			expectedError: "type int cannot be used for range",
 		},
 		{
 			name: "match case type mismatch",
@@ -522,7 +522,7 @@ func TestTranspileErrors(t *testing.T) {
             result: int = 1
     return 0
 `,
-			expectedError: "type str for case does not match type int on match expression",
+			expectedError: "type str for case does not match type int on switch tag",
 		},
 		{
 			name: "return without value in function with return type",

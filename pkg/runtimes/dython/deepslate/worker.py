@@ -6,8 +6,9 @@ import msgpack
 
 from deepslate import libdpsl
 from deepslate.blocks import ProgramBlock
-from deepslate.platform import Context, Event
-from deepslate.serialize import (
+from deepslate.types import (
+    Context,
+    Event,
     ser_ctx,
     ser_events,
     deser_notification,

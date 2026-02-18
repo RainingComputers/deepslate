@@ -1,9 +1,9 @@
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 
-from deepslate.decorators import block
+from deepslate.blocks import SyncBlock
+from deepslate.imports import block, pure
 from deepslate.errors import DSError
-from deepslate.platform import Context
-from deepslate.serialize import FuncType
+from deepslate.types import Context, FuncType
 
 
 def test_block_function_must_have_at_least_one_parameter() -> None:
@@ -14,26 +14,28 @@ def test_block_function_must_have_at_least_one_parameter() -> None:
     def stub() -> None:
         pass
 
-    assert "block function bad_impl must have at least one parameter" in stub.metadata.err
+    assert (
+        "block function bad_impl must have at least two parameters" in stub.metadata.err
+    )
 
 
 def test_first_parameter_must_be_line_int() -> None:
-    def bad_impl(ctx: str) -> None:
+    def bad_impl(ctx: str, arg: Callable[[Context], str]) -> None:
         pass
 
     @block(bad_impl)
-    def stub() -> None:
+    def stub(x: str) -> None:
         pass
 
     assert "first parameter of bad_impl must be 'line int'" in stub.metadata.err
 
 
 def test_first_parameter_line_must_be_of_type_int() -> None:
-    def bad_impl(line: str) -> None:
+    def bad_impl(line: str, arg: Callable[[Context], str]) -> None:
         pass
 
     @block(bad_impl)
-    def stub() -> None:
+    def stub(x: str) -> None:
         pass
 
     assert "first parameter of bad_impl must be 'line int'" in stub.metadata.err
@@ -230,6 +232,22 @@ def test_callback_first_parameter_must_be_context() -> None:
     assert "first parameter of bad_impl must be Context" in stub.metadata.err
 
 
+def test_type_parameter_count_mismatch() -> None:
+    def impl(
+        line: int,
+        arg: Callable[[Context], bytes],
+    ) -> SyncBlock:
+        raise NotImplementedError
+
+    @block(impl)
+    def stub[T](x: bytes) -> None:
+        pass
+
+    assert (
+        "number of type parameters of impl does not match stub stub" in stub.metadata.err
+    )
+
+
 def test_type_parameter_mismatch() -> None:
     def impl[U](
         line: int,
@@ -244,13 +262,23 @@ def test_type_parameter_mismatch() -> None:
     assert "type parameter of impl does not match stub stub" in stub.metadata.err
 
 
+def test_unsupported_type_param_syntax() -> None:
+    T = TypeVar("T")
+
+    @pure
+    def stub(x: T) -> None:  # type: ignore[type-var]
+        pass
+
+    assert "unsupported type param syntax" in stub.metadata.err
+
+
 def test_valid_block_passes() -> None:
     def impl(
         line: int,
         arg: Callable[[Context], str],
         ret_fn: Callable[[Context, str], None],
-    ) -> None:
-        pass
+    ) -> SyncBlock:
+        raise NotImplementedError
 
     @block(impl)
     def stub(x: str) -> str:
@@ -265,15 +293,15 @@ def test_valid_block_passes() -> None:
 
 
 def test_valid_block_with_type_param() -> None:
-    def impl(
+    def impl[T](
         line: int,
         data: Callable[[Context], bytes],
-        ret_fn: Callable[[Context, int | DSError], None],
-    ) -> None:
-        pass
+        ret_fn: Callable[[Context, T | DSError], None],
+    ) -> SyncBlock:
+        raise NotImplementedError
 
     @block(impl)
-    def stub[T](x: bytes) -> T:  # type: ignore[type-var]
+    def stub[T](x: bytes) -> T | DSError:  # type: ignore[type-var]
         raise NotImplementedError
 
     meta = stub.metadata

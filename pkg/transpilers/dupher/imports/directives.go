@@ -15,7 +15,9 @@ type annotatedFunc struct {
 	fn   *types.Func
 }
 
-func collectDirectives(pkg *packages.Package) (map[string]map[string]annotatedFunc, error) {
+func collectDirectives(
+	pkg *packages.Package,
+) (map[string]map[string]annotatedFunc, error) {
 	funcsByName := make(map[string]*types.Func)
 	for _, obj := range pkg.TypesInfo.Defs {
 		fn, ok := obj.(*types.Func)

@@ -17,7 +17,7 @@ from deepslate.blocks import (
     body_labeled,
     await_block,
 )
-from deepslate.platform import TimerEvent, TimerEventNotify
+from deepslate.types import TimerEvent, TimerEventNotify
 from deepslate.prelude import sleep_impl
 from deepslate.errors import DSError
 

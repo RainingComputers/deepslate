@@ -12,7 +12,7 @@ import requests as http_requests
 from testcontainers.postgres import PostgresContainer
 
 from deepslate import libdpsl
-from deepslate.platform import Context, EventNotify
+from deepslate.types import Context, EventNotify
 from deepslate.isolate import Isolate, new_isolate
 from deepslate.errors import IsolateError
 from deepslate.compiler import compile, Branch, Jump

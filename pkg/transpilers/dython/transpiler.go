@@ -76,9 +76,7 @@ func funcDecl(
 			return "", err
 		}
 
-		if retType != "None" {
-			ctx.retType = retType
-		}
+		ctx.retType = retType
 	}
 
 	bodyNodeStr, err := block(ctx, node.Body, 2)
@@ -240,7 +238,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 	default:
 		return &transpilers.TranspileError{
-			Message: fmt.Sprintf("unexpected statement type: %T", node),
+			Message: "unexpected StmtNode type",
 			Node:    node,
 		}
 	}
@@ -428,7 +426,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		if !typesMatch(tagType, caseExprType) {
 			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
-					"type %s for case does not match type %s on match expression",
+					"type %s for case does not match type %s on switch tag",
 					caseExprType,
 					tagType,
 				),
@@ -472,7 +470,7 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 
 	if !strings.HasPrefix(rangeExprType, "list[") {
 		return &transpilers.TranspileError{
-			Message: fmt.Sprintf("for loop requires list type, got %s", rangeExprType),
+			Message: fmt.Sprintf("type %s cannot be used for range", rangeExprType),
 			Node:    &node,
 		}
 	}
@@ -648,7 +646,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 		return "False", "bool", nil
 	default:
 		return "", "", &transpilers.TranspileError{
-			Message: "unexpected literal type",
+			Message: "unexpected BasicLitNode type",
 			Node:    &node,
 		}
 	}

@@ -147,17 +147,10 @@ func type_(node TypeNode) (string, error) {
 
 		return sliceType(elemType), nil
 	case *TupleTypeNode:
-		var types []string
-		for _, t := range typeNode.Types {
-			typ, err := type_(t)
-			if err != nil {
-				return "", err
-			}
-
-			types = append(types, typ)
+		return "", &transpilers.TranspileError{
+			Message: "tuple type not expected",
+			Node:    node,
 		}
-
-		return tupleType(types), nil
 	case *UserTypeNode:
 		return typeNode.Name, nil
 	case nil:

@@ -1,20 +1,95 @@
 from enum import IntEnum
-from typing import Any, Optional
+from typing import Protocol, Any, Optional
 from dataclasses import dataclass, field
+import uuid
+import time
 
 import msgpack
 
 from deepslate.errors import DSError
-from deepslate.platform import (
-    Context,
-    Event,
-    EventNotify,
-    HttpRequestEvent,
-    HttpListenEvent,
-    HttpListenEventNotify,
-    TimerEvent,
-    TimerEventNotify,
-)
+
+
+@dataclass
+class Context:
+    vars: dict[str, Any] = field(default_factory=dict)
+
+    def set_var(self, name: str, value: Any) -> None:
+        self.vars[name] = value
+
+    def get_var(self, name: str) -> Any:
+        return self.vars.get(name)
+
+    def gen_key(self) -> str:
+        return str(uuid.uuid4())
+
+    def millis_now(self) -> int:
+        return int(time.time() * 1000)
+
+
+class Event(Protocol):
+    def key(self) -> str: ...
+
+
+@dataclass
+class HttpRequestEvent:
+    method: str
+    url: str
+    headers: dict[str, str] | None
+    data: bytes | None
+
+    def key(self) -> str:
+        return self.url
+
+
+@dataclass
+class HttpListenEvent:
+    method: str
+    url: str
+
+    def key(self) -> str:
+        return self.url
+
+
+@dataclass
+class TimerEvent:
+    id: str
+    expire: int
+
+    def key(self) -> str:
+        return self.id
+
+
+class EventNotify(Protocol):
+    def target(self) -> int: ...
+
+    def index(self) -> int: ...
+
+
+@dataclass
+class HttpListenEventNotify:
+    targ: int
+    idx: int
+    response: bytes
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class TimerEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
 
 
 @dataclass
@@ -41,26 +116,13 @@ class EventUnion:
 
 @dataclass
 class EventNotifyUnion:
-    type: str = ""
-    targ: int = 0
-    idx: int = 0
-    url: str = ""
-    id: str = ""
-    response: bytes = b""
-    err: str = ""
-
-
-@dataclass
-class NotificationUnion:
-    ack_id: int = 0
-    id: int = 0
-    pc: int = 0
-    line: int = 0
-    tick: int = 0
-    program: str = ""
-    arrival: int = 0
-    ctx: bytes = b""
-    notify: EventNotifyUnion | None = None
+    type: str
+    targ: int
+    idx: int
+    url: str
+    id: str
+    response: bytes
+    err: str
 
 
 def _inter_context(vars_: dict[str, Any]) -> NormContext:

@@ -8,9 +8,9 @@ from deepslate.blocks import (
     await_block,
     sync,
 )
-from deepslate.decorators import block
+from deepslate.imports import block
 from deepslate.errors import DSError
-from deepslate.platform import (
+from deepslate.types import (
     Context,
     Event,
     EventNotify,
@@ -153,10 +153,10 @@ def json_marshal(value: Any) -> bytes | DSError:
     )
 
 
-def json_unmarshal_impl(
+def json_unmarshal_impl[T](
     line: int,
     data: Callable[[Context], bytes],
-    ret_fn: Callable[[Context, Any | DSError], None],
+    ret_fn: Callable[[Context, T | DSError], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         bytes_data = data(ctx)
@@ -170,7 +170,7 @@ def json_unmarshal_impl(
 
 
 @block(json_unmarshal_impl)
-def json_unmarshal[T](serialized: bytes) -> T:  # type: ignore[type-var]
+def json_unmarshal[T](serialized: bytes) -> T | DSError:  # type: ignore[type-var]
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"
     )
