@@ -198,6 +198,10 @@ def _block_func_param_len(stub_params: list[inspect.Parameter], ret: str) -> int
 def _dython_func_type(name: str, func: Callable) -> tuple[list[str], str, str, str]:
     sig = inspect.signature(func)
 
+    err = _func_no_star_params(name, sig)
+    if err:
+        return [], "", "", err
+
     params = [param.annotation for param in sig.parameters.values()]
     args, err = _dython_types(params, 0)
     if err:
@@ -289,6 +293,17 @@ def _dython_type(annotation: Any, allow_any: bool = True) -> tuple[str, str]:
     return "", f"unsupported type {annotation}"
 
 
+def _func_no_star_params(name: str, sig: inspect.Signature) -> str:
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_POSITIONAL:
+            return f"function {name} must not have *args"
+
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return f"function {name} must not have **kwargs"
+
+    return ""
+
+
 def _line_int(name: str, param: inspect.Parameter) -> str:
     if param.name == "line" and param.annotation is int:
         return ""
@@ -324,7 +339,13 @@ def _context_arg(name: str, func: Callable) -> tuple[Any, str]:
 
     callback_args = get_args(callback_annotation)
 
-    if len(callback_args) < 2 or len(callback_args[0]) < 1:
+    if len(callback_args) < 2:
+        return None, f"parameter 1 of {name} must have at least one parameter"
+
+    if callback_args[0] is Ellipsis or not isinstance(callback_args[0], list):
+        return None, f"parameter 1 of {name} must not use Callable[..., T] syntax"
+
+    if len(callback_args[0]) < 1:
         return None, f"parameter 1 of {name} must have at least one parameter"
 
     ctx_type = callback_args[0][0]

@@ -272,6 +272,22 @@ def test_unsupported_type_param_syntax() -> None:
     assert "unsupported type param syntax" in stub.metadata.err
 
 
+def test_func_no_star_args() -> None:
+    @pure
+    def stub(*args: str) -> None:
+        pass
+
+    assert "must not have *args" in stub.metadata.err
+
+
+def test_func_no_star_kwargs() -> None:
+    @pure
+    def stub(**kwargs: str) -> None:
+        pass
+
+    assert "must not have **kwargs" in stub.metadata.err
+
+
 def test_valid_block_passes() -> None:
     def impl(
         line: int,

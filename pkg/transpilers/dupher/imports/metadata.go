@@ -364,6 +364,11 @@ func dupherFuncType(
 	name string,
 	sig *types.Signature,
 ) ([]string, []string, string, string) {
+	errMsg := funcNoVariadic(name, sig)
+	if errMsg != "" {
+		return nil, nil, "", errMsg
+	}
+
 	args, errMsg := dupherTypes(sig.Params(), 0, true)
 	if errMsg != "" {
 		return nil, nil, "", errMsg
@@ -499,6 +504,16 @@ func dupherType(t types.Type, allowAny bool) (string, string) {
 			"unsupported type %s", t.String(),
 		)
 	}
+}
+
+func funcNoVariadic(name string, sig *types.Signature) string {
+	if sig.Variadic() {
+		return fmt.Sprintf(
+			"function %s must not have variadic parameters", name,
+		)
+	}
+
+	return ""
 }
 
 func lineInt(name string, type_ *types.Var) string {
