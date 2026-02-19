@@ -254,6 +254,8 @@ func (p *Parser) parseType() (TypeNode, error) {
 	switch p.peek() {
 	case CHAN:
 		return p.parseChanType()
+	case MAP:
+		return p.parseMapType()
 	case OPEN_SQUARE:
 		return p.parseSliceType()
 	case OPEN_PAREN:
@@ -324,6 +326,39 @@ func (p *Parser) parseChanType() (TypeNode, error) {
 
 	return &ChanTypeNode{
 		Elem:     elem,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseMapType() (TypeNode, error) {
+	pos, line, col := p.loc()
+	p.next()
+
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	key, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	value, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	return &MapTypeNode{
+		Key:      key,
+		Value:    value,
 		Position: pos,
 		Line:     line,
 		Col:      col,
@@ -1412,6 +1447,9 @@ func (p *Parser) parsePrimaryExpr() (ExprNode, error) {
 	case MAKE:
 		return p.parseMakeExpr()
 
+	case MAP:
+		return p.parseMapLiteral()
+
 	case OPEN_SQUARE:
 		return p.parseSliceLiteral()
 
@@ -1654,6 +1692,110 @@ func (p *Parser) parseSliceLiteral() (ExprNode, error) {
 		Line:     line,
 		Col:      col,
 	}, nil
+}
+
+func (p *Parser) parseMapLiteral() (ExprNode, error) {
+	pos, line, col := p.loc()
+
+	p.next()
+
+	err := p.expect(OPEN_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	keyType, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
+	}
+
+	valueType, err := p.parseType()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(OPEN_CURLY)
+	if err != nil {
+		return nil, err
+	}
+
+	keys, values, err := p.parseKVList()
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_CURLY)
+	if err != nil {
+		return nil, err
+	}
+
+	return &MapLiteralNode{
+		KeyType:   keyType,
+		ValueType: valueType,
+		Keys:      keys,
+		Values:    values,
+		Position:  pos,
+		Line:      line,
+		Col:       col,
+	}, nil
+}
+
+func (p *Parser) parseKVList() ([]ExprNode, []ExprNode, error) {
+	if p.peek() == CLOSE_CURLY {
+		return nil, nil, nil
+	}
+
+	var keys []ExprNode
+	var values []ExprNode
+
+	key, err := p.parseExpr()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	err = p.expect(COLON)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	value, err := p.parseExpr()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	keys = append(keys, key)
+	values = append(values, value)
+
+	for p.consume(COMMA) {
+		if p.peek() == CLOSE_CURLY {
+			break
+		}
+
+		key, err := p.parseExpr()
+		if err != nil {
+			return nil, nil, err
+		}
+
+		err = p.expect(COLON)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		value, err := p.parseExpr()
+		if err != nil {
+			return nil, nil, err
+		}
+
+		keys = append(keys, key)
+		values = append(values, value)
+	}
+
+	return keys, values, nil
 }
 
 func (p *Parser) parseElemList() ([]ExprNode, error) {

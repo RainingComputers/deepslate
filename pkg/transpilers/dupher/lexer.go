@@ -215,6 +215,8 @@ func keywordTokenKind(text string) TokenKind {
 		return CHAN
 	case "make":
 		return MAKE
+	case "map":
+		return MAP
 	case "true":
 		return TRUE
 	case "false":

@@ -32,11 +32,13 @@ const (
 	BYTES
 	DSERROR
 	LIST
+	DICT
 	QUEUE
 	IDENT
 	INT_LIT
 	FLOAT_LIT
 	STRING_LIT
+	BYTES_LIT
 	COLON
 	ARROW
 	COMMA
@@ -66,6 +68,8 @@ const (
 	WITH
 	AS
 	LOCK
+	OPEN_CURLY
+	CLOSE_CURLY
 )
 
 type Token struct {
@@ -135,6 +139,8 @@ func tokenKindString(kind TokenKind) string {
 		return "DSError"
 	case LIST:
 		return "list"
+	case DICT:
+		return "dict"
 	case QUEUE:
 		return "Queue"
 	case IDENT:
@@ -145,6 +151,8 @@ func tokenKindString(kind TokenKind) string {
 		return "FLOAT_LIT"
 	case STRING_LIT:
 		return "STRING_LIT"
+	case BYTES_LIT:
+		return "BYTES_LIT"
 	case COLON:
 		return ":"
 	case ARROW:
@@ -203,6 +211,10 @@ func tokenKindString(kind TokenKind) string {
 		return "as"
 	case LOCK:
 		return "Lock"
+	case OPEN_CURLY:
+		return "{"
+	case CLOSE_CURLY:
+		return "}"
 	default:
 		return "UNKNOWN"
 	}
@@ -258,6 +270,8 @@ func keywordTokenKind(word string) TokenKind {
 		return DSERROR
 	case "list":
 		return LIST
+	case "dict":
+		return DICT
 	case "Queue":
 		return QUEUE
 	case "enumerate":

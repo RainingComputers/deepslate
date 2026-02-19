@@ -109,6 +109,19 @@ func (s SliceTypeNode) Loc() (int, int, int) {
 }
 func (s SliceTypeNode) typeNode() {}
 
+type MapTypeNode struct {
+	Key      TypeNode
+	Value    TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (m MapTypeNode) Loc() (int, int, int) {
+	return m.Position, m.Line, m.Col
+}
+func (m MapTypeNode) typeNode() {}
+
 type UserTypeNode struct {
 	Name     string
 	Position int
@@ -589,3 +602,18 @@ func (s SliceLiteralNode) Loc() (int, int, int) {
 	return s.Position, s.Line, s.Col
 }
 func (s SliceLiteralNode) exprNode() {}
+
+type MapLiteralNode struct {
+	KeyType  TypeNode
+	ValueType TypeNode
+	Keys     []ExprNode
+	Values   []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (m MapLiteralNode) Loc() (int, int, int) {
+	return m.Position, m.Line, m.Col
+}
+func (m MapLiteralNode) exprNode() {}

@@ -111,7 +111,7 @@ def effect_functions() -> ds.ProgramBlock:
     bytes_data: bytes | DSError
     bytes_data = json_marshal(data)
     _ = bytes_data
-    numbers: list[int]
+    numbers: list[int] | DSError
     if isinstance(bytes_data, bytes):
         numbers = json_unmarshal[list[int]](bytes_data)
     _ = numbers
@@ -124,10 +124,10 @@ def json_operations() -> ds.ProgramBlock:
         json_marshal.impl(4, lambda ctx: ctx.get_var("data"), lambda ctx, value: (ctx.set_var("__return_34_0__", (value)))),
         ds.sync(4, lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__return_34_0__")))),
         ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("bytes_data")))),
-        ds.sync(6, lambda ctx: ctx.set_var("numbers", (None))),
-        ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data"), bytes), ds.body(57,
-            json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value: (ctx.set_var("__return_62_0__", (value)))),
-            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_62_0__"))))), ds.body(7, ds.pass_block(7))),
+        ds.sync(6, lambda ctx: ctx.set_var("numbers", ([]))),
+        ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data"), bytes), ds.body(59,
+            json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data"), lambda ctx, value: (ctx.set_var("__return_64_0__", (value)))),
+            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_64_0__"))))), ds.body(7, ds.pass_block(7))),
         ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers"))))), <input>)
 `,
 		},
@@ -407,6 +407,56 @@ def nested_range_loops() -> ds.ProgramBlock:
 `,
 		},
 		{
+			name: "dict literal",
+			input: `async def dict_literals() -> None:
+    _ = {"a": 1, "b": 2}
+    _ = {}
+`,
+			want: `from deepslate import blocks as ds
+def dict_literals() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("_", ({"a": 1, "b": 2}))),
+        ds.sync(3, lambda ctx: ctx.set_var("_", ({})))), <input>)
+`,
+		},
+		{
+			name: "dict var decl zero value",
+			input: `async def dict_var_decl() -> None:
+    x: dict[str, int]
+    _ = x
+`,
+			want: `from deepslate import blocks as ds
+def dict_var_decl() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("x", ({}))),
+        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("x"))))), <input>)
+`,
+		},
+		{
+			name: "for range over dict",
+			input: `async def for_over_dict() -> int:
+    d: dict[int, int] = {1: 10, 2: 20}
+    sum: int = 0
+    for i in d:
+        sum = sum + i
+    return sum
+`,
+			want: `from deepslate import blocks as ds
+def for_over_dict() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("d", ({1: 10, 2: 20}))),
+        ds.sync(3, lambda ctx: ctx.set_var("sum", (0))),
+        ds.body(4,
+            ds.sync(4, lambda ctx: ctx.set_var("i", (0))),
+            ds.body_labeled(4, "__label_36__",
+                ds.if_(4, lambda ctx: (ctx.get_var("i") < len(ctx.get_var("d"))), ds.body(4,
+                    ds.sync(5, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum")) + (ctx.get_var("i"))))),
+                    ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i") + 1)))),
+                    ds.goto(4, "__label_36__")), ds.body(4, ds.pass_block(4))))),
+        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum"))))), <input>)
+`,
+		},
+		{
 			name: "return without expression",
 			input: `async def void_return() -> None:
     x: int = 10
@@ -530,6 +580,22 @@ func TestTranspileErrors(t *testing.T) {
     return
 `,
 			expectedError: "return without value in function with return type int",
+		},
+		{
+			name: "dict literal key type mismatch",
+			input: `async def test() -> None:
+    x: dict[str, int] = {"a": 1, 2: 3}
+    _ = x
+`,
+			expectedError: "type int on key does not match dict key type str",
+		},
+		{
+			name: "dict literal value type mismatch",
+			input: `async def test() -> None:
+    x: dict[str, int] = {"a": 1, "b": "hello"}
+    _ = x
+`,
+			expectedError: "type str on value does not match dict value type int",
 		},
 	}
 

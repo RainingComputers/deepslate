@@ -365,7 +365,7 @@ def _context_ret_func_type(ctx: Any, ret: Any) -> Any:
 
 
 def _result_union(args: tuple[Any, ...]) -> bool:
-    return len(args) == 2 and (args[1] is DSError or args[1] is type(None))
+    return len(args) == 2 and args[1] is DSError
 
 
 def _has_decorator(func: Callable) -> bool:

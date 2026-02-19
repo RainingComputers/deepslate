@@ -43,6 +43,26 @@ func listType(elemType string) string {
 	return fmt.Sprintf("list[%s]", elemType)
 }
 
+func dictType(keyType, valType string) string {
+	return fmt.Sprintf("dict[%s,%s]", keyType, valType)
+}
+
+func dict(entries []string) string {
+	return "{" + strings.Join(entries, ", ") + "}"
+}
+
+func emptyDict() string {
+	return "{}"
+}
+
+func isList(typ string) bool {
+	return strings.HasPrefix(typ, "list[")
+}
+
+func isDict(typ string) bool {
+	return strings.HasPrefix(typ, "dict[")
+}
+
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("(%s) %s (%s)", left, op, right)
 }
@@ -65,6 +85,10 @@ func lenCompare(counter, array string) string {
 
 func stringLit(value string) string {
 	return fmt.Sprintf("\"%s\"", value)
+}
+
+func bytesLit(value string) string {
+	return fmt.Sprintf("b\"%s\"", value)
 }
 
 func list(elems []string) string {
@@ -159,8 +183,41 @@ func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
 }
 
+func rangeElemType(node ForStmtNode, type_ string) (string, error) {
+	switch {
+	case isList(type_):
+		return type_[5 : len(type_)-1], nil
+
+	case isDict(type_):
+		inner := type_[5 : len(type_)-1]
+		key, _, found := strings.Cut(inner, ",")
+		if !found {
+			return inner, nil
+		}
+
+		return key, nil
+	}
+
+	return "", &transpilers.TranspileError{
+		Message: fmt.Sprintf("type %s cannot be used for range", type_),
+		Node:    &node,
+	}
+}
+
 func notSameType(lhs string, rhs string) bool {
-	return lhs != "None" && rhs != "any" && lhs != rhs
+	if lhs == rhs || rhs == "any" {
+		return false
+	}
+
+	if lhs == "list" && isList(rhs) {
+		return false
+	}
+
+	if lhs == "dict" && isDict(rhs) {
+		return false
+	}
+
+	return true
 }
 
 func argsList(

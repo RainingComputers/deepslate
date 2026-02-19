@@ -53,6 +53,7 @@
     "mypy",
     "nctx",
     "nextval",
+    "Nilable",
     "Normalise",
     "ORDINALITY",
     "packb",

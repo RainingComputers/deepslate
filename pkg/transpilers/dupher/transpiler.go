@@ -146,6 +146,18 @@ func type_(node TypeNode) (string, error) {
 		}
 
 		return sliceType(elemType), nil
+	case *MapTypeNode:
+		keyType, err := type_(typeNode.Key)
+		if err != nil {
+			return "", err
+		}
+
+		valType, err := type_(typeNode.Value)
+		if err != nil {
+			return "", err
+		}
+
+		return mapType(keyType, valType), nil
 	case *TupleTypeNode:
 		return "", &transpilers.TranspileError{
 			Message: "tuple type not expected",
@@ -161,18 +173,6 @@ func type_(node TypeNode) (string, error) {
 			Node:    node,
 		}
 	}
-}
-
-func typesMatch(expected, actual string) bool {
-	if expected == actual {
-		return true
-	}
-
-	if actual == "nil" && strings.HasPrefix(expected, "*") {
-		return true
-	}
-
-	return false
 }
 
 func block(ctx *transpileContext, node BlockNode, depth int) (string, error) {
@@ -324,7 +324,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		return err
 	}
 
-	if !typesMatch(varType, initType) {
+	if notSameType(initType, varType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -482,7 +482,7 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 		return err
 	}
 
-	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
+	if ctx.retType != "" && notSameType(retType, ctx.retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -512,7 +512,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 	}
 
 	retType := strings.Join(retTypes, ",")
-	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
+	if ctx.retType != "" && notSameType(retType, ctx.retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -786,17 +786,6 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	return nil
 }
 
-func rangeElemType(node ForStmtNode, type_ string) (string, error) {
-	if strings.HasPrefix(type_, "[]") {
-		return type_[2:], nil
-	} else {
-		return "", &transpilers.TranspileError{
-			Message: fmt.Sprintf("type %s cannot be used for range", type_),
-			Node:    &node,
-		}
-	}
-}
-
 func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	switch exprNode := node.(type) {
 	case *IdentNode:
@@ -821,6 +810,8 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 		}
 	case *SliceLiteralNode:
 		return sliceLiteral(ctx, *exprNode)
+	case *MapLiteralNode:
+		return mapLiteral(ctx, *exprNode)
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected ExprNode type",
@@ -1099,7 +1090,7 @@ func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string,
 			return "", "", err
 		}
 
-		if !typesMatch(elemType, elemExprType) {
+		if notSameType(elemExprType, elemType) {
 			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s on element does not match slice type %s",
@@ -1120,4 +1111,66 @@ func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string,
 	result += "}"
 
 	return result, sliceType, nil
+}
+
+func mapLiteral(ctx *transpileContext, node MapLiteralNode) (string, string, error) {
+	keyType, err := type_(node.KeyType)
+	if err != nil {
+		return "", "", err
+	}
+
+	valType, err := type_(node.ValueType)
+	if err != nil {
+		return "", "", err
+	}
+
+	mapType := mapType(keyType, valType)
+
+	result := mapLitPrefix(keyType, valType)
+
+	for idx := range node.Keys {
+		keyNodeStr, keyExprType, err := expr(ctx, node.Keys[idx])
+		if err != nil {
+			return "", "", err
+		}
+
+		if notSameType(keyExprType, keyType) {
+			return "", "", &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"type %s on key does not match map key type %s",
+					keyExprType,
+					keyType,
+				),
+				Node: &node,
+			}
+		}
+
+		valNodeStr, valExprType, err := expr(ctx, node.Values[idx])
+		if err != nil {
+			return "", "", err
+		}
+
+		if notSameType(valExprType, valType) {
+			return "", "", &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"type %s on value does not match map value type %s",
+					valExprType,
+					valType,
+				),
+				Node: &node,
+			}
+		}
+
+		entry := keyNodeStr + ": " + valNodeStr
+
+		if idx < len(node.Keys)-1 {
+			result += elemWithComma(entry)
+		} else {
+			result += entry
+		}
+	}
+
+	result += "}"
+
+	return result, mapType, nil
 }

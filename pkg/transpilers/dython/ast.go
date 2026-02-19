@@ -62,6 +62,19 @@ func (l ListTypeNode) Loc() (int, int, int) {
 }
 func (l ListTypeNode) typeNode() {}
 
+type DictTypeNode struct {
+	Key      TypeNode
+	Value    TypeNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (d DictTypeNode) Loc() (int, int, int) {
+	return d.Position, d.Line, d.Col
+}
+func (d DictTypeNode) typeNode() {}
+
 type QueueTypeNode struct {
 	Elem     TypeNode
 	Position int
@@ -337,6 +350,7 @@ const (
 	LIT_INT = iota
 	LIT_FLOAT
 	LIT_STRING
+	LIT_BYTES
 	LIT_BOOL
 )
 
@@ -458,3 +472,16 @@ func (l ListLiteralNode) Loc() (int, int, int) {
 	return l.Position, l.Line, l.Col
 }
 func (l ListLiteralNode) exprNode() {}
+
+type DictLiteralNode struct {
+	Keys     []ExprNode
+	Values   []ExprNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (d DictLiteralNode) Loc() (int, int, int) {
+	return d.Position, d.Line, d.Col
+}
+func (d DictLiteralNode) exprNode() {}

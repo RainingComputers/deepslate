@@ -11,7 +11,7 @@ import_list ::= import_item import_list | empty
 decls ::= decl decls | empty
 decl ::= func_decl
 
-type ::= "int" | "bool" | "string" | "float64" | "byte" | "error" | "chan" type | "[" "]" type | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | ident
+type ::= "int" | "bool" | "string" | "float64" | "byte" | "error" | "chan" type | "[" "]" type | "map" "[" type "]" type | "sync.Mutex" | "sync.WaitGroup" | "time.Duration" | ident
 
 type_tuple ::= "(" type_list ")"
 type_list ::= type | type "," type_list
@@ -67,7 +67,7 @@ add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
 mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
 unary_expr ::= "!" unary_expr | "-" unary_expr | primary_expr
-primary_expr ::= ident | literal | call_expr | chan_expr | slice_literal | chan_recv | "(" expr ")"
+primary_expr ::= ident | literal | call_expr | chan_expr | slice_literal | map_literal | chan_recv | "(" expr ")"
 
 call_expr ::= ident "(" args ")" | ident "." ident "(" args ")" | ident "." ident "[" type "]" "(" args ")"
 args ::= arg_list | empty
@@ -78,6 +78,10 @@ chan_expr ::= "make" "(" "chan" type ")" | "make" "(" "chan" type "," expr ")"
 slice_literal ::= "[" "]" type "{" elem_list "}"
 elem_list ::= expr_list | empty
 expr_list ::= expr | expr "," expr_list
+
+map_literal ::= "map" "[" type "]" type "{" kv_list "}"
+kv_list ::= kv_pair | kv_pair "," kv_list | empty
+kv_pair ::= expr ":" expr
 
 literal ::= int | string | "true" | "false" | float | "time.Second" | "time.Millisecond" | "time.Minute" | "time.Hour"
 

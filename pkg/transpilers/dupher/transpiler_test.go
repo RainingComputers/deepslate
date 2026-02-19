@@ -578,6 +578,35 @@ func NestedRangeLoops() ds.ProgramBlock {
 `,
 		},
 		{
+			name: "map literal",
+			input: `package main
+
+func MapLiterals() {
+	var x int = 10
+	_ = map[string]int{"a": 1, "b": 2}
+	_ = map[string]int{}
+	var m map[string]int
+	m = map[string]int{"key": x}
+	_ = m
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func MapLiterals() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("x", (10)) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("_", (map[string]int{"a": 1, "b": 2})) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("_", (map[string]int{})) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("m", (nil)) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("m", (map[string]int{"key": ds.GetVar[int](ctx, "x")})) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[map[string]int](ctx, "m"))) }),
+	), <input>)
+}
+`,
+		},
+		{
 			name: "function name with Spec suffix",
 			input: `package main
 
@@ -828,6 +857,24 @@ func MakeChan() {
 }
 `,
 			expectedError: "channels not implemented",
+		},
+		{
+			name: "map literal key type mismatch",
+			input: `package main
+func MapKeyMismatch() {
+	_ = map[string]int{42: 1}
+}
+`,
+			expectedError: "type int on key does not match map key type string",
+		},
+		{
+			name: "map literal value type mismatch",
+			input: `package main
+func MapValueMismatch() {
+	_ = map[string]int{"a": "hello"}
+}
+`,
+			expectedError: "type string on value does not match map value type int",
 		},
 		{
 			name: "slice literal element type mismatch",

@@ -156,7 +156,7 @@ func HttpRequestTest() {
 	var fail bool = false
 
 	url := "http://localhost:18766/health"
-	responseData, err = prelude.HttpRequest("GET", url, nil, nil)
+	responseData, err = prelude.HttpRequest("GET", url, map[string]string{}, []byte{})
 	status, err = prelude.JsonUnmarshal[string](responseData)
 
 	if err == nil {

@@ -32,6 +32,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ListTypeNode)
 		return ok && isListTypeNodeEqual(n1, n2)
 
+	case *DictTypeNode:
+		n2, ok := b.(*DictTypeNode)
+		return ok && isDictTypeNodeEqual(n1, n2)
+
 	case *QueueTypeNode:
 		n2, ok := b.(*QueueTypeNode)
 		return ok && isQueueTypeNodeEqual(n1, n2)
@@ -156,6 +160,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ListLiteralNode)
 		return ok && isListLiteralNodeEqual(n1, n2)
 
+	case *DictLiteralNode:
+		n2, ok := b.(*DictLiteralNode)
+		return ok && isDictLiteralNodeEqual(n1, n2)
+
 	default:
 		return false
 	}
@@ -205,6 +213,10 @@ func isBasicTypeNodeEqual(a, b *BasicTypeNode) bool {
 
 func isListTypeNodeEqual(a, b *ListTypeNode) bool {
 	return IsEqualNode(a.Elem, b.Elem)
+}
+
+func isDictTypeNodeEqual(a, b *DictTypeNode) bool {
+	return IsEqualNode(a.Key, b.Key) && IsEqualNode(a.Value, b.Value)
 }
 
 func isQueueTypeNodeEqual(a, b *QueueTypeNode) bool {
@@ -422,6 +434,23 @@ func isListLiteralNodeEqual(a, b *ListLiteralNode) bool {
 
 	for i := range a.Elems {
 		if !IsEqualNode(a.Elems[i], b.Elems[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isDictLiteralNodeEqual(a, b *DictLiteralNode) bool {
+	if len(a.Keys) != len(b.Keys) {
+		return false
+	}
+
+	for i := range a.Keys {
+		if !IsEqualNode(a.Keys[i], b.Keys[i]) {
+			return false
+		}
+		if !IsEqualNode(a.Values[i], b.Values[i]) {
 			return false
 		}
 	}

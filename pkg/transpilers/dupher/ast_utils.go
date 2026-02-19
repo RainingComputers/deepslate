@@ -48,6 +48,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*SliceTypeNode)
 		return ok && isSliceTypeNodeEqual(n1, n2)
 
+	case *MapTypeNode:
+		n2, ok := b.(*MapTypeNode)
+		return ok && isMapTypeNodeEqual(n1, n2)
+
 	case *UserTypeNode:
 		n2, ok := b.(*UserTypeNode)
 		return ok && isUserTypeNodeEqual(n1, n2)
@@ -176,6 +180,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*SliceLiteralNode)
 		return ok && isSliceLiteralNodeEqual(n1, n2)
 
+	case *MapLiteralNode:
+		n2, ok := b.(*MapLiteralNode)
+		return ok && isMapLiteralNodeEqual(n1, n2)
+
 	case *RangeClauseNode:
 		n2, ok := b.(*RangeClauseNode)
 		return ok && isRangeClauseEqual(n1, n2)
@@ -266,6 +274,10 @@ func isChanTypeNodeEqual(a, b *ChanTypeNode) bool {
 
 func isSliceTypeNodeEqual(a, b *SliceTypeNode) bool {
 	return IsEqualNode(a.Elem, b.Elem)
+}
+
+func isMapTypeNodeEqual(a, b *MapTypeNode) bool {
+	return IsEqualNode(a.Key, b.Key) && IsEqualNode(a.Value, b.Value)
 }
 
 func isUserTypeNodeEqual(a, b *UserTypeNode) bool {
@@ -498,6 +510,30 @@ func isSliceLiteralNodeEqual(a, b *SliceLiteralNode) bool {
 
 	for i := range a.Elems {
 		if !IsEqualNode(a.Elems[i], b.Elems[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isMapLiteralNodeEqual(a, b *MapLiteralNode) bool {
+	if !IsEqualNode(a.KeyType, b.KeyType) || !IsEqualNode(a.ValueType, b.ValueType) {
+		return false
+	}
+
+	if len(a.Keys) != len(b.Keys) || len(a.Values) != len(b.Values) {
+		return false
+	}
+
+	for i := range a.Keys {
+		if !IsEqualNode(a.Keys[i], b.Keys[i]) {
+			return false
+		}
+	}
+
+	for i := range a.Values {
+		if !IsEqualNode(a.Values[i], b.Values[i]) {
 			return false
 		}
 	}

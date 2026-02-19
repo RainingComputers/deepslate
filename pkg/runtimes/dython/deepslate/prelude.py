@@ -62,8 +62,8 @@ def http_request_impl(
     line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    headers: Callable[[Context], dict[str, str] | None],
-    data: Callable[[Context], bytes | None],
+    headers: Callable[[Context], dict[str, str]],
+    data: Callable[[Context], bytes],
     ret_fn: Callable[[Context, bytes | DSError], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
@@ -92,8 +92,8 @@ def http_request_impl(
 def http_request(
     method: str,
     url: str,
-    headers: dict[str, str] | None,
-    data: bytes | None,
+    headers: dict[str, str],
+    data: bytes,
 ) -> bytes | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"

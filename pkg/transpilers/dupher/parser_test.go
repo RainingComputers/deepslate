@@ -1109,6 +1109,46 @@ func TestExpressions(t *testing.T) {
 			},
 		},
 		{
+			name:  "map literal empty",
+			input: "map[string]int{}",
+			want: &dupher.MapLiteralNode{
+				KeyType:   &dupher.BasicTypeNode{Name: "string"},
+				ValueType: &dupher.BasicTypeNode{Name: "int"},
+				Keys:      nil,
+				Values:    nil,
+			},
+		},
+		{
+			name:  "map literal with elements",
+			input: `map[string]int{"a": 1, "b": 2}`,
+			want: &dupher.MapLiteralNode{
+				KeyType:   &dupher.BasicTypeNode{Name: "string"},
+				ValueType: &dupher.BasicTypeNode{Name: "int"},
+				Keys: []dupher.ExprNode{
+					&dupher.BasicLitNode{Kind: dupher.LIT_STRING, Value: "a"},
+					&dupher.BasicLitNode{Kind: dupher.LIT_STRING, Value: "b"},
+				},
+				Values: []dupher.ExprNode{
+					&dupher.BasicLitNode{Kind: dupher.LIT_INT, Value: "1"},
+					&dupher.BasicLitNode{Kind: dupher.LIT_INT, Value: "2"},
+				},
+			},
+		},
+		{
+			name:  "map literal with trailing comma",
+			input: `map[string]int{"a": 1,}`,
+			want: &dupher.MapLiteralNode{
+				KeyType:   &dupher.BasicTypeNode{Name: "string"},
+				ValueType: &dupher.BasicTypeNode{Name: "int"},
+				Keys: []dupher.ExprNode{
+					&dupher.BasicLitNode{Kind: dupher.LIT_STRING, Value: "a"},
+				},
+				Values: []dupher.ExprNode{
+					&dupher.BasicLitNode{Kind: dupher.LIT_INT, Value: "1"},
+				},
+			},
+		},
+		{
 			name:  "slice literal with elements",
 			input: "[]int{1, 2, 3}",
 			want: &dupher.SliceLiteralNode{
@@ -1431,6 +1471,22 @@ func TestAllTypes(t *testing.T) {
 			name:  "imported type",
 			input: "http.Client",
 			want:  &dupher.UserTypeNode{Name: "http.Client"},
+		},
+		{
+			name:  "map type",
+			input: "map[string]int",
+			want: &dupher.MapTypeNode{
+				Key:   &dupher.BasicTypeNode{Name: "string"},
+				Value: &dupher.BasicTypeNode{Name: "int"},
+			},
+		},
+		{
+			name:  "map type with slice value",
+			input: "map[string][]int",
+			want: &dupher.MapTypeNode{
+				Key:   &dupher.BasicTypeNode{Name: "string"},
+				Value: &dupher.SliceTypeNode{Elem: &dupher.BasicTypeNode{Name: "int"}},
+			},
 		},
 		{
 			name:  "slice of user type",

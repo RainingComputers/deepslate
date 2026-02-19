@@ -2,22 +2,9 @@ package dython
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
-
-func typesMatch(expected, actual string) bool {
-	if expected == actual {
-		return true
-	}
-
-	if actual == "list" && strings.HasPrefix(expected, "list[") {
-		return true
-	}
-
-	return false
-}
 
 type transpileContext struct {
 	varTypes map[string]string
@@ -125,8 +112,27 @@ func type_(node TypeNode) (string, error) {
 		}
 
 		return listType(elemType), nil
+	case *DictTypeNode:
+		keyType, err := type_(typeNode.Key)
+		if err != nil {
+			return "", err
+		}
+
+		valType, err := type_(typeNode.Value)
+		if err != nil {
+			return "", err
+		}
+
+		return dictType(keyType, valType), nil
 	case *UserTypeNode:
-		return typeNode.Name, nil
+		if typeNode.Name == "None" {
+			return "", nil
+		}
+
+		return "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("type %s is not supported", typeNode.Name),
+			Node:    node,
+		}
 	case *ResultTypeNode:
 		return type_(typeNode.BaseType)
 	default:
@@ -265,7 +271,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		return err
 	}
 
-	if !typesMatch(varType, initType) {
+	if notSameType(initType, varType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -281,17 +287,21 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 }
 
 func zeroVal(typ string) string {
-	switch typ {
-	case "bool":
+	switch {
+	case typ == "bool":
 		return "False"
-	case "int":
+	case typ == "int":
 		return "0"
-	case "float":
+	case typ == "float":
 		return "0.0"
-	case "str":
+	case typ == "str":
 		return "\"\""
-	case "bytes":
+	case typ == "bytes":
 		return "b\"\""
+	case isList(typ):
+		return "[]"
+	case isDict(typ):
+		return "{}"
 	default:
 		return "None"
 	}
@@ -337,7 +347,7 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 		return err
 	}
 
-	if ctx.retType != "" && !typesMatch(ctx.retType, retType) {
+	if ctx.retType != "" && notSameType(retType, ctx.retType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
@@ -423,7 +433,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 			return err
 		}
 
-		if !typesMatch(tagType, caseExprType) {
+		if notSameType(caseExprType, tagType) {
 			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s for case does not match type %s on switch tag",
@@ -468,14 +478,10 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		return err
 	}
 
-	if !strings.HasPrefix(rangeExprType, "list[") {
-		return &transpilers.TranspileError{
-			Message: fmt.Sprintf("type %s cannot be used for range", rangeExprType),
-			Node:    &node,
-		}
+	elemType, err2 := rangeElemType(node, rangeExprType)
+	if err2 != nil {
+		return err2
 	}
-
-	elemType := rangeExprType[5 : len(rangeExprType)-1]
 
 	ctx.varTypes[node.Key] = "int"
 	if node.Value != nil {
@@ -607,6 +613,8 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 		return isinstance(ctx, *n)
 	case *ListLiteralNode:
 		return listLiteral(ctx, *n)
+	case *DictLiteralNode:
+		return dictLiteral(ctx, *n)
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected ExprNode type",
@@ -616,10 +624,6 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 }
 
 func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
-	if node.Name == "None" {
-		return "None", "None", nil
-	}
-
 	varType, exists := ctx.varTypes[node.Name]
 	if !exists {
 		return "", "", &transpilers.TranspileError{
@@ -635,6 +639,8 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 	switch node.Kind {
 	case LIT_STRING:
 		return stringLit(node.Value), "str", nil
+	case LIT_BYTES:
+		return bytesLit(node.Value), "bytes", nil
 	case LIT_INT:
 		return node.Value, "int", nil
 	case LIT_FLOAT:
@@ -663,7 +669,7 @@ func binaryExpr(ctx *transpileContext, node BinaryExprNode) (string, string, err
 		return "", "", err
 	}
 
-	if !typesMatch(xType, yType) && !typesMatch(yType, xType) {
+	if notSameType(yType, xType) && notSameType(xType, yType) {
 		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on lhs does not match type %s on rhs",
@@ -864,7 +870,7 @@ func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, e
 
 		if i == 0 {
 			elemType = eType
-		} else if !typesMatch(elemType, eType) {
+		} else if notSameType(eType, elemType) {
 			return "", "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"type %s on element does not match list type %s",
@@ -879,4 +885,57 @@ func listLiteral(ctx *transpileContext, node ListLiteralNode) (string, string, e
 	}
 
 	return list(elemStrs), listType(elemType), nil
+}
+
+func dictLiteral(ctx *transpileContext, node DictLiteralNode) (string, string, error) {
+	if len(node.Keys) == 0 {
+		return emptyDict(), "dict", nil
+	}
+
+	var entries []string
+	var keyType string
+	var valType string
+
+	for i := range node.Keys {
+		keyStr, kType, err := expr(ctx, node.Keys[i])
+		if err != nil {
+			return "", "", err
+		}
+
+		valStr, vType, err := expr(ctx, node.Values[i])
+		if err != nil {
+			return "", "", err
+		}
+
+		if i == 0 {
+			keyType = kType
+			valType = vType
+		} else {
+			if notSameType(kType, keyType) {
+				return "", "", &transpilers.TranspileError{
+					Message: fmt.Sprintf(
+						"type %s on key does not match dict key type %s",
+						kType,
+						keyType,
+					),
+					Node: &node,
+				}
+			}
+
+			if notSameType(vType, valType) {
+				return "", "", &transpilers.TranspileError{
+					Message: fmt.Sprintf(
+						"type %s on value does not match dict value type %s",
+						vType,
+						valType,
+					),
+					Node: &node,
+				}
+			}
+		}
+
+		entries = append(entries, keyStr+": "+valStr)
+	}
+
+	return dict(entries), dictType(keyType, valType), nil
 }

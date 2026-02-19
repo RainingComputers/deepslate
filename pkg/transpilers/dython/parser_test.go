@@ -809,6 +809,37 @@ func TestExpressions(t *testing.T) {
 			input: "[]",
 			want:  &dython.ListLiteralNode{Elems: nil},
 		},
+		{
+			name:  "dict literal",
+			input: `{"a": 1, "b": 2}`,
+			want: &dython.DictLiteralNode{
+				Keys: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "a"},
+					&dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "b"},
+				},
+				Values: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
+				},
+			},
+		},
+		{
+			name:  "empty dict",
+			input: "{}",
+			want:  &dython.DictLiteralNode{Keys: nil, Values: nil},
+		},
+		{
+			name:  "dict literal with trailing comma",
+			input: `{"x": 1,}`,
+			want: &dython.DictLiteralNode{
+				Keys: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "x"},
+				},
+				Values: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -917,6 +948,42 @@ func TestTypes(t *testing.T) {
 							},
 						},
 						Result: &dython.UserTypeNode{Name: "ResultType"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "dict type",
+			input: `async def foo(items: dict[str, int]) -> dict[str, int]:
+    x = 1`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "foo",
+						Params: []dython.ParamNode{
+							{
+								Name: "items",
+								Type: &dython.DictTypeNode{
+									Key:   &dython.BasicTypeNode{Name: "str"},
+									Value: &dython.BasicTypeNode{Name: "int"},
+								},
+							},
+						},
+						Result: &dython.DictTypeNode{
+							Key:   &dython.BasicTypeNode{Name: "str"},
+							Value: &dython.BasicTypeNode{Name: "int"},
+						},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
@@ -1252,6 +1319,29 @@ func TestParseErrors(t *testing.T) {
 			input: "async def foo():\n    x = await 123",
 
 			expectedError: "expected 'IDENT'",
+		},
+		{
+			name:  "dict type missing bracket",
+			input: "async def foo(x: dict):\n    x = 1",
+
+			expectedError: "expected '['",
+		},
+		{
+			name:  "dict type missing comma",
+			input: "async def foo(x: dict[str int]):\n    x = 1",
+
+			expectedError: "expected ','",
+		},
+		{
+			name:  "dict type missing close bracket",
+			input: "async def foo(x: dict[str, int):\n    x = 1",
+
+			expectedError: "expected ']'",
+		},
+		{
+			name:          "dict literal missing close curly",
+			input:         "async def foo():\n    x = {\"a\": 1",
+			expectedError: "expected '}'",
 		},
 	}
 

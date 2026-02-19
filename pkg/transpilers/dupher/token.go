@@ -23,6 +23,7 @@ const (
 	RETURN
 	CHAN
 	MAKE
+	MAP
 	TRUE
 	FALSE
 	INT
@@ -103,6 +104,8 @@ func tokenKindString(kind TokenKind) string {
 		return "chan"
 	case MAKE:
 		return "make"
+	case MAP:
+		return "map"
 	case TRUE:
 		return "true"
 	case FALSE:

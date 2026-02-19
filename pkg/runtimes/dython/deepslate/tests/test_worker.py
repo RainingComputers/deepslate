@@ -95,8 +95,9 @@ async def http_request_test():
     response_data: bytes | DSError
     status: str = ""
     success: bool = False
+    url: str = "http://localhost:18769/health"
 
-    response_data = http_request("GET", "http://localhost:18769/health", None, None)
+    response_data = http_request("GET", url, {}, b"")
     if not isinstance(response_data, bytes):
         success = False
     else:
@@ -111,7 +112,7 @@ async def http_request_test():
             ],
             want_traces=[
                 WantTrace(
-                    before_pc=3, terminated=True, key="http://localhost:18769/health"
+                    before_pc=4, terminated=True, key="http://localhost:18769/health"
                 ),
             ],
         ),

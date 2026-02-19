@@ -71,6 +71,25 @@ func Tokenize(source string) []Token {
 
 			i, col = skipUntilNewline(runes, i, col)
 
+		} else if runes[i] == 'b' && i+1 < len(runes) && runes[i+1] == '"' {
+
+			i += 2
+			col += 2
+			start = i
+			startCol = col
+
+			i, line, col = skipUntilQuote(runes, i, line, col, false)
+
+			tokens = append(
+				tokens,
+				Token{BYTES_LIT, string(runes[start:i]), line, startCol},
+			)
+
+			if i < len(runes) {
+				i++
+				col++
+			}
+
 		} else if runes[i] == '"' {
 
 			i++
@@ -345,6 +364,10 @@ func singleCharTokenKind(r rune) TokenKind {
 		return COLON
 	case '.':
 		return DOT
+	case '{':
+		return OPEN_CURLY
+	case '}':
+		return CLOSE_CURLY
 	default:
 		return INVALID
 	}

@@ -4,7 +4,7 @@ decls ::= decl decls | empty
 decl ::= func_decl
 
 type ::= base_type | base_type "|" "DSError"
-base_type ::= "int" | "bool" | "str" | "float" | "bytes" | "asyncio" "." "Queue" "[" type "]" | "asyncio" "." "Lock" | "list" "[" type "]" | ident
+base_type ::= "int" | "bool" | "str" | "float" | "bytes" | "asyncio" "." "Queue" "[" type "]" | "asyncio" "." "Lock" | "list" "[" type "]" | "dict" "[" type "," type "]" | ident
 
 func_decl ::= "async" "def" ident "(" params ")" "->" type block | "async" "def" ident "(" params ")" block
 
@@ -42,7 +42,7 @@ add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
 mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
 unary_expr ::= "not" unary_expr | "-" unary_expr | primary_expr
-primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | lock_expr | list_literal | isinstance_expr | queue_get | "(" expr ")"
+primary_expr ::= ident | literal | call_expr | await_call_expr | queue_expr | lock_expr | list_literal | dict_literal | isinstance_expr | queue_get | "(" expr ")"
 
 call_expr ::= ident "(" args ")" | ident "[" type "]" "(" args ")"
 await_call_expr ::= "await" call_expr
@@ -60,6 +60,10 @@ isinstance_expr ::= "isinstance" "(" expr "," type ")"
 list_literal ::= "[" elem_list "]"
 elem_list ::= expr_list | empty
 expr_list ::= expr | expr "," expr_list
+
+dict_literal ::= "{" kv_list "}"
+kv_list ::= kv_pair | kv_pair "," kv_list | empty
+kv_pair ::= expr ":" expr
 
 literal ::= int | string | "True" | "False" | float
 
