@@ -167,8 +167,23 @@ func ifWrap(cond string, yes string, no string, line int) string {
 	)
 }
 
-func funcCall(pkg string, funcName string, args []string) string {
+func funcCallBlock(pkg string, funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
+
+	if pkg == "" {
+		return fmt.Sprintf("%s(%s)", funcName, argsStr)
+	}
+
+	return fmt.Sprintf("%s.%s(%s)", pkg, funcName, argsStr)
+}
+
+func funcCallPure(pkg string, funcName string, args []string) string {
+	argsStr := strings.Join(args, ", ")
+
+	if pkg == "" {
+		return fmt.Sprintf("%s(%s)", funcName, argsStr)
+	}
+
 	return fmt.Sprintf("%s.%s(%s)", pkg, funcName, argsStr)
 }
 
@@ -235,7 +250,7 @@ func notSameType(lhs, rhs string) bool {
 	return true
 }
 
-func argsList(
+func argsListBlock(
 	ctx *transpileContext,
 	argNodes []ExprNode,
 	argTypes []string,
@@ -283,4 +298,44 @@ func argsList(
 	}
 
 	return args, retVarNames, nil
+}
+
+func argsListPure(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+) ([]string, error) {
+	if len(argNodes) != len(argTypes) {
+		return nil, &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
+			Node:    &node,
+		}
+	}
+
+	var args []string
+	for i, argNode := range argNodes {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return nil, err
+		}
+
+		if notSameType(argType, argTypes[i]) {
+			return nil, &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					funcName,
+					i+1,
+					argTypes[i],
+					argType,
+				),
+				Node: &node,
+			}
+		}
+
+		args = append(args, argNodeStr)
+	}
+
+	return args, nil
 }

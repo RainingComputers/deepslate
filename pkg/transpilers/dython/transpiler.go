@@ -765,33 +765,24 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 		}
 	}
 
-	if funcMeta.FuncType != transpilers.FuncTypeBlock {
-		return "", "", &transpilers.TranspileError{
-			Message: "non-block functions not implemented",
-			Node:    &node,
-		}
-	}
-
 	retType, err := callExprRetType(node, funcMeta.Ret, funcMeta.TypeArg)
 	if err != nil {
 		return "", "", err
 	}
 
-	args, retVarName, err := argsList(
-		ctx, node.Args, funcMeta.Args, node.Fun, node, retType,
-	)
-	if err != nil {
-		return "", "", err
+	switch funcMeta.FuncType {
+	case transpilers.FuncTypeBlock:
+		return callExprBlock(ctx, node, retType, funcMeta)
+
+	case transpilers.FuncTypePure:
+		return callExprPure(ctx, node, retType, funcMeta)
+
+	default:
+		return "", "", &transpilers.TranspileError{
+			Message: "impure functions not implemented",
+			Node:    &node,
+		}
 	}
-
-	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCallImpl(node.Fun, allArgs))
-
-	if retVarName == "" {
-		return "", "", nil
-	}
-
-	return getVar(retVarName, retType), retType, nil
 }
 
 func callExprRetType(
@@ -835,6 +826,50 @@ func callExprRetType(
 
 	return funcMetaRetTypes[0], nil
 
+}
+
+func callExprBlock(
+	ctx *transpileContext,
+	node CallExprNode,
+	retType string,
+	funcMeta transpilers.FuncMetadata,
+) (string, string, error) {
+	args, retVarName, err := argsListBlock(
+		ctx, node.Args, funcMeta.Args, node.Fun, node, retType,
+	)
+	if err != nil {
+		return "", "", err
+	}
+
+	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
+	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Fun, allArgs))
+
+	if retVarName == "" {
+		return "", "", nil
+	}
+
+	return getVar(retVarName, retType), retType, nil
+}
+
+func callExprPure(
+	ctx *transpileContext,
+	node CallExprNode,
+	retType string,
+	funcMeta transpilers.FuncMetadata,
+) (string, string, error) {
+	args, err := argsListPure(ctx, node.Args, funcMeta.Args, node.Fun, node)
+	if err != nil {
+		return "", "", err
+	}
+
+	callStr := funcCallPure(node.Fun, args)
+
+	if retType == "" {
+		ctx.stmts = append(ctx.stmts, callStr)
+		return "", "", nil
+	}
+
+	return callStr, retType, nil
 }
 
 func isinstance(

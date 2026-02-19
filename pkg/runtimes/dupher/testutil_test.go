@@ -371,33 +371,6 @@ func buildBinary(
 	goFiles, dsGoFiles := collectSources(testCases)
 	nameMap := make(map[string]string)
 
-	for fileName, content := range goFiles {
-		goFilePath := filepath.Join(tmpDir, fileName)
-		err := os.WriteFile(goFilePath, []byte(content), 0644)
-		if err != nil {
-			return "", nil, fmt.Errorf("write %s %w", fileName, err)
-		}
-	}
-
-	var flowNames []string
-	for _, dsGoFile := range dsGoFiles {
-		transpiled, flowName, err := transpileFlow(dsGoFile.content, projectRoot)
-		if err != nil {
-			return "", nil, err
-		}
-
-		goFilePath := filepath.Join(tmpDir, dsGoFile.goFileName)
-		err = os.WriteFile(goFilePath, []byte(transpiled), 0644)
-		if err != nil {
-			return "", nil, fmt.Errorf(
-				"write %s %w", dsGoFile.goFileName, err,
-			)
-		}
-
-		flowNames = append(flowNames, flowName)
-		nameMap[dsGoFile.tcName] = flowName
-	}
-
 	mainGoMod, err := os.ReadFile(filepath.Join(projectRoot, "go.mod"))
 	if err != nil {
 		return "", nil, fmt.Errorf("read main go.mod %w", err)
@@ -416,6 +389,33 @@ func buildBinary(
 		if err != nil {
 			return "", nil, fmt.Errorf("write go.sum %w", err)
 		}
+	}
+
+	for fileName, content := range goFiles {
+		goFilePath := filepath.Join(tmpDir, fileName)
+		err := os.WriteFile(goFilePath, []byte(content), 0644)
+		if err != nil {
+			return "", nil, fmt.Errorf("write %s %w", fileName, err)
+		}
+	}
+
+	var flowNames []string
+	for _, dsGoFile := range dsGoFiles {
+		transpiled, flowName, err := transpileFlow(dsGoFile.content, tmpDir)
+		if err != nil {
+			return "", nil, err
+		}
+
+		goFilePath := filepath.Join(tmpDir, dsGoFile.goFileName)
+		err = os.WriteFile(goFilePath, []byte(transpiled), 0644)
+		if err != nil {
+			return "", nil, fmt.Errorf(
+				"write %s %w", dsGoFile.goFileName, err,
+			)
+		}
+
+		flowNames = append(flowNames, flowName)
+		nameMap[dsGoFile.tcName] = flowName
 	}
 
 	binWrapper := binSource(flowNames)
@@ -465,7 +465,7 @@ func collectSources(
 	return goFiles, dsGoFiles
 }
 
-func transpileFlow(source string, projectRoot string) (string, string, error) {
+func transpileFlow(source string, dir string) (string, string, error) {
 	tokens := dupher.Tokenize(source)
 
 	ast, err := dupher.Parse(tokens, source)
@@ -482,7 +482,7 @@ func transpileFlow(source string, projectRoot string) (string, string, error) {
 		)
 	}
 
-	transpiled, err := dupher.Transpile(*ast, source, transpileDir(projectRoot))
+	transpiled, err := dupher.Transpile(*ast, source, dir)
 	if err != nil {
 		return "", "", fmt.Errorf("transpile error %w", err)
 	}
@@ -501,10 +501,6 @@ func transpileFlow(source string, projectRoot string) (string, string, error) {
 	}
 
 	return transpiled, flowName, nil
-}
-
-func transpileDir(projectRoot string) string {
-	return filepath.Join(projectRoot, "prelude")
 }
 
 func goModSource(mainGoMod string, projectRoot string) string {
@@ -731,7 +727,7 @@ func spawnCtrl(
 		"GET /health",
 		func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
+			json.NewEncoder(w).Encode(map[string]any{"Status": "healthy", "Code": 200})
 		},
 	)
 

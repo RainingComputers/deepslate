@@ -98,9 +98,12 @@ func Counter() {
 		},
 		{
 			name: "sleep_timer",
-			source: map[string]string{"sleep_test.ds.go": `package main
+			source: map[string]string{"sleepflow.ds.go": `package main
 
-import "github.com/RainingComputers/deepslate/prelude"
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
 
 func SleepTest() {
 	var counter int = 0
@@ -145,36 +148,32 @@ func SleepTest() {
 		{
 			name: "http_request",
 			source: map[string]string{
-				"respstruct.go": `package main
+				"utils.go": `package main
 
-type HealthResp struct {
+type HealthResponse struct {
 	Status string
+	Code   int
+}
+
+//deepslate:pure
+func GetStatus(resp HealthResponse) string {
+	return resp.Status
 }
 `,
-				"http_request_test.ds.go": `package main
+				"httprequestflow.ds.go": `package main
 
 import "github.com/RainingComputers/deepslate/prelude"
 
 func HttpRequestTest() {
 	var responseData []byte
 	var err error
-	var resp HealthResp
-	var status string = ""
-	var success bool = false
-	var fail bool = false
 
 	url := "http://localhost:18766/health"
 	responseData, err = prelude.HttpRequest("GET", url, map[string]string{}, []byte{})
-	resp, err = prelude.JsonUnmarshal[HealthResp](responseData)
-	status = resp.Status
-
-	if err == nil {
-		success = true
-	}
-
-	if err != nil {
-		fail = true
-	}
+	resp, err := prelude.JsonUnmarshal[HealthResponse](responseData)
+	status := GetStatus(resp)
+	_ = err
+	_ = status
 }
 `,
 			},
@@ -182,16 +181,14 @@ func HttpRequestTest() {
 				{
 					sleep: 500 * time.Millisecond,
 					wantVars: map[string]any{
-						"status":  "healthy",
-						"success": true,
-						"fail":    false,
+						"status": "healthy",
 					},
 				},
 			},
 			wantTraces: []platforms.Trace{
 				{
 					Key:        "http://localhost:18766/health",
-					BeforePC:   6,
+					BeforePC:   3,
 					Terminated: true,
 				},
 			},

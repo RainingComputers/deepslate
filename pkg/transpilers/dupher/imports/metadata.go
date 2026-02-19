@@ -72,6 +72,12 @@ func LoadImports(
 		result[packageName(importPath)] = meta
 	}
 
+	dotMeta, err := importMetadata(".", pkgMap["."])
+	if err != nil {
+		return nil, err
+	}
+	result[""] = dotMeta
+
 	return result, nil
 }
 
@@ -93,10 +99,23 @@ func loadPackages(
 		pkgMap[pkg.ID] = pkg
 	}
 
+	dotPkgs, err := packages.Load(cfg, ".")
+	if err != nil {
+		return nil, err
+	}
+
+	for _, pkg := range dotPkgs {
+		pkgMap["."] = pkg
+	}
+
 	return pkgMap, nil
 }
 
 func packageName(importPath string) string {
+	if importPath == "." {
+		return ""
+	}
+
 	return path.Base(strings.Trim(importPath, "\""))
 }
 
@@ -207,6 +226,7 @@ func nonBlockFuncMetadata(
 		Ret:      ret,
 		TypeArg:  typeArg,
 		FuncType: funcType,
+		ImplName: name,
 	}
 }
 

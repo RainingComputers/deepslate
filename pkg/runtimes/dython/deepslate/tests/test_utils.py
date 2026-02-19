@@ -418,7 +418,7 @@ def spawn_http_server(port: int) -> tuple[HTTPServer, threading.Thread]:
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps("healthy").encode())
+            self.wfile.write(json.dumps({"Status": "healthy", "Code": 200}).encode())
 
     server = HTTPServer(("localhost", port), HTTPHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

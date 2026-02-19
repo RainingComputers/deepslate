@@ -821,13 +821,13 @@ func UnaryMinusNonNumeric() {
 			expectedError: "type string cannot be used with operator -",
 		},
 		{
-			name: "non-package function call",
+			name: "function symbol not found",
 			input: `package main
 func CustomFuncCall() {
 	customFunc()
 }
 `,
-			expectedError: "expected package-qualified function call",
+			expectedError: "symbol not found",
 		},
 		{
 			name: "package not found",

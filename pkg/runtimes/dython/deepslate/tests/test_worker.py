@@ -108,30 +108,41 @@ async def sleep_test():
             name="http_request",
             flow_name="http_request_test",
             source={
+                "helpers.py": """\
+from deepslate.imports import pure
+
+
+@pure
+def get_status(resp: dict[str, str]) -> str:
+    return resp["Status"]
+""",
                 "http_request_test.py": """\
 from deepslate.prelude import *
 from deepslate.transpile import flow
+from .helpers import get_status
 
 
 @flow
 async def http_request_test():
     response_data: bytes | DSError
+    resp: dict[str, str]
     status: str = ""
-    success: bool = False
     url: str = "http://localhost:18769/health"
 
     response_data = http_request("GET", url, {}, b"")
     if not isinstance(response_data, bytes):
-        success = False
-    else:
-        status = json_unmarshal[str](response_data)
-        success = True
-"""
+        return response_data
+
+    resp = json_unmarshal[dict[str, str]](response_data)
+    status = get_status(resp)
+""",
             },
             steps=[
                 WorkerTestStep(
                     sleep=0.5,
-                    want_vars={"status": "healthy", "success": True},
+                    want_vars={
+                        "status": "healthy",
+                    },
                 ),
             ],
             want_traces=[

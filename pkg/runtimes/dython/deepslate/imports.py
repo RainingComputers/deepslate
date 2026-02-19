@@ -17,7 +17,7 @@ class _DeepslateAnnotated[**P, R]:
         self,
         func: Callable[P, R],
         metadata: FuncMetadata,
-        impl: Callable[..., Any] | None = None,
+        impl: Callable[..., Any],
     ) -> None:
         self._func = func
         self.metadata = metadata
@@ -60,11 +60,13 @@ def block[**P, R](
 
 
 def _mark_pure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
-    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE))
+    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE), func)
 
 
 def _mark_impure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
-    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.IMPURE))
+    return _DeepslateAnnotated(
+        func, _non_block_func_metadata(func, FuncType.IMPURE), func
+    )
 
 
 def _mark_block[**P, R](
@@ -83,7 +85,7 @@ def _non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadat
         return FuncMetadata(func_type=func_type, err=err)
 
     return FuncMetadata(
-        func_type=func_type, err="", args=args, ret=ret, type_arg=type_arg
+        func_type=func_type, err="", args=args, ret=ret, type_arg=type_arg, impl_name=name
     )
 
 

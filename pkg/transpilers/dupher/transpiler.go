@@ -969,13 +969,6 @@ func callExprMaybeTuple(
 	ctx *transpileContext,
 	node CallExprNode,
 ) ([]string, []string, error) {
-	if node.Package == "" {
-		return nil, nil, &transpilers.TranspileError{
-			Message: "expected package-qualified function call",
-			Node:    &node,
-		}
-	}
-
 	pkgMeta, ok := ctx.imports[node.Package]
 	if !ok {
 		return nil, nil, &transpilers.TranspileError{
@@ -999,40 +992,26 @@ func callExprMaybeTuple(
 		}
 	}
 
-	if funcMeta.FuncType != imports.FuncTypeBlock {
-		return nil, nil, &transpilers.TranspileError{
-			Message: "non-block functions not implemented",
-			Node:    &node,
-		}
-	}
-
-	retTypes, funcName, err := callExprFuncNameAndRetTypes(
+	retTypes, funcNameStr, err := callExprFuncNameAndRetTypes(
 		node, funcMeta,
 	)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	args, retVarNames, err := argsList(
-		ctx, node.Args, funcMeta.Args, node.Fun, node, retTypes,
-	)
-	if err != nil {
-		return nil, nil, err
+	switch funcMeta.FuncType {
+	case imports.FuncTypeBlock:
+		return callExprBlock(ctx, node, retTypes, funcNameStr, funcMeta)
+
+	case imports.FuncTypePure:
+		return callExprPure(ctx, node, retTypes, funcNameStr, funcMeta)
+
+	default:
+		return nil, nil, &transpilers.TranspileError{
+			Message: "impure functions not implemented",
+			Node:    &node,
+		}
 	}
-
-	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCall(node.Package, funcName, allArgs))
-
-	if len(retVarNames) == 0 {
-		return []string{}, []string{}, nil
-	}
-
-	var getVarExprs []string
-	for i, varName := range retVarNames {
-		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
-	}
-
-	return getVarExprs, retTypes, nil
 }
 
 func callExprFuncNameAndRetTypes(
@@ -1072,6 +1051,57 @@ func callExprFuncNameAndRetTypes(
 	}
 
 	return resolvedRet, genericFuncName(funcMeta.ImplName, typeParamStr), nil
+}
+
+func callExprBlock(
+	ctx *transpileContext,
+	node CallExprNode,
+	retTypes []string,
+	funcName string,
+	funcMeta imports.FuncMetadata,
+) ([]string, []string, error) {
+	args, retVarNames, err := argsListBlock(
+		ctx, node.Args, funcMeta.Args, node.Fun, node, retTypes,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
+	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Package, funcName, allArgs))
+
+	if len(retVarNames) == 0 {
+		return []string{}, []string{}, nil
+	}
+
+	var getVarExprs []string
+	for i, varName := range retVarNames {
+		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
+	}
+
+	return getVarExprs, retTypes, nil
+}
+
+func callExprPure(
+	ctx *transpileContext,
+	node CallExprNode,
+	retTypes []string,
+	funcName string,
+	funcMeta imports.FuncMetadata,
+) ([]string, []string, error) {
+	args, err := argsListPure(ctx, node.Args, funcMeta.Args, node.Fun, node)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	callStr := funcCallPure(node.Package, funcName, args)
+
+	if len(retTypes) == 0 {
+		ctx.stmts = append(ctx.stmts, callStr)
+		return []string{}, []string{}, nil
+	}
+
+	return []string{callStr}, retTypes, nil
 }
 
 func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string, error) {
