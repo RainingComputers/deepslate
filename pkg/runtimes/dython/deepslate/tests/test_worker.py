@@ -20,7 +20,14 @@ from deepslate.tests.test_utils import (
     [
         WorkerTestCase(
             name="even_odd_counter",
-            source="""
+            flow_name="counter",
+            source={
+                "counter.py": """\
+from deepslate.prelude import *
+from deepslate.transpile import flow
+
+
+@flow
 async def counter():
     even_count: int = 0
     odd_count: int = 0
@@ -39,7 +46,8 @@ async def counter():
                 even_count = even_count + 1
             else:
                 odd_count = odd_count + 1
-""",
+"""
+            },
             steps=[
                 WorkerTestStep(
                     request=HttpRequest(method="POST", path="/numbers", body="[2, 4, 6]"),
@@ -69,7 +77,14 @@ async def counter():
         ),
         WorkerTestCase(
             name="sleep_timer",
-            source="""
+            flow_name="sleep_test",
+            source={
+                "sleep_test.py": """\
+from deepslate.prelude import *
+from deepslate.transpile import flow
+
+
+@flow
 async def sleep_test():
     counter: int = 0
     counter = 1
@@ -77,7 +92,8 @@ async def sleep_test():
     counter = 2
     sleep(1.0)
     counter = 3
-""",
+"""
+            },
             steps=[
                 WorkerTestStep(sleep=0.2, want_vars={"counter": 1}),
                 WorkerTestStep(sleep=1.2, want_vars={"counter": 2}),
@@ -90,7 +106,14 @@ async def sleep_test():
         ),
         WorkerTestCase(
             name="http_request",
-            source="""
+            flow_name="http_request_test",
+            source={
+                "http_request_test.py": """\
+from deepslate.prelude import *
+from deepslate.transpile import flow
+
+
+@flow
 async def http_request_test():
     response_data: bytes | DSError
     status: str = ""
@@ -103,7 +126,8 @@ async def http_request_test():
     else:
         status = json_unmarshal[str](response_data)
         success = True
-""",
+"""
+            },
             steps=[
                 WorkerTestStep(
                     sleep=0.5,

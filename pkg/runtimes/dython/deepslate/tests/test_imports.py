@@ -204,6 +204,23 @@ def test_unsupported_stub_type() -> None:
     assert "unsupported type" in stub.metadata.err
 
 
+def test_callback_must_not_use_ellipsis_syntax() -> None:
+    def bad_impl(
+        line: int,
+        arg: Callable[..., str],
+    ) -> None:
+        pass
+
+    @block(bad_impl)
+    def stub(x: str) -> None:
+        pass
+
+    assert (
+        "parameter 1 of bad_impl must not use Callable[..., T] syntax"
+        in stub.metadata.err
+    )
+
+
 def test_callback_must_have_at_least_one_parameter() -> None:
     def bad_impl(
         line: int,

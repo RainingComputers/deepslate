@@ -604,13 +604,13 @@ func (s SliceLiteralNode) Loc() (int, int, int) {
 func (s SliceLiteralNode) exprNode() {}
 
 type MapLiteralNode struct {
-	KeyType  TypeNode
+	KeyType   TypeNode
 	ValueType TypeNode
-	Keys     []ExprNode
-	Values   []ExprNode
-	Position int
-	Line     int
-	Col      int
+	Keys      []ExprNode
+	Values    []ExprNode
+	Position  int
+	Line      int
+	Col       int
 }
 
 func (m MapLiteralNode) Loc() (int, int, int) {

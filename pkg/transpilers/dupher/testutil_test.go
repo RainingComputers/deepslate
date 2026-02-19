@@ -115,13 +115,13 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	dupherRoot := repoRoot()
-	validateGoSyntax(t, tt.input, tt.name+" input", dupherRoot)
+	projectRoot := repoRoot()
+	validateGoSyntax(t, tt.input, tt.name+" input", projectRoot)
 
 	quotedInput := strconv.Quote(tt.input)
 	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
 
-	validateGoSyntax(t, want, tt.name+" want", dupherRoot)
+	validateGoSyntax(t, want, tt.name+" want", projectRoot)
 
 	tokens := dupher.Tokenize(tt.input)
 	got_ast, err := dupher.Parse(tokens, tt.input)
@@ -129,7 +129,7 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 		t.Fatalf("parse error %v", err)
 	}
 
-	got, err := dupher.Transpile(*got_ast, tt.input, transpileDir(dupherRoot))
+	got, err := dupher.Transpile(*got_ast, tt.input, transpileDir(projectRoot))
 	if err != nil {
 		t.Fatalf("transpile error %v", err)
 	}
@@ -140,14 +140,14 @@ func runTranspilerTest(t *testing.T, tt transpileTestCase) {
 }
 
 func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
-	dupherRoot := repoRoot()
+	projectRoot := repoRoot()
 	tokens := dupher.Tokenize(tt.input)
 	ast, err := dupher.Parse(tokens, tt.input)
 	if err != nil {
 		t.Fatalf("parse error %v", err)
 	}
 
-	_, err = dupher.Transpile(*ast, tt.input, transpileDir(dupherRoot))
+	_, err = dupher.Transpile(*ast, tt.input, transpileDir(projectRoot))
 	if err == nil {
 		t.Fatalf("expected transpile error but got nil")
 	}
@@ -170,7 +170,7 @@ func validateGoSyntax(
 	t *testing.T,
 	code string,
 	testName string,
-	dupherRoot string,
+	projectRoot string,
 ) {
 	t.Helper()
 
@@ -188,8 +188,8 @@ func validateGoSyntax(
 			")\n\n"+
 			"replace github.com/RainingComputers/deepslate => %s\n"+
 			"replace github.com/RainingComputers/deepslate/prelude => %s\n",
-		dupherRoot,
-		filepath.Join(dupherRoot, "prelude"),
+		projectRoot,
+		filepath.Join(projectRoot, "prelude"),
 	)
 
 	err = os.WriteFile(
@@ -235,8 +235,8 @@ func validateGoSyntax(
 	}
 }
 
-func transpileDir(dupherRoot string) string {
-	return filepath.Join(dupherRoot, "prelude")
+func transpileDir(projectRoot string) string {
+	return filepath.Join(projectRoot, "prelude")
 }
 
 func repoRoot() string {

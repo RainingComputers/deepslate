@@ -1,6 +1,10 @@
+import importlib
 import json
+import os
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -13,12 +17,11 @@ from testcontainers.postgres import PostgresContainer
 
 from deepslate import libdpsl
 from deepslate.types import Context, EventNotify
+from deepslate.blocks import ProgramBlock
 from deepslate.isolate import Isolate, new_isolate
 from deepslate.errors import IsolateError
 from deepslate.compiler import compile, Branch, Jump
 from deepslate.worker import spawn_workers
-import deepslate.prelude as prelude_module
-from deepslate.transpile import transpile_flow, transpile_source
 
 
 @dataclass
@@ -79,7 +82,8 @@ class WantTrace:
 @dataclass
 class WorkerTestCase:
     name: str
-    source: str
+    flow_name: str
+    source: dict[str, str]
     steps: list[WorkerTestStep]
     want_traces: list[WantTrace]
 
@@ -203,115 +207,182 @@ def assert_isolate_step(
 
 def run_worker_test(
     tc: WorkerTestCase,
-    platform_handle: int,
+    platform: int,
 ) -> None:
-    mypy_validate(tc.source, tc.name)
-
-    func_name = flow_func_name(tc.source)
-    program_name, program = transpile_flow(tc.source, func_name, prelude_module)
-    programs = {program_name: program}
-
-    spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(2, platform_handle, programs)
+    tmp_dir, pkg_name, flow_names = write_project(tc.source, tc.name)
 
     try:
-        isolate_name = "test-%s-%d" % (program_name, int(time.time() * 1000))
-        spawn_fn(isolate_name, program_name)
+        mypy_validate(tmp_dir, pkg_name, tc.name)
 
-        time.sleep(0.2)
+        program_blocks = load_flows(tmp_dir, pkg_name, flow_names)
 
-        for step_idx, step in enumerate(tc.steps):
-            if step.request is not None:
-                url = "http://localhost:18768%s" % step.request.path
-                http_requests.post(
-                    url,
-                    data=step.request.body,
-                    headers={"Content-Type": "application/json"},
+        spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(
+            2, platform, program_blocks
+        )
+
+        try:
+            run_worker_test_inner(tc, spawn_fn, get_fn, trace_fn, tc.flow_name)
+        finally:
+            shutdown_fn()
+
+    finally:
+        shutil.rmtree(tmp_dir)
+
+
+def run_worker_test_inner(
+    tc: WorkerTestCase,
+    spawn_fn: Any,
+    get_fn: Any,
+    trace_fn: Any,
+    flow_name: str,
+) -> None:
+    isolate_name = "test-%s-%d" % (flow_name, int(time.time() * 1000))
+    spawn_fn(isolate_name, flow_name)
+
+    time.sleep(0.2)
+
+    for step_idx, step in enumerate(tc.steps):
+        if step.request is not None:
+            url = "http://localhost:18768%s" % step.request.path
+            http_requests.post(
+                url,
+                data=step.request.body,
+                headers={"Content-Type": "application/json"},
+            )
+            time.sleep(0.2)
+
+        if step.sleep > 0:
+            time.sleep(step.sleep)
+
+        if step.want_vars is not None:
+            for var_name, want_value in step.want_vars.items():
+                got_value = get_fn(isolate_name, var_name)
+                assert (
+                    got_value == want_value
+                ), "step %d var %s mismatch got %r want %r" % (
+                    step_idx,
+                    var_name,
+                    got_value,
+                    want_value,
                 )
-                time.sleep(0.2)
 
-            if step.sleep > 0:
-                time.sleep(step.sleep)
+    if tc.want_traces:
+        got_traces = trace_fn(isolate_name)
 
-            if step.want_vars is not None:
-                for var_name, want_value in step.want_vars.items():
-                    got_value = get_fn(isolate_name, var_name)
-                    assert (
-                        got_value == want_value
-                    ), "step %d var %s mismatch got %r want %r" % (
-                        step_idx,
-                        var_name,
-                        got_value,
-                        want_value,
-                    )
+        assert len(got_traces) == len(
+            tc.want_traces
+        ), "trace count mismatch got %d want %d" % (
+            len(got_traces),
+            len(tc.want_traces),
+        )
 
-        if tc.want_traces:
-            got_traces = trace_fn(isolate_name)
+        for i, want_trace in enumerate(tc.want_traces):
+            got_trace = got_traces[i]
 
-            assert len(got_traces) == len(
-                tc.want_traces
-            ), "trace count mismatch got %d want %d" % (
-                len(got_traces),
-                len(tc.want_traces),
+            key_mismatch = (
+                want_trace.key is not None and got_trace["Key"] != want_trace.key
+            )
+            assert not key_mismatch, "trace %d key mismatch got %r want %r" % (
+                i,
+                got_trace["Key"],
+                want_trace.key,
             )
 
-            for i, want_trace in enumerate(tc.want_traces):
-                got_trace = got_traces[i]
+            assert (
+                got_trace["BeforePC"] == want_trace.before_pc
+            ), "trace %d before_pc mismatch got %d want %d" % (
+                i,
+                got_trace["BeforePC"],
+                want_trace.before_pc,
+            )
 
-                key_mismatch = (
-                    want_trace.key is not None and got_trace["Key"] != want_trace.key
-                )
-                assert not key_mismatch, "trace %d key mismatch got %r want %r" % (
-                    i,
-                    got_trace["Key"],
-                    want_trace.key,
-                )
-
-                assert (
-                    got_trace["BeforePC"] == want_trace.before_pc
-                ), "trace %d before_pc mismatch got %d want %d" % (
-                    i,
-                    got_trace["BeforePC"],
-                    want_trace.before_pc,
-                )
-
-                assert (
-                    got_trace["Terminated"] == want_trace.terminated
-                ), "trace %d terminated mismatch got %r want %r" % (
-                    i,
-                    got_trace["Terminated"],
-                    want_trace.terminated,
-                )
-    finally:
-        shutdown_fn()
+            assert (
+                got_trace["Terminated"] == want_trace.terminated
+            ), "trace %d terminated mismatch got %r want %r" % (
+                i,
+                got_trace["Terminated"],
+                want_trace.terminated,
+            )
 
 
-def flow_func_name(source: str) -> str:
-    match = re.search(r"(?:async\s+)?def\s+(\w+)", source)
-    if match is None:
-        raise ValueError("no function definition found in source")
+def write_project(source: dict[str, str], name: str) -> tuple[str, str, list[str]]:
+    tmp_dir = tempfile.mkdtemp(prefix="dython-worker-test-")
+    pkg_name = "test_%s_%d" % (name, int(time.time() * 1000))
+    pkg_dir = os.path.join(tmp_dir, pkg_name)
 
-    return match.group(1)
+    files, flows = collect_sources(source)
+    init_content, flow_names = init_source(flows)
+
+    os.mkdir(pkg_dir)
+
+    for file_name, content in files:
+        with open(os.path.join(pkg_dir, file_name), "w") as f:
+            f.write(content)
+
+    with open(os.path.join(pkg_dir, "__init__.py"), "w") as f:
+        f.write(init_content)
+
+    return tmp_dir, pkg_name, flow_names
 
 
-def mypy_validate(source: str, name: str) -> None:
-    transpiled = transpile_source(source, prelude_module)
-    imports = "from deepslate.prelude import *\n"
+def collect_sources(
+    source: dict[str, str],
+) -> tuple[list[tuple[str, str]], dict[str, list[str]]]:
+    files: list[tuple[str, str]] = []
+    flows: dict[str, list[str]] = {}
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as temp:
-        temp.write(imports + transpiled)
-        temp.flush()
+    for file_name, content in source.items():
+        files.append((file_name, content))
 
-        result = subprocess.run(
-            ["uv", "run", "python3", "-m", "mypy", temp.name],
-            capture_output=True,
-            text=True,
-        )
+        matches = re.findall(r"@flow\s+(?:async\s+)?def\s+(\w+)", content)
+        if matches:
+            flows[file_name] = matches
 
-        assert result.returncode == 0, "mypy failed for %s:\n%s\n%s" % (
-            name,
-            result.stdout,
-            result.stderr,
-        )
+    return files, flows
+
+
+def init_source(flows: dict[str, list[str]]) -> tuple[str, list[str]]:
+    import_lines: list[str] = []
+    flow_names: list[str] = []
+
+    for file_name, func_names in flows.items():
+        module_name = file_name.replace(".py", "")
+
+        for func_name in func_names:
+            import_lines.append("from .%s import %s" % (module_name, func_name))
+            flow_names.append(func_name)
+
+    call_lines = ["%s = %s()" % (name, name) for name in flow_names]
+
+    content = "\n".join(import_lines) + "\n\n" + "\n".join(call_lines) + "\n"
+
+    return content, flow_names
+
+
+def load_flows(
+    tmp_dir: str,
+    pkg_name: str,
+    flow_names: list[str],
+) -> dict[str, ProgramBlock]:
+    sys.path.insert(0, tmp_dir)
+    pkg = importlib.import_module(pkg_name)
+
+    return {name: getattr(pkg, name) for name in flow_names}
+
+
+def mypy_validate(tmp_dir: str, pkg_name: str, name: str) -> None:
+    result = subprocess.run(
+        ["uv", "run", "python3", "-m", "mypy", "-p", pkg_name],
+        capture_output=True,
+        text=True,
+        cwd=tmp_dir,
+    )
+
+    assert result.returncode == 0, "mypy failed for %s:\n%s\n%s" % (
+        name,
+        result.stdout,
+        result.stderr,
+    )
 
 
 def setup_platform() -> tuple[int, PostgresContainer]:

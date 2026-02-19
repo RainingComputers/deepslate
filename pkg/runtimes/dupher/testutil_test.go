@@ -46,9 +46,15 @@ type isolateTestStep struct {
 
 type workerTestCase struct {
 	name       string
-	source     string
+	source     map[string]string
 	steps      []workerTestStep
 	wantTraces []platforms.Trace
+}
+
+type dsGoFile struct {
+	tcName     string
+	goFileName string
+	content    string
 }
 
 type workerTestStep struct {
@@ -301,8 +307,8 @@ func spawnBinary(
 		return nil, "", "", nil, err
 	}
 
-	dupherRoot := repoRoot()
-	path, nameMap, err := buildBinary(tests, tmpDir, dupherRoot)
+	projectRoot := repoRoot()
+	path, nameMap, err := buildBinary(tests, tmpDir, projectRoot)
 	if err != nil {
 		os.RemoveAll(tmpDir)
 		testcontainers.TerminateContainer(pg)
@@ -360,36 +366,51 @@ func startPostgres(ctx context.Context) (*postgres.PostgresContainer, string, er
 func buildBinary(
 	testCases []workerTestCase,
 	tmpDir string,
-	dupherRoot string,
+	projectRoot string,
 ) (string, map[string]string, error) {
-	var funcCodes []string
-	var flowNames []string
+	goFiles, dsGoFiles := collectSources(testCases)
 	nameMap := make(map[string]string)
 
-	for _, tc := range testCases {
-		funcCode, flowName, err := transpileFlow(tc.source, dupherRoot)
+	for fileName, content := range goFiles {
+		goFilePath := filepath.Join(tmpDir, fileName)
+		err := os.WriteFile(goFilePath, []byte(content), 0644)
+		if err != nil {
+			return "", nil, fmt.Errorf("write %s %w", fileName, err)
+		}
+	}
+
+	var flowNames []string
+	for _, dsGoFile := range dsGoFiles {
+		transpiled, flowName, err := transpileFlow(dsGoFile.content, projectRoot)
 		if err != nil {
 			return "", nil, err
 		}
 
-		funcCodes = append(funcCodes, funcCode)
+		goFilePath := filepath.Join(tmpDir, dsGoFile.goFileName)
+		err = os.WriteFile(goFilePath, []byte(transpiled), 0644)
+		if err != nil {
+			return "", nil, fmt.Errorf(
+				"write %s %w", dsGoFile.goFileName, err,
+			)
+		}
+
 		flowNames = append(flowNames, flowName)
-		nameMap[tc.name] = flowName
+		nameMap[dsGoFile.tcName] = flowName
 	}
 
-	mainGoMod, err := os.ReadFile(filepath.Join(dupherRoot, "go.mod"))
+	mainGoMod, err := os.ReadFile(filepath.Join(projectRoot, "go.mod"))
 	if err != nil {
 		return "", nil, fmt.Errorf("read main go.mod %w", err)
 	}
 
-	goMod := goModSource(string(mainGoMod), dupherRoot)
+	goMod := goModSource(string(mainGoMod), projectRoot)
 
 	err = os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte(goMod), 0644)
 	if err != nil {
 		return "", nil, fmt.Errorf("write go.mod %w", err)
 	}
 
-	mainGoSum, err := os.ReadFile(filepath.Join(dupherRoot, "go.sum"))
+	mainGoSum, err := os.ReadFile(filepath.Join(projectRoot, "go.sum"))
 	if err == nil {
 		err = os.WriteFile(filepath.Join(tmpDir, "go.sum"), mainGoSum, 0644)
 		if err != nil {
@@ -397,7 +418,7 @@ func buildBinary(
 		}
 	}
 
-	binWrapper := binSource(funcCodes, flowNames)
+	binWrapper := binSource(flowNames)
 
 	mainFile := filepath.Join(tmpDir, "main.go")
 	err = os.WriteFile(mainFile, []byte(binWrapper), 0644)
@@ -406,7 +427,7 @@ func buildBinary(
 	}
 
 	path := filepath.Join(tmpDir, "worker")
-	cmd := exec.Command("go", "build", "-o", path, mainFile)
+	cmd := exec.Command("go", "build", "-o", path, ".")
 	cmd.Dir = tmpDir
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -416,7 +437,35 @@ func buildBinary(
 	return path, nameMap, nil
 }
 
-func transpileFlow(source string, dupherRoot string) (string, string, error) {
+func collectSources(
+	testCases []workerTestCase,
+) (map[string]string, []dsGoFile) {
+	goFiles := make(map[string]string)
+	var dsGoFiles []dsGoFile
+
+	for _, tc := range testCases {
+		for fileName, content := range tc.source {
+			if strings.HasSuffix(fileName, ".ds.go") {
+				goFileName := strings.TrimSuffix(
+					fileName, ".ds.go",
+				) + ".go"
+
+				dsGoFiles = append(dsGoFiles, dsGoFile{
+					tcName:     tc.name,
+					goFileName: goFileName,
+					content:    content,
+				})
+
+			} else {
+				goFiles[fileName] = content
+			}
+		}
+	}
+
+	return goFiles, dsGoFiles
+}
+
+func transpileFlow(source string, projectRoot string) (string, string, error) {
 	tokens := dupher.Tokenize(source)
 
 	ast, err := dupher.Parse(tokens, source)
@@ -433,7 +482,7 @@ func transpileFlow(source string, dupherRoot string) (string, string, error) {
 		)
 	}
 
-	transpiled, err := dupher.Transpile(*ast, source, transpileDir(dupherRoot))
+	transpiled, err := dupher.Transpile(*ast, source, transpileDir(projectRoot))
 	if err != nil {
 		return "", "", fmt.Errorf("transpile error %w", err)
 	}
@@ -451,28 +500,14 @@ func transpileFlow(source string, dupherRoot string) (string, string, error) {
 		)
 	}
 
-	funcCode, err := stripImpDecl(transpiled)
-	if err != nil {
-		return "", "", err
-	}
-
-	return funcCode, flowName, nil
+	return transpiled, flowName, nil
 }
 
-func transpileDir(dupherRoot string) string {
-	return filepath.Join(dupherRoot, "prelude")
+func transpileDir(projectRoot string) string {
+	return filepath.Join(projectRoot, "prelude")
 }
 
-func stripImpDecl(transpiled string) (string, error) {
-	funcStart := strings.Index(transpiled, "func ")
-	if funcStart == -1 {
-		return "", fmt.Errorf("could not find function in transpiled code")
-	}
-
-	return transpiled[funcStart:], nil
-}
-
-func goModSource(mainGoMod string, dupherRoot string) string {
+func goModSource(mainGoMod string, projectRoot string) string {
 	goMod := strings.Replace(
 		mainGoMod,
 		"module github.com/RainingComputers/deepslate",
@@ -481,11 +516,11 @@ func goModSource(mainGoMod string, dupherRoot string) string {
 	)
 	goMod += fmt.Sprintf(
 		"\nreplace github.com/RainingComputers/deepslate => %s\n",
-		dupherRoot,
+		projectRoot,
 	)
 	goMod += fmt.Sprintf(
 		"replace github.com/RainingComputers/deepslate/prelude => %s\n",
-		filepath.Join(dupherRoot, "prelude"),
+		filepath.Join(projectRoot, "prelude"),
 	)
 	goMod += "require github.com/RainingComputers/deepslate v0.0.0\n"
 	goMod += "require github.com/RainingComputers/deepslate/prelude v0.0.0\n"
@@ -502,18 +537,13 @@ func repoRoot() string {
 	return filepath.Dir(filepath.Dir(filepath.Dir(wd)))
 }
 
-func binSource(funcCodes []string, flowNames []string) string {
-	var funcs strings.Builder
-	for _, funcCode := range funcCodes {
-		funcs.WriteString(funcCode)
-		funcs.WriteString("\n\n")
-	}
-
+func binSource(flowNames []string) string {
 	var progBlocks strings.Builder
 	for i, flowName := range flowNames {
 		if i > 0 {
 			progBlocks.WriteString("\n\t")
 		}
+
 		progBlocks.WriteString(
 			fmt.Sprintf(
 				"programBlocks[\"%s\"] = %s()",
@@ -543,10 +573,7 @@ import (
 	ds "github.com/RainingComputers/deepslate/pkg"
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/RainingComputers/deepslate/pkg/platforms/postgres"
-	"github.com/RainingComputers/deepslate/prelude"
 )
-
-%s
 
 func run() error {
 	if len(os.Args) != 4 {
@@ -704,7 +731,7 @@ func spawnCtrl(
 		"GET /health",
 		func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode("healthy")
+			json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
 		},
 	)
 
@@ -741,7 +768,6 @@ func main() {
 	}
 }
 `,
-		funcs.String(),
 		progBlocks.String(),
 	)
 }

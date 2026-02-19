@@ -13,7 +13,7 @@ func TestWorker(t *testing.T) {
 	tests := []workerTestCase{
 		{
 			name: "even_odd_counter",
-			source: `package main
+			source: map[string]string{"counter.ds.go": `package main
 
 import "github.com/RainingComputers/deepslate/prelude"
 
@@ -42,7 +42,7 @@ func Counter() {
 
 	}
 }
-`,
+`},
 			steps: []workerTestStep{
 				{
 					request: &httpRequest{
@@ -98,7 +98,7 @@ func Counter() {
 		},
 		{
 			name: "sleep_timer",
-			source: `package main
+			source: map[string]string{"sleep_test.ds.go": `package main
 
 import "github.com/RainingComputers/deepslate/prelude"
 
@@ -110,7 +110,7 @@ func SleepTest() {
 	prelude.Sleep(1 * time.Second)
 	counter = 3
 }
-`,
+`},
 			steps: []workerTestStep{
 				{
 					sleep: 200 * time.Millisecond,
@@ -144,20 +144,29 @@ func SleepTest() {
 		},
 		{
 			name: "http_request",
-			source: `package main
+			source: map[string]string{
+				"respstruct.go": `package main
+
+type HealthResp struct {
+	Status string
+}
+`,
+				"http_request_test.ds.go": `package main
 
 import "github.com/RainingComputers/deepslate/prelude"
 
 func HttpRequestTest() {
 	var responseData []byte
 	var err error
+	var resp HealthResp
 	var status string = ""
 	var success bool = false
 	var fail bool = false
 
 	url := "http://localhost:18766/health"
 	responseData, err = prelude.HttpRequest("GET", url, map[string]string{}, []byte{})
-	status, err = prelude.JsonUnmarshal[string](responseData)
+	resp, err = prelude.JsonUnmarshal[HealthResp](responseData)
+	status = resp.Status
 
 	if err == nil {
 		success = true
@@ -168,6 +177,7 @@ func HttpRequestTest() {
 	}
 }
 `,
+			},
 			steps: []workerTestStep{
 				{
 					sleep: 500 * time.Millisecond,
