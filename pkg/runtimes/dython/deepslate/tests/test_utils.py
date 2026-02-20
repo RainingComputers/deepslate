@@ -10,18 +10,17 @@ import threading
 import time
 from dataclasses import dataclass
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from typing import Any, Optional
+from typing import Any, Optional, Callable
 
 import requests as http_requests
 from testcontainers.postgres import PostgresContainer
 
-from deepslate import libdpsl
+from deepslate import new_postgres, spawn_workers
 from deepslate.types import Context, EventNotify
 from deepslate.blocks import ProgramBlock
 from deepslate.isolate import Isolate, new_isolate
 from deepslate.errors import IsolateError
 from deepslate.compiler import compile, Branch, Jump
-from deepslate.worker import spawn_workers
 
 
 @dataclass
@@ -385,7 +384,7 @@ def mypy_validate(tmp_dir: str, pkg_name: str, name: str) -> None:
     )
 
 
-def setup_platform() -> tuple[int, PostgresContainer]:
+def setup_platform() -> tuple[int, Callable[[], None], PostgresContainer]:
     pg = PostgresContainer("postgres:18-alpine")
     pg.start()
     time.sleep(2)
@@ -398,9 +397,9 @@ def setup_platform() -> tuple[int, PostgresContainer]:
     else:
         dburl += "?sslmode=disable"
 
-    platform = libdpsl.new_postgres(1, dburl, "localhost:18768", 100, 100, 5)
+    platform, shutdown_platform = new_postgres(1, dburl, "localhost:18768", 100, 100, 5)
 
-    return platform, pg
+    return platform, shutdown_platform, pg
 
 
 def teardown_platform(pg: PostgresContainer) -> None:

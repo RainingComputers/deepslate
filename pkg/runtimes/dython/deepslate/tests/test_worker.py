@@ -238,10 +238,11 @@ def test_worker(platform: int, test: WorkerTestCase) -> None:
 
 @pytest.fixture(scope="module")
 def platform() -> Generator[int, None, None]:
-    platform_handle, postgres = setup_platform()
+    platform_handle, shutdown_platform, postgres = setup_platform()
     http_server, _ = spawn_http_server(18769)
 
     yield platform_handle
 
+    shutdown_platform()
     shutdown_http_server(http_server)
     teardown_platform(postgres)

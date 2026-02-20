@@ -209,6 +209,17 @@ def spawn_workers(
     return spawn_fn, get_fn, trace_fn, shutdown_fn
 
 
+def new_postgres(
+    id: int, dburl: str, addr: str, interval: int, timer_res: int, limit: int
+) -> tuple[int, ShutdownFn]:
+    platform_handle = libdpsl.new_postgres(id, dburl, addr, interval, timer_res, limit)
+
+    def shutdown_fn() -> None:
+        libdpsl.close_handle(platform_handle)
+
+    return platform_handle, shutdown_fn
+
+
 def spawn_inspector(platform_handle: int, addr: str) -> ShutdownFn:
     shutdown_handle = libdpsl.spawn_inspector(platform_handle, addr)
 
