@@ -45,15 +45,17 @@ func worker(
 func spawn(
 	name string,
 	program string,
+	flowargs map[string]any,
 	platform platforms.Platform,
 	programs map[string][]Instruction,
 	sources map[string]string,
 ) (uint, bool, error) {
-	allocid, ctx, err := platform.Allocate()
+	allocid, err := platform.Allocate()
 	if err != nil {
 		return 0, false, err
 	}
 
+	ctx := platforms.Context{Vars: flowargs}
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	events, line, err := isolate.Run(nil)
 
@@ -96,7 +98,7 @@ func SpawnWorkers(
 	platform platforms.Platform,
 	transpiled map[string]ProgramBlock,
 ) (
-	func(string, string) (uint, bool, error),
+	func(string, string, map[string]any) (uint, bool, error),
 	func(string, string) (any, error),
 	func(string) ([]platforms.Trace, error),
 	context.CancelFunc,
@@ -114,9 +116,15 @@ func SpawnWorkers(
 	for range parallelism {
 		go worker(platformCh, platform, programs, sources, shutdownCtx)
 	}
-
-	spawnFn := func(name string, program string) (uint, bool, error) {
-		return spawn(name, program, platform, programs, sources)
+	spawnFn := func(
+		name string,
+		program string,
+		flowargs map[string]any,
+	) (uint, bool, error) {
+		return spawn(
+			name, program, flowargs,
+			platform, programs, sources,
+		)
 	}
 
 	get := func(name string, var_ string) (any, error) {

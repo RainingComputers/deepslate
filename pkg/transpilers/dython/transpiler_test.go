@@ -457,6 +457,21 @@ def for_over_dict() -> ds.ProgramBlock:
 `,
 		},
 		{
+			name: "flow with params",
+			input: `async def greet(name: str, count: int) -> None:
+    _ = name
+    _ = count
+`,
+			want: `from deepslate import blocks as ds
+def greet() -> ds.ProgramBlock:
+    return ds.program(ds.body(15,
+        ds.sync(1, lambda ctx: ctx.set_var("name", (ctx.get_var("name", str)))),
+        ds.sync(1, lambda ctx: ctx.set_var("count", (ctx.get_var("count", int)))),
+        ds.sync(2, lambda ctx: ctx.set_var("_", (ctx.get_var("name", str)))),
+        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("count", int))))), <input>)
+`,
+		},
+		{
 			name: "return without expression",
 			input: `async def void_return() -> None:
     x: int = 10

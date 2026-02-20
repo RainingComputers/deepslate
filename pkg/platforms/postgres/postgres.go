@@ -62,18 +62,16 @@ func NewPostgres(
 	}, nil
 }
 
-func (p Postgres) Allocate() (uint, platforms.Context, error) {
+func (p Postgres) Allocate() (uint, error) {
 	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
 	if err != nil {
-		return 0, platforms.Context{}, &platforms.PlatformError{
+		return 0, &platforms.PlatformError{
 			Message: "unable to allocate isolate ID",
 			Err:     err,
 		}
 	}
 
-	ctx := platforms.Context{Vars: make(map[string]any)}
-
-	return id, ctx, nil
+	return id, nil
 }
 
 type isolateStateExistsRow struct {

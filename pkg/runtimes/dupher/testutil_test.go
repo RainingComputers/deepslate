@@ -47,6 +47,7 @@ type isolateTestStep struct {
 type workerTestCase struct {
 	name       string
 	source     map[string]string
+	flowargs   map[string]any
 	steps      []workerTestStep
 	wantTraces []platforms.Trace
 }
@@ -199,7 +200,7 @@ func runWorkerTest(
 	httpAddr string,
 	controlAddr string,
 ) {
-	spawnIsolate(t, controlAddr, isolateName, flowName)
+	spawnIsolate(t, controlAddr, isolateName, flowName, tc.flowargs)
 
 	for stepIdx, step := range tc.steps {
 		if step.request != nil {
@@ -629,7 +630,7 @@ func run() error {
 
 func spawnCtrl(
 	httpAddr string,
-	spawn func(string, string) (uint, bool, error),
+	spawn func(string, string, map[string]any) (uint, bool, error),
 	get func(string, string) (any, error),
 	trace func(string) ([]platforms.Trace, error),
 ) (func(), error) {
@@ -655,9 +656,10 @@ func spawnCtrl(
 			isolateName := r.PathValue("name")
 
 			var req struct {
-				FlowName string `+"`json:\"flowName\"`"+`
+				FlowName string
+				FlowArgs map[string]any
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			if err := gob.NewDecoder(r.Body).Decode(&req); err != nil {
 				http.Error(
 					w,
 					"invalid request body",
@@ -666,7 +668,12 @@ func spawnCtrl(
 				return
 			}
 
-			_, _, err := spawn(isolateName, req.FlowName)
+			flowArgs := req.FlowArgs
+			if flowArgs == nil {
+				flowArgs = map[string]any{}
+			}
+
+			_, _, err := spawn(isolateName, req.FlowName, flowArgs)
 			if err != nil {
 				http.Error(
 					w,
@@ -816,11 +823,31 @@ func spawnIsolate(
 	controlAddr string,
 	isolateName string,
 	flowName string,
+	flowargs map[string]any,
 ) {
-	spawnURL := fmt.Sprintf("http://%s/control/isolates/%s", controlAddr, isolateName)
-	spawnBody := fmt.Sprintf(`{"flowName":"%s"}`, flowName)
+	spawnURL := fmt.Sprintf(
+		"http://%s/control/isolates/%s",
+		controlAddr, isolateName,
+	)
 
-	resp, err := http.Post(spawnURL, "application/json", strings.NewReader(spawnBody))
+	reqBody := struct {
+		FlowName string
+		FlowArgs map[string]any
+	}{
+		FlowName: flowName,
+		FlowArgs: flowargs,
+	}
+
+	var buf strings.Builder
+	if err := gob.NewEncoder(&buf).Encode(&reqBody); err != nil {
+		t.Fatalf("failed to encode spawn body %v", err)
+	}
+
+	resp, err := http.Post(
+		spawnURL,
+		"application/octet-stream",
+		strings.NewReader(buf.String()),
+	)
 	if err != nil {
 		t.Fatalf("failed to spawn isolate %v", err)
 	}

@@ -85,7 +85,7 @@ func funcDecl(
 		imports:  importsMeta,
 	}
 
-	paramsNodeStr, err := params(ctx, node.Params)
+	readParamsStmts, err := params(ctx, node.Params)
 	if err != nil {
 		return "", err
 	}
@@ -99,31 +99,36 @@ func funcDecl(
 		ctx.retType = retType
 	}
 
-	bodyNodeStr, err := block(ctx, node.Body, 2)
+	bodyNodeStr, err := blockWrap(
+		ctx, node.Body, 2, readParamsStmts, nil, "", node.Body.Line,
+	)
 	if err != nil {
 		return "", err
 	}
 
 	funcName := trimSpecSuffix(node.Name)
 
-	return flowFunc(funcName, paramsNodeStr, bodyNodeStr, source), nil
+	return flowFunc(funcName, bodyNodeStr, source), nil
 }
 
-func params(ctx *transpileContext, node []ParamNode) (string, error) {
-	result := ""
+func params(ctx *transpileContext, node []ParamNode) ([]string, error) {
+	var readParamsStmts []string
 
-	for idx, paramNode := range node {
+	for _, paramNode := range node {
 		paramType, err := type_(paramNode.Type)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 
 		ctx.varTypes[paramNode.Name] = paramType
 
-		result += param(paramNode.Name, paramType, idx < len(node)-1)
+		readParamsStmts = append(
+			readParamsStmts,
+			syncWrap(setVar(paramNode.Name, getVar(paramNode.Name, paramType)), 1),
+		)
 	}
 
-	return result, nil
+	return readParamsStmts, nil
 }
 
 func type_(node TypeNode) (string, error) {

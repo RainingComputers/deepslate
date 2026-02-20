@@ -30,6 +30,9 @@ class _DeepslateAnnotated[**P, R]:
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         return self._func(*args, **kwargs)
 
+    def __getitem__(self, _item: Any) -> "_DeepslateAnnotated[P, R]":
+        return self
+
 
 def import_metadata(module: ModuleType, func_name: str) -> FuncMetadataOptional:
     func = getattr(module, func_name, None)

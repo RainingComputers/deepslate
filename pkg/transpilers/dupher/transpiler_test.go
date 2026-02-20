@@ -607,6 +607,29 @@ func MapLiterals() ds.ProgramBlock {
 `,
 		},
 		{
+			name: "flow with params",
+			input: `package main
+
+func GreetSpec(name string, count int) {
+	_ = name
+	_ = count
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func Greet() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Sync(1, func(ctx ds.Context) { ctx.SetVar("name", (ds.GetVar[string](ctx, "name"))) }),
+		ds.Sync(1, func(ctx ds.Context) { ctx.SetVar("count", (ds.GetVar[int](ctx, "count"))) }),
+		ds.Sync(4, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[string](ctx, "name"))) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "count"))) }),
+	), <input>)
+}
+`,
+		},
+		{
 			name: "function name with Spec suffix",
 			input: `package main
 

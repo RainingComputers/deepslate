@@ -198,6 +198,23 @@ async def impure_http_request_test():
             ],
         ),
         WorkerTestCase(
+            name="flow_with_args",
+            flow_name="add",
+            source={
+                "add.py": """\
+from deepslate import flow
+
+
+@flow
+async def add(a: int, b: int):
+    res: int = a + b
+""",
+            },
+            flowargs={"a": 3, "b": 5},
+            steps=[WorkerTestStep(sleep=0.2, want_vars={"res": 8})],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="impure_void",
             flow_name="impure_void_test",
             source={

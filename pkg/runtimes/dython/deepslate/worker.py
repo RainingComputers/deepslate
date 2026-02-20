@@ -107,13 +107,14 @@ def _worker(
 def _spawn(
     name: str,
     program: str,
+    flowargs: dict[str, Any],
     platform_handle: int,
     programs: dict[str, list[Instruction]],
     sources: dict[str, str],
 ) -> tuple[int, bool]:
     alloc_id = libdpsl.platform_allocate(platform_handle)
 
-    ctx = Context()
+    ctx = Context(vars=flowargs)
     instructions = programs[program]
     isolate = new_isolate(ctx, instructions, 0, 0)
 
@@ -161,7 +162,7 @@ def _compile(
     return sources, programs
 
 
-SpawnFn = Callable[[str, str], tuple[int, bool]]
+SpawnFn = Callable[[str, str, dict[str, Any]], tuple[int, bool]]
 GetFn = Callable[[str, str], Any]
 TraceFn = Callable[[str], list[dict[str, Any]]]
 ShutdownFn = Callable[[], None]
@@ -188,8 +189,8 @@ def spawn_workers(
         t.start()
         threads.append(t)
 
-    def spawn_fn(name: str, program: str) -> tuple[int, bool]:
-        return _spawn(name, program, platform_handle, programs, sources)
+    def spawn_fn(name: str, program: str, flowargs: dict[str, Any]) -> tuple[int, bool]:
+        return _spawn(name, program, flowargs, platform_handle, programs, sources)
 
     def get_fn(name: str, var_name: str) -> Any:
         result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)

@@ -192,7 +192,7 @@ func DSPlatformAllocate(
 		return 0
 	}
 
-	id, _, err := platform.Allocate()
+	id, err := platform.Allocate()
 	if err != nil {
 		setError(errOut, err)
 		return 0

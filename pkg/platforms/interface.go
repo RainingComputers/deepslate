@@ -204,7 +204,7 @@ type IsolateListResult struct {
 }
 
 type Platform interface {
-	Allocate() (uint, Context, error)
+	Allocate() (uint, error)
 	Spawn(
 		pc int,
 		line int,

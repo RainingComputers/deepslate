@@ -8,7 +8,7 @@ import sys
 import tempfile
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any, Optional, Callable
 
@@ -85,6 +85,7 @@ class WorkerTestCase:
     source: dict[str, str]
     steps: list[WorkerTestStep]
     want_traces: list[WantTrace]
+    flowargs: dict[str, Any] = field(default_factory=dict)
 
 
 def run_compiler_test(test_case: CompilerTestCase) -> None:
@@ -236,7 +237,7 @@ def run_worker_test_inner(
     flow_name: str,
 ) -> None:
     isolate_name = "test-%s-%d" % (flow_name, int(time.time() * 1000))
-    spawn_fn(isolate_name, flow_name)
+    spawn_fn(isolate_name, flow_name, tc.flowargs)
 
     time.sleep(0.2)
 

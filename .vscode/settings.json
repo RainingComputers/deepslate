@@ -25,6 +25,7 @@
     "Elif",
     "enumify",
     "Fcomplex",
+    "flowargs",
     "fsyntax",
     "GOARCH",
     "gofmt",

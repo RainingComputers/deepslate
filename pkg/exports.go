@@ -63,7 +63,7 @@ func SpawnWorkers(
 	platform platforms.Platform,
 	transpiled map[string]ProgramBlock,
 ) (
-	func(string, string) (uint, bool, error),
+	func(string, string, map[string]any) (uint, bool, error),
 	func(string, string) (any, error),
 	func(string) ([]platforms.Trace, error),
 	context.CancelFunc,

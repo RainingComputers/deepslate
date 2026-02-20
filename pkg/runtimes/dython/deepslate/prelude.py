@@ -176,7 +176,7 @@ def json_unmarshal_impl[T](
 @block(json_unmarshal_impl)
 def json_unmarshal[T](
     serialized: bytes,
-    tparam: type[T],
+    tparam: type[T] = type(None),  # type: ignore[assignment]
 ) -> T | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"

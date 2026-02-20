@@ -109,22 +109,13 @@ func dupherImport() string {
 	return "from deepslate import blocks as ds\n"
 }
 
-func flowFunc(name, params, body, source string) string {
+func flowFunc(name, body, source string) string {
 	return fmt.Sprintf(
-		"def %s(%s) -> ds.ProgramBlock:\n    return ds.program(%s, %s)\n",
+		"def %s() -> ds.ProgramBlock:\n    return ds.program(%s, %s)\n",
 		name,
-		params,
 		body,
 		strconv.Quote(source),
 	)
-}
-
-func param(name, typ string, hasComma bool) string {
-	if hasComma {
-		return fmt.Sprintf("%s: %s, ", name, typ)
-	}
-
-	return fmt.Sprintf("%s: %s", name, typ)
 }
 
 func indentStmt(depth int, stmt string) string {

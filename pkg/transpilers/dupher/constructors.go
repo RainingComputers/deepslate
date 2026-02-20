@@ -117,22 +117,13 @@ func genericFuncName(name string, typeParam string) string {
 	return fmt.Sprintf("%s[%s]", name, typeParam)
 }
 
-func flowFunc(name, params, body, source string) string {
+func flowFunc(name, body, source string) string {
 	return fmt.Sprintf(
-		"func %s(%s) ds.ProgramBlock {\n\treturn ds.Program(%s, %s)\n}\n",
+		"func %s() ds.ProgramBlock {\n\treturn ds.Program(%s, %s)\n}\n",
 		name,
-		params,
 		body,
 		strconv.Quote(source),
 	)
-}
-
-func param(name, typ string, hasComma bool) string {
-	if hasComma {
-		return fmt.Sprintf("%s %s, ", name, typ)
-	}
-
-	return fmt.Sprintf("%s %s", name, typ)
 }
 
 func indentStmt(depth int, stmt string) string {

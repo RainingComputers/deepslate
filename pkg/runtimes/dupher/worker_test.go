@@ -255,6 +255,25 @@ func ImpureHttpRequestTest() {
 			},
 		},
 		{
+			name: "flow_with_args",
+			source: map[string]string{"add.ds.go": `package main
+
+func AddSpec(a int, b int) {
+	res := a + b
+	_ = res
+}
+`},
+			flowargs: map[string]any{"a": 3, "b": 5},
+			steps: []workerTestStep{
+				{
+					sleep: 200 * time.Millisecond,
+					wantVars: map[string]any{
+						"res": 8,
+					},
+				},
+			},
+		},
+		{
 			name: "impure_void",
 			source: map[string]string{
 				"impurevoidutils.go": `package main
