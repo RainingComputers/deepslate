@@ -98,6 +98,17 @@ func Pass(line int) PassBlock {
 func Goto(line int, name string) GotoBlock {
 	return GotoBlock{line: line, name: name}
 }
+func Impure(line int, stmt func(Context)) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.CheckpointEvent{Id: ctx.GenKey()}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			stmt(ctx)
+			return nil
+		},
+	)
+}
 func Program(body Block, source string) ProgramBlock {
 	return ProgramBlock{body: body, source: source}
 }

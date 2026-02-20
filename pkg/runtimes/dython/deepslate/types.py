@@ -59,6 +59,14 @@ class TimerEvent:
         return self.id
 
 
+@dataclass
+class CheckpointEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
 class EventNotify(Protocol):
     def target(self) -> int: ...
 
@@ -81,6 +89,19 @@ class HttpListenEventNotify:
 
 @dataclass
 class TimerEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class CheckpointEventNotify:
     targ: int
     idx: int
     err: str | None
@@ -183,6 +204,14 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
+        elif isinstance(event, CheckpointEvent):
+            result.append(
+                EventUnion(
+                    type="CheckpointEvent",
+                    id=event.id,
+                )
+            )
+
     return result
 
 
@@ -220,6 +249,13 @@ def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
 
     if u.type == "TimerEventNotify":
         return TimerEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "CheckpointEventNotify":
+        return CheckpointEventNotify(
             targ=u.targ,
             idx=u.idx,
             err=u.err if u.err else None,

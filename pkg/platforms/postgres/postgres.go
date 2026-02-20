@@ -113,13 +113,13 @@ func (p Postgres) Spawn(
 	row, err := updateAndFetchOne(p.pool, `
 		WITH insert_attempt AS (
 			INSERT INTO isolates
-				(id, name, program, source, lang, pc, line, tick, events, cache, status,
+				(id, name, program, source, lang, pc, line, tick, events, status,
 				error, context, created_at, updated_at)
 			SELECT
-				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB, make_nulls_array($10),
-				$11::isolate_status,
-				$12::TEXT,
-				$13::JSONB, $14, $14
+				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB,
+				$10::isolate_status,
+				$11::TEXT,
+				$12::JSONB, $13, $13
 			ON CONFLICT (name) DO NOTHING
 			RETURNING id, name, program, source, lang, line, tick, events, status,
 				error, context, created_at, false AS exists
@@ -134,7 +134,7 @@ func (p Postgres) Spawn(
 		WHERE name = $2
 	`, pgx.RowToStructByName[isolateStateExistsRow],
 		allocid, name, program, source, lang, pc, line, tick,
-		eventsSer, len(events), status, errSer, ctxSer, now)
+		eventsSer, status, errSer, ctxSer, now)
 	if err != nil {
 		return 0, false, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to spawn isolate %d", allocid),
@@ -193,13 +193,12 @@ func (p Postgres) Update(
 			line = $5,
 			tick = $3,
 			events = $6::JSONB,
-			cache = make_nulls_array($7),
-			status = $8::isolate_status,
-			error = $9::TEXT,
-			context = $10::JSONB,
-			source = $12,
+			status = $7::isolate_status,
+			error = $8::TEXT,
+			context = $9::JSONB,
+			source = $11,
 			lock = -1,
-			updated_at = $11
+			updated_at = $10
 		WHERE id = $1
 			AND tick = $2
 			AND status = 'awaiting'
@@ -207,7 +206,7 @@ func (p Postgres) Update(
 			error, context, created_at, OLD.source as before_source,
 			OLD.context as before_ctx
 	`, pgx.RowToStructByName[updateResultRow],
-		id, currTick, nextTick, pc, line, eventsSer, len(events),
+		id, currTick, nextTick, pc, line, eventsSer,
 		status, errSer, ctxSer, now, source)
 	if err != nil {
 		return &platforms.PlatformError{
@@ -449,6 +448,7 @@ func (p *Postgres) Listen(
 
 	for range parallelism {
 		go timers(p, platformCh, shutdownCtx)
+		go checkpoints(p, platformCh, shutdownCtx)
 		go requests(p, platformCh, shutdownCtx)
 		go tracer(p, shutdownCtx)
 	}
@@ -691,6 +691,114 @@ func handleTimer(
 	})
 }
 
+type checkpointRow struct {
+	ID           uint   `db:"id"`
+	Idx          int    `db:"idx"`
+	CheckpointID string `db:"checkpoint_id"`
+	PC           int    `db:"pc"`
+	Line         int    `db:"line"`
+	Tick         int    `db:"tick"`
+	Program      string `db:"program"`
+	CtxSer       []byte `db:"context"`
+}
+
+func checkpoints(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	main := func() {
+		rows, err := fetchMany(p.pool, `
+			WITH candidates AS (
+				SELECT
+				DISTINCT ON (isolates.id)
+					isolates.id,
+					(event.idx-1)::INT AS idx,
+					event.elem->>'id' AS checkpoint_id,
+					isolates.pc,
+					isolates.line,
+					isolates.tick,
+					isolates.program,
+					isolates.context
+				FROM
+					isolates,
+					jsonb_array_elements(isolates.events)
+				WITH ORDINALITY AS event(elem, idx)
+				WHERE
+					isolates.status = 'awaiting'
+					AND isolates.lock = -1
+					AND isolates.events @> '[{"type":"CheckpointEvent"}]'
+					AND event.elem->>'type' = 'CheckpointEvent'
+				ORDER BY
+					isolates.id, event.idx
+				LIMIT $2
+			),
+			locked AS (
+				UPDATE isolates
+				SET lock = $1
+				WHERE id IN (SELECT id FROM candidates)
+				RETURNING id
+			)
+			SELECT * FROM candidates
+			WHERE id IN (SELECT id FROM locked)
+		`, pgx.RowToStructByName[checkpointRow], p.id, p.limit)
+		if err != nil {
+			log.Printf("platform: unable to poll checkpoints: %v", err)
+			return
+		}
+
+		for _, row := range rows {
+			go handleCheckpoint(row, platformCh)
+		}
+	}
+
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Println("platform: checkpoints shutting down")
+			return
+		default:
+		}
+
+		main()
+
+		time.Sleep(time.Duration(p.interval) * time.Millisecond)
+	}
+}
+
+func handleCheckpoint(
+	row checkpointRow,
+	platformCh chan platforms.PlatformNotification,
+) {
+	ctx, err := platforms.DeserCtxJSON(row.CtxSer)
+	if err != nil {
+		log.Printf(
+			"platform: unable to deserialize context for isolate %d: %v",
+			row.ID,
+			err,
+		)
+		return
+	}
+
+	match := notifyMatch{
+		target:  row.ID,
+		index:   uint(row.Idx),
+		pc:      row.PC,
+		line:    row.Line,
+		tick:    row.Tick,
+		program: row.Program,
+		ctx:     ctx,
+	}
+
+	notify([]notifyMatch{match}, platformCh, func(m notifyMatch) platforms.EventNotify {
+		return platforms.CheckpointEventNotify{
+			Targ: m.target,
+			Idx:  m.index,
+			Id:   row.CheckpointID,
+		}
+	})
+}
+
 type requestRow struct {
 	ID      uint              `db:"id"`
 	Idx     int               `db:"idx"`
@@ -698,17 +806,11 @@ type requestRow struct {
 	Url     string            `db:"url"`
 	Headers map[string]string `db:"headers"`
 	Data    []byte            `db:"data"`
-	Cached  *pendingResp      `db:"cached"`
 	PC      int               `db:"pc"`
 	Line    int               `db:"line"`
 	Tick    int               `db:"tick"`
 	Program string            `db:"program"`
 	CtxSer  []byte            `db:"context"`
-}
-
-type pendingResp struct {
-	Response []byte `json:"response"`
-	Err      string `json:"err"`
 }
 
 func requests(
@@ -727,7 +829,6 @@ func requests(
 					event.elem->>'url' AS url,
 					event.elem->'headers' AS headers,
 					event.elem->'data' AS data,
-					isolates.cache->(event.idx-1)::INT AS cached,
 					isolates.pc,
 					isolates.line,
 					isolates.tick,
@@ -761,7 +862,7 @@ func requests(
 		}
 
 		for _, row := range rows {
-			go handleRequest(p.pool, row, platformCh)
+			go handleRequest(row, platformCh)
 		}
 	}
 
@@ -780,7 +881,6 @@ func requests(
 }
 
 func handleRequest(
-	pool *pgxpool.Pool,
 	row requestRow,
 	platformCh chan platforms.PlatformNotification,
 ) {
@@ -794,23 +894,7 @@ func handleRequest(
 		return
 	}
 
-	var response pendingResp
-
-	if row.Cached != nil {
-		response = *row.Cached
-	} else {
-		response = makeRequest(row.Url, row.Method, row.Headers, row.Data)
-
-		_, err = update(pool, `
-			UPDATE isolates
-			SET cache = jsonb_set(cache, ARRAY[$2::TEXT], $3::JSONB)
-			WHERE id = $1
-		`, row.ID, row.Idx, response)
-		if err != nil {
-			log.Printf("platform: unable to store response for isolate %d: %v",
-				row.ID, err)
-		}
-	}
+	response, errStr := makeRequest(row.Url, row.Method, row.Headers, row.Data)
 
 	match := notifyMatch{
 		target:  row.ID,
@@ -827,8 +911,8 @@ func handleRequest(
 			Targ:     m.target,
 			Idx:      m.index,
 			Url:      row.Url,
-			Response: response.Response,
-			Err:      response.Err,
+			Response: response,
+			Err:      errStr,
 		}
 	})
 }
@@ -838,10 +922,10 @@ func makeRequest(
 	method string,
 	headers map[string]string,
 	data []byte,
-) pendingResp {
+) ([]byte, string) {
 	req, err := http.NewRequest(method, url, bytes.NewReader(data))
 	if err != nil {
-		return pendingResp{Err: err.Error()}
+		return nil, err.Error()
 	}
 
 	for key, value := range headers {
@@ -852,16 +936,16 @@ func makeRequest(
 	resp, err := client.Do(req)
 
 	if err != nil {
-		return pendingResp{Err: err.Error()}
+		return nil, err.Error()
 	}
 
 	defer resp.Body.Close()
 	response, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return pendingResp{Err: err.Error()}
+		return nil, err.Error()
 	}
 
-	return pendingResp{Response: response}
+	return response, ""
 }
 
 type notifyMatch struct {

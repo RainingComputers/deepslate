@@ -35,6 +35,8 @@
     "healthcheck",
     "httpaddr",
     "Idiomorph",
+    "impurehttprequestflow",
+    "impureutils",
     "incpc",
     "Instrs",
     "isinstance",

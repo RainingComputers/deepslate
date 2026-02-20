@@ -1,6 +1,7 @@
 from deepslate.imports import pure, impure, block
 from deepslate.transpile import transpile_flow, flow
 from deepslate.worker import spawn_workers, spawn_inspector
+from deepslate.errors import DSError
 from deepslate.prelude import (
     http_listen,
     http_request,
@@ -22,4 +23,5 @@ __all__ = [
     "pure",
     "impure",
     "block",
+    "DSError",
 ]

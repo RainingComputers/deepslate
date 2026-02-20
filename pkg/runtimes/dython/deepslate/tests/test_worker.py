@@ -23,8 +23,7 @@ from deepslate.tests.test_utils import (
             flow_name="counter",
             source={
                 "counter.py": """\
-from deepslate.prelude import *
-from deepslate.transpile import flow
+from deepslate import flow, http_listen, json_unmarshal, DSError
 
 
 @flow
@@ -80,8 +79,7 @@ async def counter():
             flow_name="sleep_test",
             source={
                 "sleep_test.py": """\
-from deepslate.prelude import *
-from deepslate.transpile import flow
+from deepslate import flow, sleep
 
 
 @flow
@@ -109,7 +107,7 @@ async def sleep_test():
             flow_name="http_request_test",
             source={
                 "helpers.py": """\
-from deepslate.imports import pure
+from deepslate import pure
 
 
 @pure
@@ -117,8 +115,7 @@ def get_status(resp: dict[str, str]) -> str:
     return resp["Status"]
 """,
                 "http_request_test.py": """\
-from deepslate.prelude import *
-from deepslate.transpile import flow
+from deepslate import flow, http_request, json_unmarshal, DSError
 from .helpers import get_status
 
 
@@ -148,6 +145,87 @@ async def http_request_test():
             want_traces=[
                 WantTrace(
                     before_pc=4, terminated=True, key="http://localhost:18769/health"
+                ),
+            ],
+        ),
+        WorkerTestCase(
+            name="impure_http_request",
+            flow_name="impure_http_request_test",
+            source={
+                "helpers.py": """\
+from deepslate import impure
+import urllib.request
+import json
+
+
+@impure
+def get_health_status(url: str) -> str:
+    with urllib.request.urlopen(url) as resp:
+        data = json.loads(resp.read().decode())
+        return data["Status"]
+""",
+                "impure_http_request_test.py": """\
+from deepslate import flow
+from .helpers import get_health_status
+
+
+@flow
+async def impure_http_request_test():
+    status: str = ""
+    status = get_health_status("http://localhost:18769/health")
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=0.5,
+                    want_vars={
+                        "status": "healthy",
+                    },
+                ),
+            ],
+            want_traces=[
+                WantTrace(
+                    before_pc=1,
+                    terminated=True,
+                ),
+            ],
+        ),
+        WorkerTestCase(
+            name="impure_void",
+            flow_name="impure_void_test",
+            source={
+                "helpers.py": """\
+from deepslate import impure
+
+
+@impure
+def noop() -> None:
+    pass
+""",
+                "impure_void_test.py": """\
+from deepslate import flow
+from .helpers import noop
+
+
+@flow
+async def impure_void_test():
+    x: int = 1
+    noop()
+    x = 2
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=0.2,
+                    want_vars={
+                        "x": 2,
+                    },
+                ),
+            ],
+            want_traces=[
+                WantTrace(
+                    before_pc=1,
+                    terminated=True,
                 ),
             ],
         ),

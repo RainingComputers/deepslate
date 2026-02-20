@@ -193,6 +193,101 @@ func HttpRequestTest() {
 				},
 			},
 		},
+		{
+			name: "impure_http_request",
+			source: map[string]string{
+				"impureutils.go": `package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+)
+
+//deepslate:impure
+func GetHealthStatus(url string) string {
+	resp, err := http.Get(url)
+	if err != nil {
+		return "error"
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "error"
+	}
+
+	var result map[string]any
+	err = json.Unmarshal(body, &result)
+	if err != nil {
+		return "error"
+	}
+
+	status, ok := result["Status"].(string)
+	if !ok {
+		return "error"
+	}
+
+	return status
+}
+`,
+				"impurehttprequestflow.ds.go": `package main
+
+func ImpureHttpRequestTest() {
+	status := GetHealthStatus("http://localhost:18766/health")
+	_ = status
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 500 * time.Millisecond,
+					wantVars: map[string]any{
+						"status": "healthy",
+					},
+				},
+			},
+			wantTraces: []platforms.Trace{
+				{
+					BeforePC:   0,
+					Terminated: true,
+				},
+			},
+		},
+		{
+			name: "impure_void",
+			source: map[string]string{
+				"impurevoidutils.go": `package main
+
+//deepslate:impure
+func Noop() {
+}
+`,
+				"impurevoidflow.ds.go": `package main
+
+func ImpureVoidTest() {
+	var x int = 1
+	Noop()
+	x = 2
+	_ = x
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 200 * time.Millisecond,
+					wantVars: map[string]any{
+						"x": 2,
+					},
+				},
+			},
+			wantTraces: []platforms.Trace{
+				{
+					BeforePC:   1,
+					Terminated: true,
+				},
+			},
+		},
 	}
 
 	nameMap, httpAddr, controlAddr, shutdown, err := spawnBinary(tests)

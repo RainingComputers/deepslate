@@ -160,6 +160,12 @@ func interEvents(events []Event) []EventUnion {
 				Id:     e.Id,
 				Expire: e.Expire,
 			}
+
+		case CheckpointEvent:
+			result[i] = EventUnion{
+				Type: "CheckpointEvent",
+				Id:   e.Id,
+			}
 		}
 	}
 
@@ -189,6 +195,11 @@ func uninterEvents(unions []EventUnion) []Event {
 			result[i] = TimerEvent{
 				Id:     u.Id,
 				Expire: u.Expire,
+			}
+
+		case "CheckpointEvent":
+			result[i] = CheckpointEvent{
+				Id: u.Id,
 			}
 		}
 	}
@@ -220,6 +231,15 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Id:   n.Id,
 			Err:  n.Err,
 		}
+
+	case CheckpointEventNotify:
+		return &EventNotifyUnion{
+			Type: "CheckpointEventNotify",
+			Targ: n.Targ,
+			Idx:  n.Idx,
+			Id:   n.Id,
+			Err:  n.Err,
+		}
 	}
 
 	return nil
@@ -242,6 +262,14 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 
 	case "TimerEventNotify":
 		return TimerEventNotify{
+			Targ: u.Targ,
+			Idx:  u.Idx,
+			Id:   u.Id,
+			Err:  u.Err,
+		}
+
+	case "CheckpointEventNotify":
+		return CheckpointEventNotify{
 			Targ: u.Targ,
 			Idx:  u.Idx,
 			Id:   u.Id,

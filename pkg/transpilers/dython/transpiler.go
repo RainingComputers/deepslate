@@ -777,9 +777,12 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	case transpilers.FuncTypePure:
 		return callExprPure(ctx, node, retType, funcMeta)
 
+	case transpilers.FuncTypeImpure:
+		return callExprImpure(ctx, node, retType, funcMeta)
+
 	default:
 		return "", "", &transpilers.TranspileError{
-			Message: "impure functions not implemented",
+			Message: "unknown function type",
 			Node:    &node,
 		}
 	}
@@ -843,6 +846,30 @@ func callExprBlock(
 
 	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
 	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Fun, allArgs))
+
+	if retVarName == "" {
+		return "", "", nil
+	}
+
+	return getVar(retVarName, retType), retType, nil
+}
+
+func callExprImpure(
+	ctx *transpileContext,
+	node CallExprNode,
+	retType string,
+	funcMeta transpilers.FuncMetadata,
+) (string, string, error) {
+	args, retVarName, err := argsListImpure(
+		ctx, node.Args, funcMeta.Args, node.Fun, node, retType,
+	)
+	if err != nil {
+		return "", "", err
+	}
+
+	ctx.stmts = append(ctx.stmts, funcCallImpure(
+		node.Fun, args, retVarName, node.Line,
+	))
 
 	if retVarName == "" {
 		return "", "", nil

@@ -97,9 +97,14 @@ type TimerEvent struct {
 	Expire uint64 `json:"expire"`
 }
 
+type CheckpointEvent struct {
+	Id string `json:"id"`
+}
+
 func (e HttpRequestEvent) Key() string { return e.Url }
 func (e HttpListenEvent) Key() string  { return e.Url }
 func (e TimerEvent) Key() string       { return e.Id }
+func (e CheckpointEvent) Key() string  { return e.Id }
 
 type EventNotify interface {
 	Target() uint
@@ -120,13 +125,22 @@ type TimerEventNotify struct {
 	Id   string
 	Err  string
 }
+type CheckpointEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
 
 func (e HttpListenEventNotify) Target() uint { return e.Targ }
 func (e TimerEventNotify) Target() uint      { return e.Targ }
+func (e CheckpointEventNotify) Target() uint { return e.Targ }
 func (e HttpListenEventNotify) Index() uint  { return e.Idx }
 func (e TimerEventNotify) Index() uint       { return e.Idx }
+func (e CheckpointEventNotify) Index() uint  { return e.Idx }
 func (e HttpListenEventNotify) Key() string  { return e.Url }
 func (e TimerEventNotify) Key() string       { return e.Id }
+func (e CheckpointEventNotify) Key() string  { return e.Id }
 
 type Trace struct {
 	ID           uint   `db:"id"`

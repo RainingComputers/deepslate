@@ -49,6 +49,9 @@ func If(line int, expr func(Context) bool, yes Block, no Block) IfBlock {
 }
 func Pass(line int) PassBlock              { return runtime.Pass(line) }
 func Goto(line int, name string) GotoBlock { return runtime.Goto(line, name) }
+func Impure(line int, stmt func(Context)) AwaitBlock {
+	return runtime.Impure(line, stmt)
+}
 func Program(body Block, source string) ProgramBlock {
 	return runtime.Program(body, source)
 }

@@ -157,6 +157,10 @@ func retWrap(stmt string, line int) string {
 	return fmt.Sprintf("ds.Ret(%d, func(ctx ds.Context) { %s })", line, stmt)
 }
 
+func impureWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.Impure(%d, func(ctx ds.Context) { %s })", line, stmt)
+}
+
 func ifWrap(cond string, yes string, no string, line int) string {
 	return fmt.Sprintf(
 		"ds.If(%d, func(ctx ds.Context) bool { return %s }, %s, %s)",
@@ -165,6 +169,20 @@ func ifWrap(cond string, yes string, no string, line int) string {
 		yes,
 		no,
 	)
+}
+
+func destructure(callStr string, count int) (string, []string) {
+	destVars := make([]string, count)
+
+	for i := range count {
+		destVars[i] = fmt.Sprintf("r%d", i)
+	}
+
+	destStr := fmt.Sprintf(
+		"%s := %s", strings.Join(destVars, ", "), callStr,
+	)
+
+	return destStr, destVars
 }
 
 func funcCallBlock(pkg string, funcName string, args []string) string {
@@ -185,6 +203,36 @@ func funcCallPure(pkg string, funcName string, args []string) string {
 	}
 
 	return fmt.Sprintf("%s.%s(%s)", pkg, funcName, argsStr)
+}
+
+func funcCallImpure(
+	pkg string,
+	funcName string,
+	args []string,
+	retVarNames []string,
+	line int,
+) string {
+	callStr := funcCallPure(pkg, funcName, args)
+
+	if len(retVarNames) == 0 {
+		return impureWrap(callStr, line)
+	}
+
+	if len(retVarNames) == 1 {
+		stmt := setVar(retVarNames[0], callStr)
+		return impureWrap(stmt, line)
+	}
+
+	destStr, destVars := destructure(callStr, len(retVarNames))
+
+	var setVars []string
+	for i, varName := range retVarNames {
+		setVars = append(setVars, setVar(varName, destVars[i]))
+	}
+
+	stmt := destStr + "; " + strings.Join(setVars, "; ")
+
+	return impureWrap(stmt, line)
 }
 
 func getVar(name string, typ string) string {
@@ -250,7 +298,7 @@ func notSameType(lhs, rhs string) bool {
 	return true
 }
 
-func argsListBlock(
+func argsListImpure(
 	ctx *transpileContext,
 	argNodes []ExprNode,
 	argTypes []string,
@@ -285,19 +333,42 @@ func argsListBlock(
 			}
 		}
 
-		args = append(args, funcLit(argTypes[i], argNodeStr))
+		args = append(args, argNodeStr)
 	}
 
 	var retVarNames []string
-	if len(retTypes) > 0 {
-		for i := range retTypes {
-			retVarNames = append(retVarNames, retVar(node.Position, i))
-		}
-
-		args = append(args, retFunc(retVarNames, retTypes))
+	for i := range retTypes {
+		retVarNames = append(retVarNames, retVar(node.Position, i))
 	}
 
 	return args, retVarNames, nil
+}
+
+func argsListBlock(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retTypes []string,
+) ([]string, []string, error) {
+	args, retVarNames, err := argsListImpure(
+		ctx, argNodes, argTypes, funcName, node, retTypes,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var funcLitArgs []string
+	for i, arg := range args {
+		funcLitArgs = append(funcLitArgs, funcLit(argTypes[i], arg))
+	}
+
+	if len(retTypes) > 0 {
+		funcLitArgs = append(funcLitArgs, retFunc(retVarNames, retTypes))
+	}
+
+	return funcLitArgs, retVarNames, nil
 }
 
 func argsListPure(

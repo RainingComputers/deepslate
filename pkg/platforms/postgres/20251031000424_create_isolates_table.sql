@@ -3,17 +3,6 @@ CREATE TYPE isolate_status AS ENUM('awaiting', 'done', 'error');
 
 CREATE SEQUENCE isolate_id_seq START 1;
 
-CREATE FUNCTION make_nulls_array (len INT) RETURNS JSONB AS $$
-DECLARE
-    result JSONB := '[]'::JSONB;
-BEGIN
-    FOR i IN 1..len LOOP
-        result := result || 'null'::JSONB;
-    END LOOP;
-    RETURN result;
-END;
-$$ LANGUAGE plpgsql IMMUTABLE;
-
 CREATE TABLE isolates (
     id BIGINT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -24,7 +13,6 @@ CREATE TABLE isolates (
     line INT NOT NULL,
     tick INT NOT NULL CHECK (tick >= 0),
     events JSONB NOT NULL,
-    cache JSONB NOT NULL,
     status isolate_status NOT NULL,
     error TEXT NOT NULL,
     context JSONB NOT NULL,
@@ -69,7 +57,5 @@ DROP INDEX idx_isolates_lock;
 DROP TABLE isolates;
 
 DROP SEQUENCE isolate_id_seq;
-
-DROP FUNCTION make_nulls_array;
 
 DROP TYPE isolate_status;

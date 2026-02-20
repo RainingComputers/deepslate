@@ -144,6 +144,10 @@ func retWrap(stmt string, line int) string {
 	return fmt.Sprintf("ds.ret(%d, lambda ctx: %s)", line, stmt)
 }
 
+func impureWrap(stmt string, line int) string {
+	return fmt.Sprintf("ds.impure_block(%d, lambda ctx: %s)", line, stmt)
+}
+
 func ifWrap(cond string, yes string, no string, line int) string {
 	return fmt.Sprintf(
 		"ds.if_(%d, lambda ctx: %s, %s, %s)",
@@ -162,6 +166,24 @@ func funcCallBlock(funcName string, args []string) string {
 func funcCallPure(funcName string, args []string) string {
 	argsStr := strings.Join(args, ", ")
 	return fmt.Sprintf("%s(%s)", funcName, argsStr)
+}
+
+func funcCallImpure(
+	funcName string,
+	args []string,
+	retVarName string,
+	line int,
+) string {
+	callStr := funcCallPure(funcName, args)
+
+	var stmt string
+	if retVarName != "" {
+		stmt = setVar(retVarName, callStr)
+	} else {
+		stmt = callStr
+	}
+
+	return impureWrap(stmt, line)
 }
 
 func getVar(name string, typ string) string {
@@ -225,7 +247,7 @@ func notSameType(lhs string, rhs string) bool {
 	return true
 }
 
-func argsListBlock(
+func argsListImpure(
 	ctx *transpileContext,
 	argNodes []ExprNode,
 	argTypes []string,
@@ -264,16 +286,42 @@ func argsListBlock(
 			}
 		}
 
-		args = append(args, funcLit(argNodeStr))
+		args = append(args, argNodeStr)
 	}
 
 	var retVarName string
 	if retType != "" {
 		retVarName = retVar(node.Position, 0)
-		args = append(args, retFunc(retVarName))
 	}
 
 	return args, retVarName, nil
+}
+
+func argsListBlock(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retType string,
+) ([]string, string, error) {
+	args, retVarName, err := argsListImpure(
+		ctx, argNodes, argTypes, funcName, node, retType,
+	)
+	if err != nil {
+		return nil, "", err
+	}
+
+	var funcLitArgs []string
+	for _, arg := range args {
+		funcLitArgs = append(funcLitArgs, funcLit(arg))
+	}
+
+	if retType != "" {
+		funcLitArgs = append(funcLitArgs, retFunc(retVarName))
+	}
+
+	return funcLitArgs, retVarName, nil
 }
 
 func argsListPure(

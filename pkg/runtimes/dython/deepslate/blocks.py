@@ -2,7 +2,7 @@ from typing import Protocol, Callable
 from dataclasses import dataclass
 
 from deepslate.errors import DSError
-from deepslate.types import Context, Event, EventNotify
+from deepslate.types import CheckpointEvent, Context, Event, EventNotify
 
 
 StartFunc = Callable[[Context], Event | DSError]
@@ -132,6 +132,20 @@ def pass_block(line: int) -> PassBlock:
 
 def goto(line: int, name: str) -> GotoBlock:
     return GotoBlock(name=name, line=line)
+
+
+def impure_block(
+    line: int,
+    stmt: Callable[[Context], None],
+) -> AwaitBlock:
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        stmt(ctx)
+
+    return await_block(
+        line,
+        lambda ctx: CheckpointEvent(id=ctx.gen_key()),
+        _trigger,
+    )
 
 
 def program(body_blk: Block, source: str) -> ProgramBlock:
