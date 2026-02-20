@@ -786,6 +786,35 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	return nil
 }
 
+func rangeElemType(node ForStmtNode, type_ string) (string, error) {
+	switch {
+	case strings.HasPrefix(type_, "[]"):
+		return type_[2:], nil
+
+	case strings.HasPrefix(type_, "map["):
+		inner := type_[4:]
+		depth := 1
+
+		for i, c := range inner {
+			switch c {
+			case '[':
+				depth++
+			case ']':
+				depth--
+
+				if depth == 0 {
+					return inner[i+1:], nil
+				}
+			}
+		}
+	}
+
+	return "", &transpilers.TranspileError{
+		Message: fmt.Sprintf("type %s cannot be used for range", type_),
+		Node:    &node,
+	}
+}
+
 func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	switch exprNode := node.(type) {
 	case *IdentNode:
@@ -1357,4 +1386,10 @@ func notSameType(lhs, rhs string) bool {
 	}
 
 	return true
+}
+
+func isNilable(typ string) bool {
+	return typ == "*string" ||
+		strings.HasPrefix(typ, "[]") ||
+		strings.HasPrefix(typ, "map[")
 }

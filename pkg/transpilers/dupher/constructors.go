@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 func bodyWrap(stmts []string, depth int, label string, line int) string {
@@ -253,39 +251,4 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.Goto(%d, \"%s\")", line, name)
-}
-
-func isNilable(typ string) bool {
-	return typ == "*string" ||
-		strings.HasPrefix(typ, "[]") ||
-		strings.HasPrefix(typ, "map[")
-}
-
-func rangeElemType(node ForStmtNode, type_ string) (string, error) {
-	switch {
-	case strings.HasPrefix(type_, "[]"):
-		return type_[2:], nil
-
-	case strings.HasPrefix(type_, "map["):
-		inner := type_[4:]
-		depth := 1
-
-		for i, c := range inner {
-			switch c {
-			case '[':
-				depth++
-			case ']':
-				depth--
-
-				if depth == 0 {
-					return inner[i+1:], nil
-				}
-			}
-		}
-	}
-
-	return "", &transpilers.TranspileError{
-		Message: fmt.Sprintf("type %s cannot be used for range", type_),
-		Node:    &node,
-	}
 }

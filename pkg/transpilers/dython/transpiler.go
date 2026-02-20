@@ -2,6 +2,7 @@ package dython
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
@@ -575,6 +576,27 @@ func whileStmt(ctx *transpileContext, node WhileStmtNode, depth int) error {
 
 	ctx.stmts = append(ctx.stmts, blockStr)
 	return nil
+}
+
+func rangeElemType(node ForStmtNode, type_ string) (string, error) {
+	switch {
+	case isList(type_):
+		return type_[5 : len(type_)-1], nil
+
+	case isDict(type_):
+		inner := type_[5 : len(type_)-1]
+		key, _, found := strings.Cut(inner, ",")
+		if !found {
+			return inner, nil
+		}
+
+		return key, nil
+	}
+
+	return "", &transpilers.TranspileError{
+		Message: fmt.Sprintf("type %s cannot be used for range", type_),
+		Node:    &node,
+	}
 }
 
 func expr(ctx *transpileContext, node ExprNode) (string, string, error) {

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
 func indent(depth int) string {
@@ -208,25 +206,4 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
-}
-
-func rangeElemType(node ForStmtNode, type_ string) (string, error) {
-	switch {
-	case isList(type_):
-		return type_[5 : len(type_)-1], nil
-
-	case isDict(type_):
-		inner := type_[5 : len(type_)-1]
-		key, _, found := strings.Cut(inner, ",")
-		if !found {
-			return inner, nil
-		}
-
-		return key, nil
-	}
-
-	return "", &transpilers.TranspileError{
-		Message: fmt.Sprintf("type %s cannot be used for range", type_),
-		Node:    &node,
-	}
 }
