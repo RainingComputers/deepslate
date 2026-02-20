@@ -257,7 +257,7 @@ def test_type_parameter_count_mismatch() -> None:
         raise NotImplementedError
 
     @block(impl)
-    def stub[T](x: bytes) -> None:
+    def stub[T](x: bytes, tparam: type[T]) -> None:
         pass
 
     assert (
@@ -269,11 +269,12 @@ def test_type_parameter_mismatch() -> None:
     def impl[U](
         line: int,
         arg: Callable[[Context], str],
+        tparam: type[U],
     ) -> None:
         pass
 
     @block(impl)
-    def stub[T](x: str) -> None:
+    def stub[T](x: str, tparam: type[T]) -> None:
         pass
 
     assert "type parameter of impl does not match stub stub" in stub.metadata.err
@@ -329,12 +330,13 @@ def test_valid_block_with_type_param() -> None:
     def impl[T](
         line: int,
         data: Callable[[Context], bytes],
+        tparam: type[T],
         ret_fn: Callable[[Context, T | DSError], None],
     ) -> SyncBlock:
         raise NotImplementedError
 
     @block(impl)
-    def stub[T](x: bytes) -> T | DSError:  # type: ignore[type-var]
+    def stub[T](x: bytes, tparam: type[T]) -> T | DSError:  # type: ignore[type-var]
         raise NotImplementedError
 
     meta = stub.metadata

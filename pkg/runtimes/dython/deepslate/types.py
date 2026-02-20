@@ -2,10 +2,13 @@ from enum import IntEnum
 from typing import Protocol, Any, Optional
 from dataclasses import dataclass, field
 
-import msgpack
+import msgspec
 
 from deepslate.context import Context
 from deepslate.errors import DSError
+
+msgpack_encoder = msgspec.msgpack.Encoder()
+msgpack_decoder = msgspec.msgpack.Decoder()
 
 
 class Event(Protocol):
@@ -147,7 +150,7 @@ def _inter_context(vars_: dict[str, Any]) -> NormContext:
         elif value is None:
             nctx.errors[name] = None
         else:
-            data = msgpack.packb(value)
+            data = msgpack_encoder.encode(value)
             nctx.structs[name] = data
 
     return nctx
@@ -197,7 +200,9 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
     return result
 
 
-def _uninter_context(nctx: NormContext) -> dict[str, Any]:
+def _uninter_context(
+    nctx: NormContext,
+) -> tuple[dict[str, Any], dict[str, bytes]]:
     vars_: dict[str, Any] = {}
     vars_.update(nctx.ints)
     vars_.update(nctx.bools)
@@ -211,10 +216,7 @@ def _uninter_context(nctx: NormContext) -> dict[str, Any]:
         else:
             vars_[k] = DSError(v)
 
-    for k, data in nctx.structs.items():
-        vars_[k] = msgpack.unpackb(data)
-
-    return vars_
+    return vars_, nctx.structs
 
 
 def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
@@ -259,7 +261,7 @@ def ser_ctx(ctx: Context) -> bytes:
         "structs": nctx.structs,
     }
 
-    return msgpack.packb(data)
+    return msgpack_encoder.encode(data)
 
 
 def ser_events(events: list[Event]) -> bytes:
@@ -287,14 +289,14 @@ def ser_events(events: list[Event]) -> bytes:
 
         data.append(d)
 
-    return msgpack.packb(data)
+    return msgpack_encoder.encode(data)
 
 
 def deser_ctx(data: bytes) -> Context:
     if len(data) == 0:
         return Context()
 
-    raw = msgpack.unpackb(data)
+    raw = msgpack_decoder.decode(data)
 
     nctx = NormContext(
         ints=raw.get("ints", {}),
@@ -306,7 +308,9 @@ def deser_ctx(data: bytes) -> Context:
         structs=raw.get("structs", {}),
     )
 
-    return Context(vars=_uninter_context(nctx))
+    vars_, vars_ser = _uninter_context(nctx)
+
+    return Context(vars=vars_, vars_ser=vars_ser)
 
 
 class FuncType(IntEnum):
@@ -332,7 +336,7 @@ class FuncMetadataOptional:
 
 
 def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
-    return msgpack.packb(
+    return msgpack_encoder.encode(
         {
             "ok": meta.ok,
             "metadata": (
@@ -354,7 +358,7 @@ def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
 def deser_notification(
     data: bytes,
 ) -> tuple[int, int, int, int, int, str, int, Context, EventNotify | None]:
-    raw = msgpack.unpackb(data)
+    raw = msgpack_decoder.decode(data)
 
     notify_raw = raw.get("notify")
     notify_union: EventNotifyUnion | None = None

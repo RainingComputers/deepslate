@@ -259,15 +259,15 @@ func blockFuncMetadata(
 		return stubName, FuncMetadata{Err: errMsg}
 	}
 
-	errMsg = blockFuncParams(
-		stubName, implName, stubSig, implSig, ctxType, ret,
+	errMsg = blockFuncTypeParams(
+		stubName, implName, stubSig, implSig,
 	)
 	if errMsg != "" {
 		return stubName, FuncMetadata{Err: errMsg}
 	}
 
-	errMsg = blockFuncTypeParams(
-		stubName, implName, stubSig, implSig,
+	errMsg = blockFuncParams(
+		stubName, implName, stubSig, implSig, ctxType, ret,
 	)
 	if errMsg != "" {
 		return stubName, FuncMetadata{Err: errMsg}
@@ -389,17 +389,17 @@ func dupherFuncType(
 		return nil, nil, "", errMsg
 	}
 
+	typeArg, errMsg := dupherTypeParam(name, sig)
+	if errMsg != "" {
+		return nil, nil, "", errMsg
+	}
+
 	args, errMsg := dupherTypes(sig.Params(), 0, true)
 	if errMsg != "" {
 		return nil, nil, "", errMsg
 	}
 
 	ret, errMsg := dupherTypes(sig.Results(), 0, false)
-	if errMsg != "" {
-		return nil, nil, "", errMsg
-	}
-
-	typeArg, errMsg := dupherTypeParam(name, sig)
 	if errMsg != "" {
 		return nil, nil, "", errMsg
 	}

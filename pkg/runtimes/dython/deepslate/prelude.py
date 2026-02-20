@@ -1,6 +1,6 @@
 from typing import Any, Callable
 from datetime import timedelta
-import json
+import msgspec
 
 from deepslate.blocks import (
     AwaitBlock,
@@ -20,6 +20,9 @@ from deepslate.types import (
     HttpListenEventNotify,
     TimerEventNotify,
 )
+
+json_encoder = msgspec.json.Encoder()
+json_decoder = msgspec.json.Decoder()
 
 
 def http_listen_impl(
@@ -137,9 +140,9 @@ def json_marshal_impl(
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         v = value(ctx)
+
         try:
-            bytes_result = json.dumps(v).encode()
-            ret_fn(ctx, bytes_result)
+            ret_fn(ctx, json_encoder.encode(v))
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 
@@ -156,13 +159,14 @@ def json_marshal(value: Any) -> bytes | DSError:
 def json_unmarshal_impl[T](
     line: int,
     data: Callable[[Context], bytes],
+    tparam: type[T],
     ret_fn: Callable[[Context, T | DSError], None],
 ) -> SyncBlock:
     def stmt(ctx: Context) -> None:
         bytes_data = data(ctx)
+
         try:
-            result = json.loads(bytes_data.decode())
-            ret_fn(ctx, result)
+            ret_fn(ctx, msgspec.json.decode(bytes_data, type=tparam))
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 
@@ -170,7 +174,10 @@ def json_unmarshal_impl[T](
 
 
 @block(json_unmarshal_impl)
-def json_unmarshal[T](serialized: bytes) -> T | DSError:  # type: ignore[type-var]
+def json_unmarshal[T](
+    serialized: bytes,
+    tparam: type[T],
+) -> T | DSError:
     raise NotImplementedError(
         "this is a stub function that is expected to be removed by the transpiler"
     )

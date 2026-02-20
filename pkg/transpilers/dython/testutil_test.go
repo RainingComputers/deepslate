@@ -187,7 +187,7 @@ func testImportMetadata(
 		})
 	case "http_request":
 		return found(transpilers.FuncMetadata{
-			Args:     []string{"str", "str", "dict[str,str]", "bytes"},
+			Args:     []string{"str", "str", "dict[str, str]", "bytes"},
 			Ret:      []string{"bytes"},
 			FuncType: transpilers.FuncTypeBlock,
 		})

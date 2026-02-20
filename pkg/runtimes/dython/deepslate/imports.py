@@ -1,5 +1,6 @@
 import ast
 import collections.abc
+import dataclasses
 import inspect
 import textwrap
 from types import ModuleType, UnionType
@@ -28,9 +29,6 @@ class _DeepslateAnnotated[**P, R]:
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         return self._func(*args, **kwargs)
-
-    def __getitem__(self, item: Any) -> "_DeepslateAnnotated[P, R]":
-        return self
 
 
 def import_metadata(module: ModuleType, func_name: str) -> FuncMetadataOptional:
@@ -110,11 +108,11 @@ def _block_func_metadata(impl_func: Callable, stub_func: Callable) -> FuncMetada
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    err = _block_func_params(stub_name, impl_name, stub_sig, impl_sig, ctx_type, ret)
+    err = _block_func_type_params(stub_name, impl_name, stub_func, impl_func)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
-    err = _block_func_type_params(stub_name, impl_name, stub_func, impl_func)
+    err = _block_func_params(stub_name, impl_name, stub_sig, impl_sig, ctx_type, ret)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
@@ -204,8 +202,11 @@ def _dython_func_type(name: str, func: Callable) -> tuple[list[str], str, str, s
     if err:
         return [], "", "", err
 
-    params = [param.annotation for param in sig.parameters.values()]
-    args, err = _dython_types(params, 0)
+    type_arg, tparam_type, err = _dython_type_param(name, func)
+    if err:
+        return [], "", "", err
+
+    args, err = _dython_func_param_types(name, sig, tparam_type)
     if err:
         return [], "", "", err
 
@@ -213,23 +214,33 @@ def _dython_func_type(name: str, func: Callable) -> tuple[list[str], str, str, s
     if err:
         return [], "", "", err
 
-    type_arg, err = _dython_type_param(name, func)
-    if err:
-        return [], "", "", err
-
     return args, ret, type_arg, ""
 
 
-def _dython_type_param(name: str, func: Callable) -> tuple[str, str]:
+def _dython_func_param_types(
+    name: str, sig: inspect.Signature, tparam_type: Any
+) -> tuple[list[str], str]:
+    params = [param.annotation for param in sig.parameters.values()]
+
+    if tparam_type is not None:
+        if len(params) == 0 or str(params[-1]) != str(tparam_type):
+            return [], f"last parameter of {name} must be 'tparam: {tparam_type}'"
+
+        params = params[:-1]
+
+    return _dython_types(params, 0)
+
+
+def _dython_type_param(name: str, func: Callable) -> tuple[str, Any, str]:
     type_params: tuple[Any, ...] = getattr(func, "__type_params__", ())
 
     if len(type_params) == 0:
-        return "", ""
+        return "", None, ""
 
     if len(type_params) > 1:
-        return "", f"function {name} must have at most one type parameter"
+        return "", None, f"function {name} must have at most one type parameter"
 
-    return type_params[0].__name__, ""
+    return type_params[0].__name__, type[type_params[0]], ""
 
 
 def _dython_types(
@@ -290,7 +301,16 @@ def _dython_type(annotation: Any, allow_any: bool = True) -> tuple[str, str]:
             if err:
                 return "", err
 
-            return f"dict[{key},{val}]", ""
+            return f"dict[{key}, {val}]", ""
+
+    if inspect.isclass(annotation) and dataclasses.is_dataclass(annotation):
+        type_params: tuple[Any, ...] = getattr(annotation, "__type_params__", ())
+        if len(type_params) > 0:
+            return "", (
+                f"dataclass {annotation.__name__}" " must not have type parameters"
+            )
+
+        return annotation.__name__, ""
 
     return "", f"unsupported type {annotation}"
 
@@ -359,6 +379,9 @@ def _context_arg(name: str, func: Callable) -> tuple[Any, str]:
 
 
 def _context_func_type(ctx: Any, param: Any) -> Any:
+    if get_origin(param) is type:
+        return param
+
     return Callable[[ctx], param]
 
 

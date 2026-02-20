@@ -130,10 +130,7 @@ func type_(node TypeNode) (string, error) {
 			return "", nil
 		}
 
-		return "", &transpilers.TranspileError{
-			Message: fmt.Sprintf("type %s is not supported", typeNode.Name),
-			Node:    node,
-		}
+		return typeNode.Name, nil
 	case *ResultTypeNode:
 		return type_(typeNode.BaseType)
 	default:
@@ -867,7 +864,8 @@ func callExprBlock(
 	}
 
 	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Fun, allArgs))
+	typeParam := callExprTypeParam(funcMeta, retType)
+	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Fun, allArgs, typeParam))
 
 	if retVarName == "" {
 		return "", "", nil
@@ -890,7 +888,7 @@ func callExprImpure(
 	}
 
 	ctx.stmts = append(ctx.stmts, funcCallImpure(
-		node.Fun, args, retVarName, node.Line,
+		node.Fun, args, callExprTypeParam(funcMeta, retType), retVarName, node.Line,
 	))
 
 	if retVarName == "" {
@@ -911,7 +909,7 @@ func callExprPure(
 		return "", "", err
 	}
 
-	callStr := funcCallPure(node.Fun, args)
+	callStr := funcCallPure(node.Fun, args, callExprTypeParam(funcMeta, retType))
 
 	if retType == "" {
 		ctx.stmts = append(ctx.stmts, callStr)
@@ -919,6 +917,14 @@ func callExprPure(
 	}
 
 	return callStr, retType, nil
+}
+
+func callExprTypeParam(funcMeta transpilers.FuncMetadata, retType string) string {
+	if funcMeta.TypeArg != "" {
+		return retType
+	}
+
+	return ""
 }
 
 func argsListImpure(

@@ -2,6 +2,7 @@ package dython
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -42,7 +43,7 @@ func listType(elemType string) string {
 }
 
 func dictType(keyType, valType string) string {
-	return fmt.Sprintf("dict[%s,%s]", keyType, valType)
+	return fmt.Sprintf("dict[%s, %s]", keyType, valType)
 }
 
 func dict(entries []string) string {
@@ -156,12 +157,20 @@ func ifWrap(cond string, yes string, no string, line int) string {
 	)
 }
 
-func funcCallBlock(funcName string, args []string) string {
+func funcCallBlock(funcName string, args []string, typeParam string) string {
+	if typeParam != "" {
+		args = slices.Insert(args, len(args)-1, typeParam)
+	}
+
 	argsStr := strings.Join(args, ", ")
 	return fmt.Sprintf("%s.impl(%s)", funcName, argsStr)
 }
 
-func funcCallPure(funcName string, args []string) string {
+func funcCallPure(funcName string, args []string, typeParam string) string {
+	if typeParam != "" {
+		args = append(args, typeParam)
+	}
+
 	argsStr := strings.Join(args, ", ")
 	return fmt.Sprintf("%s(%s)", funcName, argsStr)
 }
@@ -169,10 +178,11 @@ func funcCallPure(funcName string, args []string) string {
 func funcCallImpure(
 	funcName string,
 	args []string,
+	typeParam string,
 	retVarName string,
 	line int,
 ) string {
-	callStr := funcCallPure(funcName, args)
+	callStr := funcCallPure(funcName, args, typeParam)
 
 	var stmt string
 	if retVarName != "" {
@@ -189,7 +199,7 @@ func getVar(name string, typ string) string {
 		return fmt.Sprintf("ds.err_cast(ctx.get_var(\"%s\"))", name)
 	}
 
-	return fmt.Sprintf("ctx.get_var(\"%s\")", name)
+	return fmt.Sprintf("ctx.get_var(\"%s\", %s)", name, typ)
 }
 
 func setVar(name string, value string) string {

@@ -107,22 +107,29 @@ async def sleep_test():
             flow_name="http_request_test",
             source={
                 "helpers.py": """\
+from dataclasses import dataclass
 from deepslate import pure
 
 
+@dataclass
+class HealthResponse:
+    Status: str
+    Code: int
+
+
 @pure
-def get_status(resp: dict[str, str]) -> str:
-    return resp["Status"]
+def get_status(resp: HealthResponse) -> str:
+    return resp.Status
 """,
                 "http_request_test.py": """\
 from deepslate import flow, http_request, json_unmarshal, DSError
-from .helpers import get_status
+from .helpers import get_status, HealthResponse
 
 
 @flow
 async def http_request_test():
     response_data: bytes | DSError
-    resp: dict[str, str]
+    resp: HealthResponse
     status: str = ""
     url: str = "http://localhost:18769/health"
 
@@ -130,7 +137,7 @@ async def http_request_test():
     if not isinstance(response_data, bytes):
         return response_data
 
-    resp = json_unmarshal[dict[str, str]](response_data)
+    resp = json_unmarshal[HealthResponse](response_data)
     status = get_status(resp)
 """,
             },
