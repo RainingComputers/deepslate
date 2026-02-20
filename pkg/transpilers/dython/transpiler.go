@@ -899,6 +899,127 @@ func callExprPure(
 	return callStr, retType, nil
 }
 
+func argsListImpure(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retType string,
+) ([]string, string, error) {
+	if len(argNodes) != len(argTypes) {
+		return nil, "", &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s requires %d argument(s)",
+				funcName,
+				len(argTypes),
+			),
+			Node: &node,
+		}
+	}
+
+	var args []string
+	for i, argNode := range argNodes {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return nil, "", err
+		}
+
+		if notSameType(argType, argTypes[i]) {
+			return nil, "", &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					funcName,
+					i+1,
+					argTypes[i],
+					argType,
+				),
+				Node: &node,
+			}
+		}
+
+		args = append(args, argNodeStr)
+	}
+
+	var retVarName string
+	if retType != "" {
+		retVarName = retVar(node.Position, 0)
+	}
+
+	return args, retVarName, nil
+}
+
+func argsListBlock(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retType string,
+) ([]string, string, error) {
+	args, retVarName, err := argsListImpure(
+		ctx, argNodes, argTypes, funcName, node, retType,
+	)
+	if err != nil {
+		return nil, "", err
+	}
+
+	var funcLitArgs []string
+	for _, arg := range args {
+		funcLitArgs = append(funcLitArgs, funcLit(arg))
+	}
+
+	if retType != "" {
+		funcLitArgs = append(funcLitArgs, retFunc(retVarName))
+	}
+
+	return funcLitArgs, retVarName, nil
+}
+
+func argsListPure(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+) ([]string, error) {
+	if len(argNodes) != len(argTypes) {
+		return nil, &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s requires %d argument(s)",
+				funcName,
+				len(argTypes),
+			),
+			Node: &node,
+		}
+	}
+
+	var args []string
+	for i, argNode := range argNodes {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return nil, err
+		}
+
+		if notSameType(argType, argTypes[i]) {
+			return nil, &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					funcName,
+					i+1,
+					argTypes[i],
+					argType,
+				),
+				Node: &node,
+			}
+		}
+
+		args = append(args, argNodeStr)
+	}
+
+	return args, nil
+}
+
 func isinstance(
 	ctx *transpileContext,
 	node IsInstanceNode,
@@ -1000,4 +1121,20 @@ func dictLiteral(ctx *transpileContext, node DictLiteralNode) (string, string, e
 	}
 
 	return dict(entries), dictType(keyType, valType), nil
+}
+
+func notSameType(lhs string, rhs string) bool {
+	if lhs == rhs || rhs == "any" {
+		return false
+	}
+
+	if lhs == "list" && isList(rhs) {
+		return false
+	}
+
+	if lhs == "dict" && isDict(rhs) {
+		return false
+	}
+
+	return true
 }
