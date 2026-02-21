@@ -292,6 +292,7 @@ func DSPlatformUpdate(
 	source *C.char,
 	contextBytes *C.char,
 	contextLen C.int,
+	txnOut *C.uint64_t,
 	errOut **C.char,
 ) C.int {
 	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
@@ -330,7 +331,7 @@ func DSPlatformUpdate(
 		isolateErr = &FFIWorkerError{Message: errMsgStr}
 	}
 
-	err = platform.Update(
+	txn, err := platform.Update(
 		notification,
 		int(pc),
 		int(line),
@@ -345,6 +346,9 @@ func DSPlatformUpdate(
 		return 0
 	}
 
+	txnID := storeHandle(txn)
+
+	*txnOut = C.uint64_t(txnID)
 	return 1
 }
 
@@ -447,10 +451,11 @@ func DSListenRecv(
 //export DSListenAck
 func DSListenAck(
 	ackID C.uint64_t,
+	txnID *C.uint64_t,
 	errMsg *C.char,
 	errOut **C.char,
 ) C.int {
-	ack, ok := getHandle[func(error)](uint64(ackID))
+	ack, ok := getHandle[func(any, error)](uint64(ackID))
 	if !ok {
 		setError(errOut, nil)
 		return 0
@@ -458,13 +463,24 @@ func DSListenAck(
 
 	deleteHandle(uint64(ackID))
 
+	var txn any
+	if txnID != nil {
+		txn, ok = getHandle[any](uint64(*txnID))
+		if !ok {
+			setError(errOut, nil)
+			return 0
+		}
+
+		deleteHandle(uint64(*txnID))
+	}
+
 	var ackErr error
 	errMsgStr := C.GoString(errMsg)
 	if errMsgStr != "" {
 		ackErr = &FFIWorkerError{Message: errMsgStr}
 	}
 
-	ack(ackErr)
+	ack(txn, ackErr)
 	return 1
 }
 

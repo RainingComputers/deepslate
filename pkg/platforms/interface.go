@@ -160,7 +160,7 @@ type Trace struct {
 }
 
 type PlatformNotification struct {
-	Ack     func(err error)
+	Ack     func(txn any, err error)
 	Notify  EventNotify
 	ID      uint
 	PC      int
@@ -227,7 +227,7 @@ type Platform interface {
 		err error,
 		source string,
 		ctx Context,
-	) error
+	) (any, error)
 	GetVar(name string, var_ string) (any, error)
 	GetTrace(name string) ([]Trace, error)
 	Listen(

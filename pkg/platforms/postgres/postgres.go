@@ -62,174 +62,6 @@ func NewPostgres(
 	}, nil
 }
 
-func (p Postgres) Allocate() (uint, error) {
-	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
-	if err != nil {
-		return 0, &platforms.PlatformError{
-			Message: "unable to allocate isolate ID",
-			Err:     err,
-		}
-	}
-
-	return id, nil
-}
-
-type isolateStateExistsRow struct {
-	platforms.IsolateState
-	Exists bool `db:"exists"`
-}
-
-func (p Postgres) Spawn(
-	pc int,
-	line int,
-	tick int,
-	events []platforms.Event,
-	isolateErr error,
-	name string,
-	program string,
-	source string,
-	lang string,
-	allocid uint,
-	ctx platforms.Context,
-) (uint, bool, error) {
-	eventsSer, err := platforms.SerEventsJSON(events)
-	if err != nil {
-		return 0, false, err
-	}
-
-	ctxSer, err := platforms.SerCtxJSON(ctx)
-	if err != nil {
-		return 0, false, err
-	}
-
-	errSer := platforms.SerErr(isolateErr)
-
-	status, _ := platforms.GetStatus(events, isolateErr)
-
-	now := time.Now().UTC().UnixMilli()
-
-	row, err := updateAndFetchOne(p.pool, `
-		WITH insert_attempt AS (
-			INSERT INTO isolates
-				(id, name, program, source, lang, pc, line, tick, events, status,
-				error, context, created_at, updated_at)
-			SELECT
-				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB,
-				$10::isolate_status,
-				$11::TEXT,
-				$12::JSONB, $13, $13
-			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, source, lang, line, tick, events, status,
-				error, context, created_at, false AS exists
-		)
-		SELECT id, name, program, source, lang, line, tick, events, status, error,
-			context, created_at, exists
-		FROM insert_attempt
-		UNION ALL
-		SELECT id, name, program, source, lang, line, tick, events, status, error,
-			context, created_at, true AS exists
-		FROM isolates
-		WHERE name = $2
-	`, pgx.RowToStructByName[isolateStateExistsRow],
-		allocid, name, program, source, lang, pc, line, tick,
-		eventsSer, status, errSer, ctxSer, now)
-	if err != nil {
-		return 0, false, &platforms.PlatformError{
-			Message: fmt.Sprintf("unable to spawn isolate %d", allocid),
-			Err:     err,
-		}
-	}
-
-	return row.ID, row.Exists, nil
-}
-
-type updateResultRow struct {
-	platforms.IsolateState
-	BeforeSource string `db:"before_source"`
-	BeforeCtx    []byte `db:"before_ctx"`
-}
-
-func (p Postgres) Update(
-	notification platforms.PlatformNotification,
-	pc int,
-	line int,
-	nextTick int,
-	events []platforms.Event,
-	isolateErr error,
-	source string,
-	ctx platforms.Context,
-) error {
-	id := notification.ID
-	currTick := notification.Tick
-
-	if nextTick <= currTick {
-		return &platforms.PlatformError{
-			Message: fmt.Sprintf("tick went backwards for isolate %d", id),
-		}
-	}
-
-	eventsSer, err := platforms.SerEventsJSON(events)
-	if err != nil {
-		return err
-	}
-
-	ctxSer, err := platforms.SerCtxJSON(ctx)
-	if err != nil {
-		return err
-	}
-
-	errSer := platforms.SerErr(isolateErr)
-
-	status, terminated := platforms.GetStatus(events, isolateErr)
-
-	now := time.Now().UTC().UnixMilli()
-
-	result, err := updateAndFetchOne(p.pool, `
-		UPDATE isolates
-		SET
-			pc = $4,
-			line = $5,
-			tick = $3,
-			events = $6::JSONB,
-			status = $7::isolate_status,
-			error = $8::TEXT,
-			context = $9::JSONB,
-			source = $11,
-			lock = -1,
-			updated_at = $10
-		WHERE id = $1
-			AND tick = $2
-			AND status = 'awaiting'
-		RETURNING id, name, program, source, lang, line, tick, events, status,
-			error, context, created_at, OLD.source as before_source,
-			OLD.context as before_ctx
-	`, pgx.RowToStructByName[updateResultRow],
-		id, currTick, nextTick, pc, line, eventsSer,
-		status, errSer, ctxSer, now, source)
-	if err != nil {
-		return &platforms.PlatformError{
-			Message: fmt.Sprintf("unable to update isolate %d", id),
-			Err:     err,
-		}
-	}
-
-	emitTrace(
-		p.traceCh,
-		id,
-		terminated,
-		now,
-		pc,
-		line,
-		notification,
-		result.BeforeSource,
-		source,
-		result.BeforeCtx,
-		ctxSer,
-	)
-
-	return nil
-}
-
 func (p Postgres) GetVar(name string, var_ string) (any, error) {
 	ctxSer, err := fetchOneByteSlice(p.pool, `
 		SELECT context
@@ -369,18 +201,18 @@ func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	return traces, nil
 }
 
-type isolateListRow struct {
-	platforms.IsolateState
-	HasPrev    bool `db:"has_prev"`
-	HasNext    bool `db:"has_next"`
-	PrevBefore uint `db:"prev_before"`
-}
-
 func (p Postgres) InspectorList(
 	before uint,
 	after uint,
 	limit uint,
 ) (platforms.IsolateListResult, error) {
+	type isolateListRow struct {
+		platforms.IsolateState
+		HasPrev    bool `db:"has_prev"`
+		HasNext    bool `db:"has_next"`
+		PrevBefore uint `db:"prev_before"`
+	}
+
 	rows, err := fetchMany(p.pool, `
 		WITH page AS (
 			SELECT id, name, program, source, lang, line, tick, events, status, error,
@@ -431,6 +263,174 @@ func (p Postgres) InspectorList(
 	}, nil
 }
 
+func (p Postgres) Allocate() (uint, error) {
+	id, err := fetchOneUint(p.pool, `SELECT nextval('isolate_id_seq')`)
+	if err != nil {
+		return 0, &platforms.PlatformError{
+			Message: "unable to allocate isolate ID",
+			Err:     err,
+		}
+	}
+
+	return id, nil
+}
+
+func (p Postgres) Spawn(
+	pc int,
+	line int,
+	tick int,
+	events []platforms.Event,
+	isolateErr error,
+	name string,
+	program string,
+	source string,
+	lang string,
+	allocid uint,
+	ctx platforms.Context,
+) (uint, bool, error) {
+	type isolateStateExistsRow struct {
+		platforms.IsolateState
+		Exists bool `db:"exists"`
+	}
+
+	eventsSer, err := platforms.SerEventsJSON(events)
+	if err != nil {
+		return 0, false, err
+	}
+
+	ctxSer, err := platforms.SerCtxJSON(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+
+	errSer := platforms.SerErr(isolateErr)
+
+	status, _ := platforms.GetStatus(events, isolateErr)
+
+	now := time.Now().UTC().UnixMilli()
+
+	row, err := updateAndFetchOne(p.pool, `
+		WITH insert_attempt AS (
+			INSERT INTO isolates
+				(id, name, program, source, lang, pc, line, tick, events, status,
+				error, context, created_at, updated_at)
+			SELECT
+				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB,
+				$10::isolate_status,
+				$11::TEXT,
+				$12::JSONB, $13, $13
+			ON CONFLICT (name) DO NOTHING
+			RETURNING id, name, program, source, lang, line, tick, events, status,
+				error, context, created_at, false AS exists
+		)
+		SELECT id, name, program, source, lang, line, tick, events, status, error,
+			context, created_at, exists
+		FROM insert_attempt
+		UNION ALL
+		SELECT id, name, program, source, lang, line, tick, events, status, error,
+			context, created_at, true AS exists
+		FROM isolates
+		WHERE name = $2
+	`, pgx.RowToStructByName[isolateStateExistsRow],
+		allocid, name, program, source, lang, pc, line, tick,
+		eventsSer, status, errSer, ctxSer, now)
+	if err != nil {
+		return 0, false, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to spawn isolate %d", allocid),
+			Err:     err,
+		}
+	}
+
+	return row.ID, row.Exists, nil
+}
+
+func (p Postgres) Update(
+	notification platforms.PlatformNotification,
+	pc int,
+	line int,
+	nextTick int,
+	events []platforms.Event,
+	isolateErr error,
+	source string,
+	ctx platforms.Context,
+) (any, error) {
+	type updateResultRow struct {
+		platforms.IsolateState
+		BeforeSource string `db:"before_source"`
+		BeforeCtx    []byte `db:"before_ctx"`
+	}
+
+	id := notification.ID
+	currTick := notification.Tick
+
+	if nextTick <= currTick {
+		return nil, &platforms.PlatformError{
+			Message: fmt.Sprintf("tick went backwards for isolate %d", id),
+		}
+	}
+
+	eventsSer, err := platforms.SerEventsJSON(events)
+	if err != nil {
+		return nil, err
+	}
+
+	ctxSer, err := platforms.SerCtxJSON(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	errSer := platforms.SerErr(isolateErr)
+
+	status, terminated := platforms.GetStatus(events, isolateErr)
+
+	now := time.Now().UTC().UnixMilli()
+
+	result, pgTxn, err := updateAndFetchOneTxn(p.pool, `
+		UPDATE isolates
+		SET
+			pc = $4,
+			line = $5,
+			tick = $3,
+			events = $6::JSONB,
+			status = $7::isolate_status,
+			error = $8::TEXT,
+			context = $9::JSONB,
+			source = $11,
+			lock = -1,
+			updated_at = $10
+		WHERE id = $1
+			AND tick = $2
+			AND status = 'awaiting'
+		RETURNING id, name, program, source, lang, line, tick, events, status,
+			error, context, created_at, OLD.source as before_source,
+			OLD.context as before_ctx
+	`, pgx.RowToStructByName[updateResultRow],
+		id, currTick, nextTick, pc, line, eventsSer,
+		status, errSer, ctxSer, now, source)
+	if err != nil {
+		return nil, &platforms.PlatformError{
+			Message: fmt.Sprintf("unable to update isolate %d", id),
+			Err:     err,
+		}
+	}
+
+	emitTrace(
+		p.traceCh,
+		id,
+		terminated,
+		now,
+		pc,
+		line,
+		notification,
+		result.BeforeSource,
+		source,
+		result.BeforeCtx,
+		ctxSer,
+	)
+
+	return pgTxn, nil
+}
+
 func (p *Postgres) Listen(
 	parallelism uint,
 	shutdownCtx context.Context,
@@ -458,16 +458,6 @@ func (p *Postgres) Listen(
 	go server(httpServer, shutdownCtx)
 
 	return platformCh, nil
-}
-
-type listenRow struct {
-	ID      uint   `db:"id"`
-	Idx     int    `db:"idx"`
-	PC      int    `db:"pc"`
-	Line    int    `db:"line"`
-	Tick    int    `db:"tick"`
-	Program string `db:"program"`
-	CtxSer  []byte `db:"context"`
 }
 
 func server(
@@ -510,87 +500,66 @@ func (p Postgres) serveRequest(
 		url = url + "?" + r.URL.RawQuery
 	}
 
-	rows, err := fetchMany(p.pool, `
-		SELECT
-		DISTINCT ON (isolates.id)
-			isolates.id,
-			(event.idx-1)::INT AS idx,
-			isolates.pc,
-			isolates.line,
-			isolates.tick,
-			isolates.program,
-			isolates.context
-		FROM
-			isolates,
-			jsonb_array_elements(isolates.events)
-		WITH ORDINALITY AS event(elem, idx)
-		WHERE
-			isolates.status = 'awaiting'
-			AND isolates.events @> '[{"type":"HttpListenEvent"}]'
-			AND event.elem->>'type' = 'HttpListenEvent'
-			AND event.elem->>'url' = $1
-		ORDER BY
-			isolates.id, event.idx
-	`, pgx.RowToStructByName[listenRow], url)
+	type listenRow struct {
+		isolate
+	}
+
+	_, err = pollOnce(
+		p.pool, platformCh, `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $2
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> jsonb_build_array(
+						jsonb_build_object(
+							'type', 'HttpListenEvent',
+							'url', $1::TEXT
+						)
+					)
+				FOR UPDATE SKIP LOCKED
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		)
+		SELECT locked.id, event_match.idx, locked.pc, locked.line,
+			locked.tick, locked.program, locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'HttpListenEvent'
+				AND e.elem->>'url' = $1
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`,
+		[]any{url, p.id},
+
+		func(row listenRow, m notifyMatch) platforms.EventNotify {
+			return platforms.HttpListenEventNotify{
+				Targ:     m.target,
+				Idx:      m.index,
+				Url:      url,
+				Response: response,
+				Err:      "",
+			}
+		},
+
+		func(pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
+
 	if err != nil {
 		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", url, err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	for _, row := range rows {
-		go handleListen(row, url, response, platformCh)
-	}
-
 	w.WriteHeader(http.StatusOK)
-}
-
-func handleListen(
-	row listenRow,
-	url string,
-	response []byte,
-	platformCh chan platforms.PlatformNotification,
-) {
-	ctx, err := platforms.DeserCtxJSON(row.CtxSer)
-	if err != nil {
-		log.Printf(
-			"platform: unable to deserialize context for isolate %d: %v",
-			row.ID,
-			err,
-		)
-		return
-	}
-
-	match := notifyMatch{
-		target:  row.ID,
-		index:   uint(row.Idx),
-		pc:      row.PC,
-		line:    row.Line,
-		tick:    row.Tick,
-		program: row.Program,
-		ctx:     ctx,
-	}
-
-	notify([]notifyMatch{match}, platformCh, func(m notifyMatch) platforms.EventNotify {
-		return platforms.HttpListenEventNotify{
-			Targ:     m.target,
-			Idx:      m.index,
-			Url:      url,
-			Response: response,
-			Err:      "",
-		}
-	})
-}
-
-type timerRow struct {
-	ID      uint   `db:"id"`
-	Idx     int    `db:"idx"`
-	TimerID string `db:"timer_id"`
-	PC      int    `db:"pc"`
-	Line    int    `db:"line"`
-	Tick    int    `db:"tick"`
-	Program string `db:"program"`
-	CtxSer  []byte `db:"context"`
 }
 
 func timers(
@@ -598,106 +567,66 @@ func timers(
 	platformCh chan platforms.PlatformNotification,
 	shutdownCtx context.Context,
 ) {
-	main := func() {
-		currentTime := time.Now().UTC().UnixMilli()
+	type timerRow struct {
+		isolate
+		TimerID string `db:"timer_id"`
+	}
 
-		rows, err := fetchMany(p.pool, `
-			WITH candidates AS (
-				SELECT
-				DISTINCT ON (isolates.id)
-					isolates.id,
-					(event.idx-1)::INT AS idx,
-					event.elem->>'id' AS timer_id,
-					isolates.pc,
-					isolates.line,
-					isolates.tick,
-					isolates.program,
-					isolates.context
-				FROM
-					isolates,
-					jsonb_array_elements(isolates.events)
-				WITH ORDINALITY AS event(elem, idx)
-				WHERE
-					isolates.status = 'awaiting'
-					AND isolates.lock = -1
-					AND isolates.events @> '[{"type":"TimerEvent"}]'
-					AND event.elem->>'type' = 'TimerEvent'
-					AND (event.elem->>'expire')::BIGINT <= $1
-				ORDER BY
-					isolates.id, event.idx
+	pollLoop(
+		p, platformCh, shutdownCtx, p.timerRes,
+
+		"timers", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $2
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"TimerEvent"}]'
+					AND EXISTS (
+						SELECT 1
+						FROM jsonb_array_elements(events)
+							AS e(elem)
+						WHERE e.elem->>'type' = 'TimerEvent'
+							AND (e.elem->>'expire')::BIGINT <= $1
+					)
+				FOR UPDATE SKIP LOCKED
 				LIMIT $3
-			),
-			locked AS (
-				UPDATE isolates
-				SET lock = $2
-				WHERE id IN (SELECT id FROM candidates)
-				RETURNING id
 			)
-			SELECT * FROM candidates
-			WHERE id IN (SELECT id FROM locked)
-		`, pgx.RowToStructByName[timerRow], currentTime, p.id, p.limit)
-		if err != nil {
-			log.Printf("platform: unable to poll timers: %v", err)
-			return
-		}
-
-		for _, row := range rows {
-			go handleTimer(row, platformCh)
-		}
-	}
-
-	for {
-		select {
-		case <-shutdownCtx.Done():
-			log.Println("platform: timers shutting down")
-			return
-		default:
-		}
-
-		main()
-
-		time.Sleep(time.Duration(p.timerRes) * time.Millisecond)
-	}
-}
-
-func handleTimer(
-	row timerRow,
-	platformCh chan platforms.PlatformNotification,
-) {
-	ctx, err := platforms.DeserCtxJSON(row.CtxSer)
-	if err != nil {
-		log.Printf(
-			"platform: unable to deserialize context for isolate %d: %v",
-			row.ID,
-			err,
+			RETURNING id, events, pc, line, tick, program,
+				context
 		)
-		return
-	}
+		SELECT locked.id, event_match.idx,
+			event_match.timer_id, locked.pc, locked.line,
+			locked.tick, locked.program, locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS timer_id
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'TimerEvent'
+				AND (e.elem->>'expire')::BIGINT <= $1
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any {
+			return []any{time.Now().UTC().UnixMilli(), p.id, p.limit}
+		},
 
-	match := notifyMatch{
-		target:  row.ID,
-		index:   uint(row.Idx),
-		pc:      row.PC,
-		line:    row.Line,
-		tick:    row.Tick,
-		program: row.Program,
-		ctx:     ctx,
-	}
+		func(row timerRow, m notifyMatch) platforms.EventNotify {
+			return platforms.TimerEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.TimerID,
+			}
+		},
 
-	notify([]notifyMatch{match}, platformCh, func(m notifyMatch) platforms.EventNotify {
-		return platforms.TimerEventNotify{Targ: m.target, Idx: m.index, Id: row.TimerID}
-	})
-}
-
-type checkpointRow struct {
-	ID           uint   `db:"id"`
-	Idx          int    `db:"idx"`
-	CheckpointID string `db:"checkpoint_id"`
-	PC           int    `db:"pc"`
-	Line         int    `db:"line"`
-	Tick         int    `db:"tick"`
-	Program      string `db:"program"`
-	CtxSer       []byte `db:"context"`
+		func(pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
 }
 
 func checkpoints(
@@ -705,110 +634,57 @@ func checkpoints(
 	platformCh chan platforms.PlatformNotification,
 	shutdownCtx context.Context,
 ) {
-	main := func() {
-		rows, err := fetchMany(p.pool, `
-			WITH candidates AS (
-				SELECT
-				DISTINCT ON (isolates.id)
-					isolates.id,
-					(event.idx-1)::INT AS idx,
-					event.elem->>'id' AS checkpoint_id,
-					isolates.pc,
-					isolates.line,
-					isolates.tick,
-					isolates.program,
-					isolates.context
-				FROM
-					isolates,
-					jsonb_array_elements(isolates.events)
-				WITH ORDINALITY AS event(elem, idx)
-				WHERE
-					isolates.status = 'awaiting'
-					AND isolates.lock = -1
-					AND isolates.events @> '[{"type":"CheckpointEvent"}]'
-					AND event.elem->>'type' = 'CheckpointEvent'
-				ORDER BY
-					isolates.id, event.idx
+	type checkpointRow struct {
+		isolate
+		CheckpointID string `db:"checkpoint_id"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"checkpoints", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"CheckpointEvent"}]'
+				FOR UPDATE SKIP LOCKED
 				LIMIT $2
-			),
-			locked AS (
-				UPDATE isolates
-				SET lock = $1
-				WHERE id IN (SELECT id FROM candidates)
-				RETURNING id
 			)
-			SELECT * FROM candidates
-			WHERE id IN (SELECT id FROM locked)
-		`, pgx.RowToStructByName[checkpointRow], p.id, p.limit)
-		if err != nil {
-			log.Printf("platform: unable to poll checkpoints: %v", err)
-			return
-		}
-
-		for _, row := range rows {
-			go handleCheckpoint(row, platformCh)
-		}
-	}
-
-	for {
-		select {
-		case <-shutdownCtx.Done():
-			log.Println("platform: checkpoints shutting down")
-			return
-		default:
-		}
-
-		main()
-
-		time.Sleep(time.Duration(p.interval) * time.Millisecond)
-	}
-}
-
-func handleCheckpoint(
-	row checkpointRow,
-	platformCh chan platforms.PlatformNotification,
-) {
-	ctx, err := platforms.DeserCtxJSON(row.CtxSer)
-	if err != nil {
-		log.Printf(
-			"platform: unable to deserialize context for isolate %d: %v",
-			row.ID,
-			err,
+			RETURNING id, events, pc, line, tick, program,
+				context
 		)
-		return
-	}
+		SELECT locked.id, event_match.idx,
+			event_match.checkpoint_id, locked.pc,
+			locked.line, locked.tick, locked.program,
+			locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS checkpoint_id
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'CheckpointEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
 
-	match := notifyMatch{
-		target:  row.ID,
-		index:   uint(row.Idx),
-		pc:      row.PC,
-		line:    row.Line,
-		tick:    row.Tick,
-		program: row.Program,
-		ctx:     ctx,
-	}
+		func(row checkpointRow, m notifyMatch) platforms.EventNotify {
+			return platforms.CheckpointEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.CheckpointID,
+			}
+		},
 
-	notify([]notifyMatch{match}, platformCh, func(m notifyMatch) platforms.EventNotify {
-		return platforms.CheckpointEventNotify{
-			Targ: m.target,
-			Idx:  m.index,
-			Id:   row.CheckpointID,
-		}
-	})
-}
-
-type requestRow struct {
-	ID      uint              `db:"id"`
-	Idx     int               `db:"idx"`
-	Method  string            `db:"method"`
-	Url     string            `db:"url"`
-	Headers map[string]string `db:"headers"`
-	Data    []byte            `db:"data"`
-	PC      int               `db:"pc"`
-	Line    int               `db:"line"`
-	Tick    int               `db:"tick"`
-	Program string            `db:"program"`
-	CtxSer  []byte            `db:"context"`
+		func(pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
 }
 
 func requests(
@@ -816,103 +692,70 @@ func requests(
 	platformCh chan platforms.PlatformNotification,
 	shutdownCtx context.Context,
 ) {
-	main := func() {
-		rows, err := fetchMany(p.pool, `
-			WITH candidates AS (
-				SELECT
-				DISTINCT ON (isolates.id)
-					isolates.id,
-					(event.idx-1)::INT AS idx,
-					event.elem->>'method' AS method,
-					event.elem->>'url' AS url,
-					event.elem->'headers' AS headers,
-					event.elem->'data' AS data,
-					isolates.pc,
-					isolates.line,
-					isolates.tick,
-					isolates.program,
-					isolates.context
-				FROM
-					isolates,
-					jsonb_array_elements(isolates.events)
-				WITH ORDINALITY AS event(elem, idx)
-				WHERE
-					isolates.status = 'awaiting'
-					AND isolates.lock = -1
-					AND isolates.events @> '[{"type":"HttpRequestEvent"}]'
-					AND event.elem->>'type' = 'HttpRequestEvent'
-				ORDER BY
-					isolates.id, event.idx
+	type requestRow struct {
+		isolate
+		Method  string            `db:"method"`
+		Url     string            `db:"url"`
+		Headers map[string]string `db:"headers"`
+		Data    []byte            `db:"data"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"requests", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"HttpRequestEvent"}]'
+				FOR UPDATE SKIP LOCKED
 				LIMIT $2
-			),
-			locked AS (
-				UPDATE isolates
-				SET lock = $1
-				WHERE id IN (SELECT id FROM candidates)
-				RETURNING id
 			)
-			SELECT * FROM candidates
-			WHERE id IN (SELECT id FROM locked)
-		`, pgx.RowToStructByName[requestRow], p.id, p.limit)
-		if err != nil {
-			log.Printf("platform: unable to poll requests: %v", err)
-			return
-		}
-
-		for _, row := range rows {
-			go handleRequest(row, platformCh)
-		}
-	}
-
-	for {
-		select {
-		case <-shutdownCtx.Done():
-			log.Println("platform: requests shutting down")
-			return
-		default:
-		}
-
-		main()
-
-		time.Sleep(time.Duration(p.interval) * time.Millisecond)
-	}
-}
-
-func handleRequest(
-	row requestRow,
-	platformCh chan platforms.PlatformNotification,
-) {
-	ctx, err := platforms.DeserCtxJSON(row.CtxSer)
-	if err != nil {
-		log.Printf(
-			"platform: unable to deserialize context for isolate %d: %v",
-			row.ID,
-			err,
+			RETURNING id, events, pc, line, tick, program,
+				context
 		)
-		return
-	}
+		SELECT locked.id, event_match.idx,
+			event_match.method, event_match.url,
+			event_match.headers, event_match.data,
+			locked.pc, locked.line, locked.tick,
+			locked.program, locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'method' AS method,
+				e.elem->>'url' AS url,
+				e.elem->'headers' AS headers,
+				e.elem->'data' AS data
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'HttpRequestEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
 
-	response, errStr := makeRequest(row.Url, row.Method, row.Headers, row.Data)
+		func(row requestRow, m notifyMatch) platforms.EventNotify {
+			response, errStr := makeRequest(
+				row.Url, row.Method, row.Headers, row.Data,
+			)
 
-	match := notifyMatch{
-		target:  row.ID,
-		index:   uint(row.Idx),
-		pc:      row.PC,
-		line:    row.Line,
-		tick:    row.Tick,
-		program: row.Program,
-		ctx:     ctx,
-	}
+			return platforms.HttpListenEventNotify{
+				Targ:     m.target,
+				Idx:      m.index,
+				Url:      row.Url,
+				Response: response,
+				Err:      errStr,
+			}
+		},
 
-	notify([]notifyMatch{match}, platformCh, func(m notifyMatch) platforms.EventNotify {
-		return platforms.HttpListenEventNotify{
-			Targ:     m.target,
-			Idx:      m.index,
-			Url:      row.Url,
-			Response: response,
-			Err:      errStr,
-		}
-	})
+		func(pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
 }
 
 func makeRequest(
@@ -946,6 +789,70 @@ func makeRequest(
 	return response, ""
 }
 
+type isolate struct {
+	ID      uint   `db:"id"`
+	Idx     int    `db:"idx"`
+	PC      int    `db:"pc"`
+	Line    int    `db:"line"`
+	Tick    int    `db:"tick"`
+	Program string `db:"program"`
+	CtxSer  []byte `db:"context"`
+}
+
+func (i isolate) inner() isolate { return i }
+
+type isolateInner interface {
+	inner() isolate
+}
+
+func pollLoop[T isolateInner](
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+	interval uint,
+	name string,
+	query string,
+	args func() []any,
+	effect func(T, notifyMatch) platforms.EventNotify,
+	finalize func(pgx.Tx) error,
+) {
+	for {
+		select {
+		case <-shutdownCtx.Done():
+			log.Printf("platform: %s shutting down", name)
+			return
+		default:
+		}
+
+		_, err := pollOnce(p.pool, platformCh, query, args(), effect, finalize)
+		if err != nil {
+			log.Printf("platform: unable to poll %s: %v", name, err)
+		}
+
+		time.Sleep(time.Duration(interval) * time.Millisecond)
+	}
+}
+
+func pollOnce[T isolateInner](
+	pool *pgxpool.Pool,
+	platformCh chan platforms.PlatformNotification,
+	query string,
+	args []any,
+	effect func(T, notifyMatch) platforms.EventNotify,
+	finalize func(pgx.Tx) error,
+) ([]T, error) {
+	rows, err := fetchMany(pool, query, pgx.RowToStructByName[T], args...)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		go pollHandler(row, platformCh, effect, finalize)
+	}
+
+	return rows, nil
+}
+
 type notifyMatch struct {
 	target  uint
 	index   uint
@@ -956,35 +863,76 @@ type notifyMatch struct {
 	ctx     platforms.Context
 }
 
-func notify(
-	matches []notifyMatch,
+func pollHandler[T isolateInner](
+	row T,
 	platformCh chan platforms.PlatformNotification,
-	createNotify func(notifyMatch) platforms.EventNotify,
+	effect func(T, notifyMatch) platforms.EventNotify,
+	finalize func(pgx.Tx) error,
 ) {
+	isolate := row.inner()
+	ctx, err := platforms.DeserCtxJSON(isolate.CtxSer)
+	if err != nil {
+		log.Printf(
+			"platform: unable to deserialize context for isolate %d: %v",
+			isolate.ID, err,
+		)
+		return
+	}
+
+	match := notifyMatch{
+		target:  isolate.ID,
+		index:   uint(isolate.Idx),
+		pc:      isolate.PC,
+		line:    isolate.Line,
+		tick:    isolate.Tick,
+		program: isolate.Program,
+		ctx:     ctx,
+	}
+
+	event := effect(row, match)
+
 	var wg sync.WaitGroup
-	wg.Add(len(matches))
+	wg.Add(1)
 
-	for _, match := range matches {
-		cacheEvent := createNotify(match)
+	ack := func(txn any, err error) {
+		defer wg.Done()
 
-		ack := func(err error) {
-			defer wg.Done()
+		if txn == nil {
 			if err != nil {
 				log.Printf("worker: %v", err)
 			}
+
+			return
 		}
 
-		platformCh <- platforms.PlatformNotification{
-			Ack:     ack,
-			Notify:  cacheEvent,
-			ID:      match.target,
-			PC:      match.pc,
-			Line:    match.line,
-			Tick:    match.tick,
-			Program: match.program,
-			Ctx:     match.ctx,
-			Arrival: time.Now().UTC().UnixMilli(),
+		pgTxn, ok := txn.(pgx.Tx)
+		if !ok {
+			log.Printf("worker: unexpected transaction object type")
+			return
 		}
+
+		if err != nil {
+			log.Printf("worker: %v", err)
+			pgTxn.Rollback(context.Background())
+			return
+		}
+
+		err = finalize(pgTxn)
+		if err != nil {
+			log.Printf("worker: finalize: %v", err)
+		}
+	}
+
+	platformCh <- platforms.PlatformNotification{
+		Ack:     ack,
+		Notify:  event,
+		ID:      match.target,
+		PC:      match.pc,
+		Line:    match.line,
+		Tick:    match.tick,
+		Program: match.program,
+		Ctx:     match.ctx,
+		Arrival: time.Now().UTC().UnixMilli(),
 	}
 
 	wg.Wait()

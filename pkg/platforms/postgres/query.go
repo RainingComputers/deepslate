@@ -99,16 +99,37 @@ func updateAndFetchOne[T any](
 	return fetchOne(pool, query, rowFunc, args...)
 }
 
-func withMemo[K comparable, V any](memo map[K]V, key K, fn func() (V, error)) (V, error) {
-	if v, ok := memo[key]; ok {
-		return v, nil
-	}
-
-	v, err := fn()
+func withTxn[T any](pool *pgxpool.Pool, fn func(pgx.Tx) (T, error)) (T, pgx.Tx, error) {
+	pgTxn, err := pool.Begin(context.Background())
 	if err != nil {
-		return v, err
+		var zero T
+		return zero, nil, err
 	}
 
-	memo[key] = v
-	return v, nil
+	result, err := fn(pgTxn)
+	if err != nil {
+		pgTxn.Rollback(context.Background())
+		var zero T
+		return zero, nil, err
+	}
+
+	return result, pgTxn, nil
+}
+
+func updateAndFetchOneTxn[T any](
+	pool *pgxpool.Pool,
+	query string,
+	rowFunc func(pgx.CollectableRow) (T, error),
+	args ...any,
+) (T, pgx.Tx, error) {
+	return withTxn(pool, func(tx pgx.Tx) (T, error) {
+		rows, err := tx.Query(context.Background(), query, args...)
+		if err != nil {
+			var zero T
+			return zero, err
+		}
+		defer rows.Close()
+
+		return pgx.CollectOneRow(rows, rowFunc)
+	})
 }

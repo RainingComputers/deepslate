@@ -250,6 +250,7 @@ static PyObject* py_platform_update(PyObject* self, PyObject* args) {
     const char* source;
     const char* context_bytes;
     Py_ssize_t context_len;
+    uint64_t txn_id;
     char* error = NULL;
     int ok;
 
@@ -266,7 +267,7 @@ static PyObject* py_platform_update(PyObject* self, PyObject* args) {
                           (int)notification_len, isolate_id, curr_tick, pc,
                           line, next_tick, (char*)events_bytes, (int)events_len,
                           (char*)err_msg, (char*)source, (char*)context_bytes,
-                          (int)context_len, &error);
+                          (int)context_len, &txn_id, &error);
     Py_END_ALLOW_THREADS
 
     if (!ok) {
@@ -275,7 +276,7 @@ static PyObject* py_platform_update(PyObject* self, PyObject* args) {
         return NULL;
     }
 
-    Py_RETURN_NONE;
+    return PyLong_FromUnsignedLongLong(txn_id);
 }
 
 static PyObject* py_platform_get_var(PyObject* self, PyObject* args) {
@@ -369,16 +370,25 @@ static PyObject* py_listen_recv(PyObject* self, PyObject* args) {
 
 static PyObject* py_listen_ack(PyObject* self, PyObject* args) {
     uint64_t ack_id;
+    PyObject* txn_id_obj;
     const char* err_msg;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "Ks", &ack_id, &err_msg)) {
+    if (!PyArg_ParseTuple(args, "KOs", &ack_id, &txn_id_obj, &err_msg)) {
         return NULL;
     }
 
+    uint64_t txn_id;
+    uint64_t* txn_id_ptr = NULL;
+    if (txn_id_obj != Py_None) {
+        txn_id = PyLong_AsUnsignedLongLong(txn_id_obj);
+        if (PyErr_Occurred()) return NULL;
+        txn_id_ptr = &txn_id;
+    }
+
     Py_BEGIN_ALLOW_THREADS
-    ok = DSListenAck(ack_id, (char*)err_msg, &error);
+    ok = DSListenAck(ack_id, txn_id_ptr, (char*)err_msg, &error);
     Py_END_ALLOW_THREADS
 
     if (!ok) {

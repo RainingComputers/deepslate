@@ -51,7 +51,7 @@ def _worker(
         try:
             instructions = programs[program_name]
         except KeyError as error:
-            libdpsl.listen_ack(ack_id, str(error))
+            libdpsl.listen_ack(ack_id, None, str(error))
             continue
 
         isolate = new_isolate(ctx, instructions, pc, tick)
@@ -72,11 +72,11 @@ def _worker(
         try:
             source = sources[program_name]
         except KeyError as error:
-            libdpsl.listen_ack(ack_id, str(error))
+            libdpsl.listen_ack(ack_id, None, str(error))
             continue
 
         try:
-            libdpsl.platform_update(
+            txn_id = libdpsl.platform_update(
                 platform_handle,
                 result_bytes,
                 isolate_id,
@@ -92,15 +92,15 @@ def _worker(
         except libdpsl.PlatformShutdownError:
             continue
         except libdpsl.PlatformError as error:
-            libdpsl.listen_ack(ack_id, str(error))
+            libdpsl.listen_ack(ack_id, None, str(error))
             continue
 
         try:
-            libdpsl.listen_ack(ack_id, "")
+            libdpsl.listen_ack(ack_id, txn_id, "")
         except libdpsl.PlatformShutdownError:
             continue
         except libdpsl.PlatformError as error:
-            libdpsl.listen_ack(ack_id, str(error))
+            libdpsl.listen_ack(ack_id, None, str(error))
             continue
 
 

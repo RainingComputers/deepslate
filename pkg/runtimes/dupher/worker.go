@@ -24,7 +24,7 @@ func worker(
 			)
 			events, line, isolateErr := isolate.Run(notification.Notify)
 
-			err := platform.Update(
+			txn, err := platform.Update(
 				notification,
 				isolate.Pc(),
 				line,
@@ -34,7 +34,7 @@ func worker(
 				sources[notification.Program],
 				isolate.Context(),
 			)
-			notification.Ack(err)
+			notification.Ack(txn, err)
 
 		case <-shutdownCtx.Done():
 			return
