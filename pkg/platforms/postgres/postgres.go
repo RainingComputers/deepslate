@@ -3,6 +3,7 @@ package postgres
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -287,61 +288,47 @@ func (p Postgres) Spawn(
 	lang string,
 	allocid uint,
 	ctx platforms.Context,
+	txn any,
 ) (uint, bool, error) {
-	type isolateStateExistsRow struct {
-		platforms.IsolateState
-		Exists bool `db:"exists"`
-	}
+	if txn != nil {
+		pgTxn := txn.(pgx.Tx)
 
-	eventsSer, err := platforms.SerEventsJSON(events)
-	if err != nil {
-		return 0, false, err
-	}
-
-	ctxSer, err := platforms.SerCtxJSON(ctx)
-	if err != nil {
-		return 0, false, err
-	}
-
-	errSer := platforms.SerErr(isolateErr)
-
-	status, _ := platforms.GetStatus(events, isolateErr)
-
-	now := time.Now().UTC().UnixMilli()
-
-	row, err := updateAndFetchOne(p.pool, `
-		WITH insert_attempt AS (
-			INSERT INTO isolates
-				(id, name, program, source, lang, pc, line, tick, events, status,
-				error, context, created_at, updated_at)
-			SELECT
-				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB,
-				$10::isolate_status,
-				$11::TEXT,
-				$12::JSONB, $13, $13
-			ON CONFLICT (name) DO NOTHING
-			RETURNING id, name, program, source, lang, line, tick, events, status,
-				error, context, created_at, false AS exists
+		return spawnTxn(
+			pgTxn, pc, line, tick, events,
+			isolateErr, name, program,
+			source, lang, allocid, ctx,
 		)
-		SELECT id, name, program, source, lang, line, tick, events, status, error,
-			context, created_at, exists
-		FROM insert_attempt
-		UNION ALL
-		SELECT id, name, program, source, lang, line, tick, events, status, error,
-			context, created_at, true AS exists
-		FROM isolates
-		WHERE name = $2
-	`, pgx.RowToStructByName[isolateStateExistsRow],
-		allocid, name, program, source, lang, pc, line, tick,
-		eventsSer, status, errSer, ctxSer, now)
+	}
+
+	type spawnResult struct {
+		id     uint
+		exists bool
+	}
+
+	result, pgTxn, err := withTxn(
+		p.pool,
+		func(tx pgx.Tx) (spawnResult, error) {
+			id, exists, err := spawnTxn(
+				tx, pc, line, tick, events,
+				isolateErr, name, program,
+				source, lang, allocid, ctx,
+			)
+
+			return spawnResult{id, exists}, err
+		},
+	)
 	if err != nil {
+		return 0, false, err
+	}
+
+	if err := pgTxn.Commit(context.Background()); err != nil {
 		return 0, false, &platforms.PlatformError{
 			Message: fmt.Sprintf("unable to spawn isolate %d", allocid),
 			Err:     err,
 		}
 	}
 
-	return row.ID, row.Exists, nil
+	return result.id, result.exists, nil
 }
 
 func (p Postgres) Update(
@@ -433,6 +420,7 @@ func (p Postgres) Update(
 
 func (p *Postgres) Listen(
 	parallelism uint,
+	forkFn func(name string, program string, args []byte, txn any) error,
 	shutdownCtx context.Context,
 ) (chan platforms.PlatformNotification, error) {
 	clean(p.pool, p.id)
@@ -448,6 +436,7 @@ func (p *Postgres) Listen(
 		go timers(p, platformCh, shutdownCtx)
 		go checkpoints(p, platformCh, shutdownCtx)
 		go requests(p, platformCh, shutdownCtx)
+		go spawns(p, platformCh, shutdownCtx, forkFn)
 		go tracer(p, shutdownCtx)
 	}
 
@@ -458,6 +447,82 @@ func (p *Postgres) Listen(
 	go server(httpServer, shutdownCtx)
 
 	return platformCh, nil
+}
+
+func spawnTxn(
+	pgTxn pgx.Tx,
+	pc int,
+	line int,
+	tick int,
+	events []platforms.Event,
+	isolateErr error,
+	name string,
+	program string,
+	source string,
+	lang string,
+	allocid uint,
+	ctx platforms.Context,
+) (uint, bool, error) {
+	type isolateStateExistsRow struct {
+		platforms.IsolateState
+		Exists bool `db:"exists"`
+	}
+
+	eventsSer, err := platforms.SerEventsJSON(events)
+	if err != nil {
+		return 0, false, err
+	}
+
+	ctxSer, err := platforms.SerCtxJSON(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+
+	errSer := platforms.SerErr(isolateErr)
+
+	status, _ := platforms.GetStatus(events, isolateErr)
+
+	now := time.Now().UTC().UnixMilli()
+
+	row, err := updateAndFetchOneWithTxn(pgTxn, `
+		WITH insert_attempt AS (
+			INSERT INTO isolates
+				(id, name, program, source, lang, pc, line, tick,
+				events, status, error, context,
+				created_at, updated_at)
+			SELECT
+				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB,
+				$10::isolate_status,
+				$11::TEXT,
+				$12::JSONB, $13, $13
+			ON CONFLICT (name) DO NOTHING
+			RETURNING id, name, program, source, lang, line,
+				tick, events, status, error, context,
+				created_at, false AS exists
+		)
+		SELECT id, name, program, source, lang, line, tick,
+			events, status, error, context,
+			created_at, exists
+		FROM insert_attempt
+		UNION ALL
+		SELECT id, name, program, source, lang, line, tick,
+			events, status, error, context,
+			created_at, true AS exists
+		FROM isolates
+		WHERE name = $2
+	`, pgx.RowToStructByName[isolateStateExistsRow],
+		allocid, name, program, source, lang, pc, line, tick,
+		eventsSer, status, errSer, ctxSer, now)
+	if err != nil {
+		return 0, false, &platforms.PlatformError{
+			Message: fmt.Sprintf(
+				"unable to spawn isolate %d", allocid,
+			),
+			Err: err,
+		}
+	}
+
+	return row.ID, row.Exists, nil
 }
 
 func server(
@@ -548,7 +613,7 @@ func (p Postgres) serveRequest(
 			}
 		},
 
-		func(pgTxn pgx.Tx) error {
+		func(_ listenRow, pgTxn pgx.Tx) error {
 			return pgTxn.Commit(context.Background())
 		},
 	)
@@ -623,7 +688,7 @@ func timers(
 			}
 		},
 
-		func(pgTxn pgx.Tx) error {
+		func(_ timerRow, pgTxn pgx.Tx) error {
 			return pgTxn.Commit(context.Background())
 		},
 	)
@@ -681,7 +746,7 @@ func checkpoints(
 			}
 		},
 
-		func(pgTxn pgx.Tx) error {
+		func(_ checkpointRow, pgTxn pgx.Tx) error {
 			return pgTxn.Commit(context.Background())
 		},
 	)
@@ -752,7 +817,89 @@ func requests(
 			}
 		},
 
-		func(pgTxn pgx.Tx) error {
+		func(_ requestRow, pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func spawns(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+	forkFn func(name string, program string, args []byte, txn any) error,
+) {
+	type spawnRow struct {
+		isolate
+		SpawnID      string `db:"spawn_id"`
+		SpawnProgram string `db:"spawn_program"`
+		SpawnName    string `db:"spawn_name"`
+		SpawnArgs    []byte `db:"spawn_args"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"spawns", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"SpawnEvent"}]'
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program,
+				context
+		)
+		SELECT locked.id, event_match.idx,
+			event_match.spawn_id, event_match.spawn_program,
+			event_match.spawn_name, event_match.spawn_args,
+			locked.pc, locked.line, locked.tick, locked.program,
+			locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS spawn_id,
+				e.elem->>'program' AS spawn_program,
+				e.elem->>'name' AS spawn_name,
+				e.elem->'args' AS spawn_args
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'SpawnEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row spawnRow, m notifyMatch) platforms.EventNotify {
+			return platforms.SpawnEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.SpawnID,
+			}
+		},
+
+		func(row spawnRow, pgTxn pgx.Tx) error {
+			var argsBytes []byte
+
+			if len(row.SpawnArgs) > 0 {
+				err := json.Unmarshal(row.SpawnArgs, &argsBytes)
+				if err != nil {
+					pgTxn.Rollback(context.Background())
+					return fmt.Errorf("unable to deserialize spawn args: %w", err)
+				}
+			}
+
+			err := forkFn(row.SpawnName, row.SpawnProgram, argsBytes, pgTxn)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to spawn child: %w", err)
+			}
+
 			return pgTxn.Commit(context.Background())
 		},
 	)
@@ -814,7 +961,7 @@ func pollLoop[T isolateInner](
 	query string,
 	args func() []any,
 	effect func(T, notifyMatch) platforms.EventNotify,
-	finalize func(pgx.Tx) error,
+	finalize func(T, pgx.Tx) error,
 ) {
 	for {
 		select {
@@ -839,7 +986,7 @@ func pollOnce[T isolateInner](
 	query string,
 	args []any,
 	effect func(T, notifyMatch) platforms.EventNotify,
-	finalize func(pgx.Tx) error,
+	finalize func(T, pgx.Tx) error,
 ) ([]T, error) {
 	rows, err := fetchMany(pool, query, pgx.RowToStructByName[T], args...)
 	if err != nil {
@@ -867,7 +1014,7 @@ func pollHandler[T isolateInner](
 	row T,
 	platformCh chan platforms.PlatformNotification,
 	effect func(T, notifyMatch) platforms.EventNotify,
-	finalize func(pgx.Tx) error,
+	finalize func(T, pgx.Tx) error,
 ) {
 	isolate := row.inner()
 	ctx, err := platforms.DeserCtxJSON(isolate.CtxSer)
@@ -917,7 +1064,7 @@ func pollHandler[T isolateInner](
 			return
 		}
 
-		err = finalize(pgTxn)
+		err = finalize(row, pgTxn)
 		if err != nil {
 			log.Printf("worker: finalize: %v", err)
 		}

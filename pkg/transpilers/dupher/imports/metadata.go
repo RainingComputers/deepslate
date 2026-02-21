@@ -32,9 +32,10 @@ var basicTypes = map[string]bool{
 type FuncType = transpilers.FuncType
 
 const (
-	FuncTypePure   = transpilers.FuncTypePure
-	FuncTypeImpure = transpilers.FuncTypeImpure
-	FuncTypeBlock  = transpilers.FuncTypeBlock
+	FuncTypePure    = transpilers.FuncTypePure
+	FuncTypeImpure  = transpilers.FuncTypeImpure
+	FuncTypeBlock   = transpilers.FuncTypeBlock
+	FuncTypeProgram = transpilers.FuncTypeProgram
 )
 
 type FuncMetadata = transpilers.FuncMetadata
@@ -151,6 +152,7 @@ func importMetadata(
 	collectPureFuncs(funcs, funcMeta)
 	collectImpureFuncs(funcs, funcMeta)
 	collectBlockFuncs(scope, funcs, funcMeta)
+	collectProgramFuncs(scope, funcs, funcMeta)
 
 	return ImportMetadata{Funcs: funcMeta}, nil
 }
@@ -211,18 +213,41 @@ func collectBlockFuncs(
 	}
 }
 
+func collectProgramFuncs(
+	scope *types.Scope,
+	funcs map[string]map[string]annotatedFunc,
+	meta map[string]FuncMetadata,
+) {
+	for _, name := range scope.Names() {
+		obj := scope.Lookup(name)
+		fn, ok := obj.(*types.Func)
+		if !ok {
+			continue
+		}
+
+		if hasDirective(name, funcs) {
+			continue
+		}
+
+		sig := fn.Type().(*types.Signature)
+		funcName, funcMeta := nonBlockFuncMetadata(name, sig, FuncTypeProgram)
+		meta[funcName] = funcMeta
+	}
+}
+
 func nonBlockFuncMetadata(
 	name string,
 	sig *types.Signature,
 	funcType FuncType,
 ) (string, FuncMetadata) {
-	args, ret, typeArg, errMsg := dupherFuncType(name, sig)
+	args, ret, argNames, typeArg, errMsg := dupherFuncType(name, sig)
 	if errMsg != "" {
 		return name, FuncMetadata{Err: errMsg}
 	}
 
 	return name, FuncMetadata{
 		Args:     args,
+		ArgNames: argNames,
 		Ret:      ret,
 		TypeArg:  typeArg,
 		FuncType: funcType,
@@ -247,7 +272,7 @@ func blockFuncMetadata(
 		)}
 	}
 
-	args, ret, typeArg, errMsg := dupherFuncType(
+	args, ret, argNames, typeArg, errMsg := dupherFuncType(
 		stubName, stubSig,
 	)
 	if errMsg != "" {
@@ -280,6 +305,7 @@ func blockFuncMetadata(
 
 	return stubName, FuncMetadata{
 		Args:     args,
+		ArgNames: argNames,
 		Ret:      ret,
 		TypeArg:  typeArg,
 		FuncType: FuncTypeBlock,
@@ -383,28 +409,34 @@ func blockFuncParamLen(
 func dupherFuncType(
 	name string,
 	sig *types.Signature,
-) ([]string, []string, string, string) {
+) ([]string, []string, []string, string, string) {
 	errMsg := funcNoVariadic(name, sig)
 	if errMsg != "" {
-		return nil, nil, "", errMsg
+		return nil, nil, nil, "", errMsg
 	}
 
 	typeArg, errMsg := dupherTypeParam(name, sig)
 	if errMsg != "" {
-		return nil, nil, "", errMsg
+		return nil, nil, nil, "", errMsg
 	}
 
 	args, errMsg := dupherTypes(sig.Params(), 0, true)
 	if errMsg != "" {
-		return nil, nil, "", errMsg
+		return nil, nil, nil, "", errMsg
 	}
 
 	ret, errMsg := dupherTypes(sig.Results(), 0, false)
 	if errMsg != "" {
-		return nil, nil, "", errMsg
+		return nil, nil, nil, "", errMsg
 	}
 
-	return args, ret, typeArg, ""
+	var argNames []string
+	params := sig.Params()
+	for i := 0; i < params.Len(); i++ {
+		argNames = append(argNames, params.At(i).Name())
+	}
+
+	return args, ret, argNames, typeArg, ""
 }
 
 func dupherTypeParam(

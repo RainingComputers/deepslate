@@ -26,6 +26,9 @@ type EventUnion struct {
 	Data    []byte            `msgpack:"data,omitempty"    json:"data,omitempty"`
 	Id      string            `msgpack:"id,omitempty"      json:"id,omitempty"`
 	Expire  uint64            `msgpack:"expire,omitempty"  json:"expire,omitempty"`
+	Program string            `msgpack:"program,omitempty" json:"program,omitempty"`
+	Name    string            `msgpack:"name,omitempty"    json:"name,omitempty"`
+	Args    []byte            `msgpack:"args,omitempty"    json:"args,omitempty"`
 }
 
 type EventNotifyUnion struct {
@@ -166,6 +169,15 @@ func interEvents(events []Event) []EventUnion {
 				Type: "CheckpointEvent",
 				Id:   e.Id,
 			}
+
+		case SpawnEvent:
+			result[i] = EventUnion{
+				Type:    "SpawnEvent",
+				Id:      e.Id,
+				Program: e.Program,
+				Name:    e.Name,
+				Args:    e.Args,
+			}
 		}
 	}
 
@@ -200,6 +212,14 @@ func uninterEvents(unions []EventUnion) []Event {
 		case "CheckpointEvent":
 			result[i] = CheckpointEvent{
 				Id: u.Id,
+			}
+
+		case "SpawnEvent":
+			result[i] = SpawnEvent{
+				Id:      u.Id,
+				Program: u.Program,
+				Name:    u.Name,
+				Args:    u.Args,
 			}
 		}
 	}
@@ -240,6 +260,15 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Id:   n.Id,
 			Err:  n.Err,
 		}
+
+	case SpawnEventNotify:
+		return &EventNotifyUnion{
+			Type: "SpawnEventNotify",
+			Targ: n.Targ,
+			Idx:  n.Idx,
+			Id:   n.Id,
+			Err:  n.Err,
+		}
 	}
 
 	return nil
@@ -270,6 +299,14 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 
 	case "CheckpointEventNotify":
 		return CheckpointEventNotify{
+			Targ: u.Targ,
+			Idx:  u.Idx,
+			Id:   u.Id,
+			Err:  u.Err,
+		}
+
+	case "SpawnEventNotify":
+		return SpawnEventNotify{
 			Targ: u.Targ,
 			Idx:  u.Idx,
 			Id:   u.Id,

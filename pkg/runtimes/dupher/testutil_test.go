@@ -46,6 +46,7 @@ type isolateTestStep struct {
 
 type workerTestCase struct {
 	name       string
+	flowName   string
 	source     map[string]string
 	flowargs   map[string]any
 	steps      []workerTestStep
@@ -53,7 +54,6 @@ type workerTestCase struct {
 }
 
 type dsGoFile struct {
-	tcName     string
 	goFileName string
 	content    string
 }
@@ -65,9 +65,10 @@ type workerTestStep struct {
 }
 
 type httpRequest struct {
-	method string
-	path   string
-	body   string
+	method     string
+	path       string
+	body       string
+	wantStatus int
 }
 
 type testCase interface {
@@ -214,6 +215,16 @@ func runWorkerTest(
 				t.Fatalf("step %d failed to send request %v", stepIdx, err)
 			}
 
+			wantStatus := step.request.wantStatus
+			if wantStatus != 0 && resp.StatusCode != wantStatus {
+				t.Errorf(
+					"step %d status code mismatch got %d want %d",
+					stepIdx,
+					resp.StatusCode,
+					step.request.wantStatus,
+				)
+			}
+
 			resp.Body.Close()
 			time.Sleep(200 * time.Millisecond)
 		}
@@ -294,26 +305,26 @@ func instrType(instr runtime.Instruction) string {
 
 func spawnBinary(
 	tests []workerTestCase,
-) (map[string]string, string, string, func(), error) {
+) (string, string, func(), error) {
 	ctx := context.Background()
 
 	pg, dburl, err := startPostgres(ctx)
 	if err != nil {
-		return nil, "", "", nil, fmt.Errorf("failed to start postgres container %w", err)
+		return "", "", nil, fmt.Errorf("failed to start postgres container %w", err)
 	}
 
 	tmpDir, err := os.MkdirTemp("", "dupher-worker-test-*")
 	if err != nil {
 		testcontainers.TerminateContainer(pg)
-		return nil, "", "", nil, err
+		return "", "", nil, err
 	}
 
 	projectRoot := repoRoot()
-	path, nameMap, err := buildBinary(tests, tmpDir, projectRoot)
+	path, err := buildBinary(tests, tmpDir, projectRoot)
 	if err != nil {
 		os.RemoveAll(tmpDir)
 		testcontainers.TerminateContainer(pg)
-		return nil, "", "", nil, err
+		return "", "", nil, err
 	}
 
 	httpAddr := "localhost:18765"
@@ -326,7 +337,7 @@ func spawnBinary(
 	if err != nil {
 		os.RemoveAll(tmpDir)
 		testcontainers.TerminateContainer(pg)
-		return nil, "", "", nil, err
+		return "", "", nil, err
 	}
 
 	time.Sleep(2000 * time.Millisecond)
@@ -338,7 +349,7 @@ func spawnBinary(
 		testcontainers.TerminateContainer(pg)
 	}
 
-	return nameMap, httpAddr, controlAddr, cleanup, nil
+	return httpAddr, controlAddr, cleanup, nil
 }
 
 func startPostgres(ctx context.Context) (*postgres.PostgresContainer, string, error) {
@@ -368,27 +379,26 @@ func buildBinary(
 	testCases []workerTestCase,
 	tmpDir string,
 	projectRoot string,
-) (string, map[string]string, error) {
+) (string, error) {
 	goFiles, dsGoFiles := collectSources(testCases)
-	nameMap := make(map[string]string)
 
 	mainGoMod, err := os.ReadFile(filepath.Join(projectRoot, "go.mod"))
 	if err != nil {
-		return "", nil, fmt.Errorf("read main go.mod %w", err)
+		return "", fmt.Errorf("read main go.mod %w", err)
 	}
 
 	goMod := goModSource(string(mainGoMod), projectRoot)
 
 	err = os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte(goMod), 0644)
 	if err != nil {
-		return "", nil, fmt.Errorf("write go.mod %w", err)
+		return "", fmt.Errorf("write go.mod %w", err)
 	}
 
 	mainGoSum, err := os.ReadFile(filepath.Join(projectRoot, "go.sum"))
 	if err == nil {
 		err = os.WriteFile(filepath.Join(tmpDir, "go.sum"), mainGoSum, 0644)
 		if err != nil {
-			return "", nil, fmt.Errorf("write go.sum %w", err)
+			return "", fmt.Errorf("write go.sum %w", err)
 		}
 	}
 
@@ -396,7 +406,7 @@ func buildBinary(
 		goFilePath := filepath.Join(tmpDir, fileName)
 		err := os.WriteFile(goFilePath, []byte(content), 0644)
 		if err != nil {
-			return "", nil, fmt.Errorf("write %s %w", fileName, err)
+			return "", fmt.Errorf("write %s %w", fileName, err)
 		}
 	}
 
@@ -404,19 +414,18 @@ func buildBinary(
 	for _, dsGoFile := range dsGoFiles {
 		transpiled, flowName, err := transpileFlow(dsGoFile.content, tmpDir)
 		if err != nil {
-			return "", nil, err
+			return "", err
 		}
 
 		goFilePath := filepath.Join(tmpDir, dsGoFile.goFileName)
 		err = os.WriteFile(goFilePath, []byte(transpiled), 0644)
 		if err != nil {
-			return "", nil, fmt.Errorf(
+			return "", fmt.Errorf(
 				"write %s %w", dsGoFile.goFileName, err,
 			)
 		}
 
 		flowNames = append(flowNames, flowName)
-		nameMap[dsGoFile.tcName] = flowName
 	}
 
 	binWrapper := binSource(flowNames)
@@ -424,7 +433,7 @@ func buildBinary(
 	mainFile := filepath.Join(tmpDir, "main.go")
 	err = os.WriteFile(mainFile, []byte(binWrapper), 0644)
 	if err != nil {
-		return "", nil, fmt.Errorf("write main.go %w", err)
+		return "", fmt.Errorf("write main.go %w", err)
 	}
 
 	path := filepath.Join(tmpDir, "worker")
@@ -432,10 +441,10 @@ func buildBinary(
 	cmd.Dir = tmpDir
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", nil, fmt.Errorf("build binary %w output %s", err, string(output))
+		return "", fmt.Errorf("build binary %w output %s", err, string(output))
 	}
 
-	return path, nameMap, nil
+	return path, nil
 }
 
 func collectSources(
@@ -452,7 +461,6 @@ func collectSources(
 				) + ".go"
 
 				dsGoFiles = append(dsGoFiles, dsGoFile{
-					tcName:     tc.name,
 					goFileName: goFileName,
 					content:    content,
 				})
@@ -543,8 +551,7 @@ func binSource(flowNames []string) string {
 
 		progBlocks.WriteString(
 			fmt.Sprintf(
-				"programBlocks[\"%s\"] = %s()",
-				flowName,
+				"programBlocks = append(programBlocks, %s())",
 				flowName,
 			),
 		)
@@ -599,7 +606,7 @@ func run() error {
 		return fmt.Errorf("failed to create platform: %%w", err)
 	}
 
-	programBlocks := make(map[string]ds.ProgramBlock)
+	var programBlocks []ds.ProgramBlock
 	%s
 
 	spawn, get, trace, shutdown, err := ds.SpawnWorkers(

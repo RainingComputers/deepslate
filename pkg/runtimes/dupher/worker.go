@@ -45,17 +45,17 @@ func worker(
 func spawn(
 	name string,
 	program string,
-	flowargs map[string]any,
+	ctx platforms.Context,
 	platform platforms.Platform,
 	programs map[string][]Instruction,
 	sources map[string]string,
+	txn any,
 ) (uint, bool, error) {
 	allocid, err := platform.Allocate()
 	if err != nil {
 		return 0, false, err
 	}
 
-	ctx := platforms.Context{Vars: flowargs}
 	isolate := NewIsolate(ctx, programs[program], 0, 0)
 	events, line, err := isolate.Run(nil)
 
@@ -71,6 +71,7 @@ func spawn(
 		"go",
 		allocid,
 		isolate.context,
+		txn,
 	)
 	if err != nil {
 		return 0, false, err
@@ -80,14 +81,14 @@ func spawn(
 }
 
 func compile(
-	transpiled map[string]ProgramBlock,
+	transpiled []ProgramBlock,
 ) (map[string]string, map[string][]Instruction) {
 	sources := make(map[string]string)
 	programs := make(map[string][]Instruction)
 
-	for name, prog := range transpiled {
-		sources[name] = prog.Source()
-		programs[name] = Compile(prog)
+	for _, prog := range transpiled {
+		sources[prog.Name] = prog.Source
+		programs[prog.Name] = Compile(prog)
 	}
 
 	return sources, programs
@@ -96,7 +97,7 @@ func compile(
 func SpawnWorkers(
 	parallelism uint,
 	platform platforms.Platform,
-	transpiled map[string]ProgramBlock,
+	transpiled []ProgramBlock,
 ) (
 	func(string, string, map[string]any) (uint, bool, error),
 	func(string, string) (any, error),
@@ -108,23 +109,21 @@ func SpawnWorkers(
 
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
-	platformCh, err := platform.Listen(parallelism, shutdownCtx)
-	if err != nil {
-		return nil, nil, nil, shutdown, err
+	spawnFn := func(
+		name string, program string, flowargs map[string]any,
+	) (uint, bool, error) {
+		ctx := platforms.Context{Vars: flowargs, VarsSer: make(map[string][]byte)}
+		return spawn(name, program, ctx, platform, programs, sources, nil)
 	}
 
-	for range parallelism {
-		go worker(platformCh, platform, programs, sources, shutdownCtx)
-	}
-	spawnFn := func(
-		name string,
-		program string,
-		flowargs map[string]any,
-	) (uint, bool, error) {
-		return spawn(
-			name, program, flowargs,
-			platform, programs, sources,
-		)
+	forkFn := func(name string, program string, args []byte, txn any) error {
+		ctx, err := platforms.DeserCtx(args)
+		if err != nil {
+			return err
+		}
+
+		_, _, err = spawn(name, program, ctx, platform, programs, sources, txn)
+		return err
 	}
 
 	get := func(name string, var_ string) (any, error) {
@@ -133,6 +132,15 @@ func SpawnWorkers(
 
 	trace := func(name string) ([]platforms.Trace, error) {
 		return platform.GetTrace(name)
+	}
+
+	platformCh, err := platform.Listen(parallelism, forkFn, shutdownCtx)
+	if err != nil {
+		return nil, nil, nil, shutdown, err
+	}
+
+	for range parallelism {
+		go worker(platformCh, platform, programs, sources, shutdownCtx)
 	}
 
 	return spawnFn, get, trace, shutdown, nil

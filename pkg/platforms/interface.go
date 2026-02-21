@@ -101,10 +101,18 @@ type CheckpointEvent struct {
 	Id string `json:"id"`
 }
 
+type SpawnEvent struct {
+	Id      string `json:"id"`
+	Program string `json:"program"`
+	Name    string `json:"name"`
+	Args    []byte `json:"args"`
+}
+
 func (e HttpRequestEvent) Key() string { return e.Url }
 func (e HttpListenEvent) Key() string  { return e.Url }
 func (e TimerEvent) Key() string       { return e.Id }
 func (e CheckpointEvent) Key() string  { return e.Id }
+func (e SpawnEvent) Key() string       { return e.Id }
 
 type EventNotify interface {
 	Target() uint
@@ -131,16 +139,25 @@ type CheckpointEventNotify struct {
 	Id   string
 	Err  string
 }
+type SpawnEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
 
 func (e HttpListenEventNotify) Target() uint { return e.Targ }
 func (e TimerEventNotify) Target() uint      { return e.Targ }
 func (e CheckpointEventNotify) Target() uint { return e.Targ }
+func (e SpawnEventNotify) Target() uint      { return e.Targ }
 func (e HttpListenEventNotify) Index() uint  { return e.Idx }
 func (e TimerEventNotify) Index() uint       { return e.Idx }
 func (e CheckpointEventNotify) Index() uint  { return e.Idx }
+func (e SpawnEventNotify) Index() uint       { return e.Idx }
 func (e HttpListenEventNotify) Key() string  { return e.Url }
 func (e TimerEventNotify) Key() string       { return e.Id }
 func (e CheckpointEventNotify) Key() string  { return e.Id }
+func (e SpawnEventNotify) Key() string       { return e.Id }
 
 type Trace struct {
 	ID           uint   `db:"id"`
@@ -217,6 +234,7 @@ type Platform interface {
 		lang string,
 		allocid uint,
 		ctx Context,
+		txn any,
 	) (uint, bool, error)
 	Update(
 		notification PlatformNotification,
@@ -232,6 +250,7 @@ type Platform interface {
 	GetTrace(name string) ([]Trace, error)
 	Listen(
 		parallelism uint,
+		forkFn func(name string, program string, args []byte, txn any) error,
 		shutdownCtx context.Context,
 	) (chan PlatformNotification, error)
 	InspectorVersion() (string, string)

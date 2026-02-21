@@ -119,10 +119,11 @@ func genericFuncName(name string, typeParam string) string {
 
 func flowFunc(name, body, source string) string {
 	return fmt.Sprintf(
-		"func %s() ds.ProgramBlock {\n\treturn ds.Program(%s, %s)\n}\n",
+		"func %s() ds.ProgramBlock {\n\treturn ds.Program(%s, %s, %s)\n}\n",
 		name,
 		body,
 		strconv.Quote(source),
+		strconv.Quote(name),
 	)
 }
 
@@ -242,4 +243,15 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.Goto(%d, \"%s\")", line, name)
+}
+
+func subProgramWrap(programName, args string, line int) string {
+	return fmt.Sprintf(
+		"ds.SubProgram(%d, %s,\n"+
+			"\t\tfunc(ctx ds.Context) map[string]any "+
+			"{ return map[string]any{%s} })",
+		line,
+		strconv.Quote(programName),
+		args,
+	)
 }

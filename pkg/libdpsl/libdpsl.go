@@ -16,6 +16,33 @@ static int call_import_metadata_func(
 ) {
     return fn(opaque, func_name, result, result_len);
 }
+
+typedef int (*fork_fn_func)(
+	void* opaque,
+	char* name,
+	char* program,
+	char* args_data,
+	int args_len,
+	uint64_t txn_id,
+	char** err_out
+);
+
+__attribute__((unused))
+static int call_fork_fn_func(
+	fork_fn_func fn,
+	void* opaque,
+	char* name,
+	char* program,
+	char* args_data,
+	int args_len,
+	uint64_t txn_id,
+	char** err_out
+) {
+    return fn(
+		opaque, name, program,
+		args_data, args_len, txn_id, err_out
+	);
+}
 */
 import "C"
 
@@ -151,6 +178,8 @@ type listenHandle struct {
 func DSPlatformListen(
 	platformHandle C.uint64_t,
 	parallelism C.uint64_t,
+	forkFn C.fork_fn_func,
+	forkFnOpaque unsafe.Pointer,
 	listenHandleOut *C.uint64_t,
 	errOut **C.char,
 ) C.int {
@@ -162,7 +191,9 @@ func DSPlatformListen(
 
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
-	ch, err := platform.Listen(uint(parallelism), shutdownCtx)
+	ch, err := platform.Listen(
+		uint(parallelism), goForkFn(forkFn, forkFnOpaque), shutdownCtx,
+	)
 	if err != nil {
 		shutdown()
 		setError(errOut, err)
@@ -218,6 +249,7 @@ func DSPlatformSpawn(
 	allocID C.uint64_t,
 	contextBytes *C.char,
 	contextLen C.int,
+	txnID *C.uint64_t,
 	idOut *C.uint64_t,
 	existsOut *C.int,
 	errOut **C.char,
@@ -248,6 +280,15 @@ func DSPlatformSpawn(
 		isolateErr = &FFIWorkerError{Message: errMsgStr}
 	}
 
+	var txn any
+	if txnID != nil {
+		txn, ok = getHandle[any](uint64(*txnID))
+		if !ok {
+			setError(errOut, nil)
+			return 0
+		}
+	}
+
 	id, exists, err := platform.Spawn(
 		int(pc),
 		int(line),
@@ -260,6 +301,7 @@ func DSPlatformSpawn(
 		C.GoString(lang),
 		uint(allocID),
 		ctx,
+		txn,
 	)
 	if err != nil {
 		setError(errOut, err)
@@ -578,6 +620,49 @@ func goMetadataFunc(
 		}
 
 		return meta, nil
+	}
+}
+
+func goForkFn(
+	forkFnC C.fork_fn_func,
+	forkFnOpaque unsafe.Pointer,
+) func(string, string, []byte, any) error {
+	return func(
+		name string, program string,
+		args []byte, txn any,
+	) error {
+		cName := C.CString(name)
+		defer C.free(unsafe.Pointer(cName))
+
+		cProgram := C.CString(program)
+		defer C.free(unsafe.Pointer(cProgram))
+
+		var argsData *C.char
+		var argsLen C.int
+		if len(args) > 0 {
+			argsData = (*C.char)(C.CBytes(args))
+			defer C.free(unsafe.Pointer(argsData))
+			argsLen = C.int(len(args))
+		}
+
+		var txnID C.uint64_t
+		if txn != nil {
+			txnID = C.uint64_t(storeHandle(txn))
+			defer deleteHandle(uint64(txnID))
+		}
+
+		var cErr *C.char
+		ok := C.call_fork_fn_func(
+			forkFnC, forkFnOpaque, cName, cProgram, argsData, argsLen, txnID, &cErr,
+		)
+		if ok == 0 {
+			errStr := C.GoString(cErr)
+			C.free(unsafe.Pointer(cErr))
+
+			return &FFIWorkerError{Message: errStr}
+		}
+
+		return nil
 	}
 }
 

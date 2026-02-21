@@ -144,22 +144,39 @@ static PyObject* py_spawn_inspector(PyObject* self, PyObject* args) {
     return PyLong_FromUnsignedLongLong(cancel_handle);
 }
 
+static int fork_fn_py_to_c(
+    void* opaque,
+    char* name,
+    char* program,
+    char* args_data,
+    int args_len,
+    uint64_t txn_id,
+    char** err_out
+);
+
 static PyObject* py_platform_listen(PyObject* self, PyObject* args) {
     uint64_t platform_handle;
     uint64_t parallelism;
+    PyObject* fork_fn;
     uint64_t listen_handle;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "KK", &platform_handle, &parallelism)) {
+    if (!PyArg_ParseTuple(args, "KKO", &platform_handle, &parallelism,
+                          &fork_fn)) {
         return NULL;
     }
 
+    Py_INCREF(fork_fn);
+
     Py_BEGIN_ALLOW_THREADS
-    ok = DSPlatformListen(platform_handle, parallelism, &listen_handle, &error);
+    ok = DSPlatformListen(platform_handle, parallelism,
+                          fork_fn_py_to_c, (void*)fork_fn,
+                          &listen_handle, &error);
     Py_END_ALLOW_THREADS
 
     if (!ok) {
+        Py_DECREF(fork_fn);
         PyErr_SetString(PlatformError, error);
         free(error);
         return NULL;
@@ -167,6 +184,8 @@ static PyObject* py_platform_listen(PyObject* self, PyObject* args) {
 
     return PyLong_FromUnsignedLongLong(listen_handle);
 }
+
+
 
 static PyObject* py_platform_allocate(PyObject* self, PyObject* args) {
     uint64_t platform_handle;
@@ -206,23 +225,34 @@ static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     uint64_t alloc_id;
     const char* context_bytes;
     Py_ssize_t context_len;
+    PyObject* txn_id_obj;
     uint64_t id;
     int exists;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "Kiiiy#sssssKy#", &platform_handle, &pc, &line,
+    if (!PyArg_ParseTuple(args, "Kiiiy#sssssKy#O", &platform_handle,
+                          &pc, &line,
                           &tick, &events_bytes, &events_len, &err_msg, &name,
                           &program, &source, &lang, &alloc_id, &context_bytes,
-                          &context_len)) {
+                          &context_len, &txn_id_obj)) {
         return NULL;
     }
 
+    uint64_t txn_id;
+    uint64_t* txn_id_ptr = NULL;
+    if (txn_id_obj != Py_None) {
+        txn_id = PyLong_AsUnsignedLongLong(txn_id_obj);
+        if (PyErr_Occurred()) return NULL;
+        txn_id_ptr = &txn_id;
+    }
+
     Py_BEGIN_ALLOW_THREADS
-    ok = DSPlatformSpawn(platform_handle, pc, line, tick, (char*)events_bytes,
+    ok = DSPlatformSpawn(platform_handle,
+                          pc, line, tick, (char*)events_bytes,
                           (int)events_len, (char*)err_msg, (char*)name,
                           (char*)program, (char*)source, (char*)lang, alloc_id,
-                          (char*)context_bytes, (int)context_len,
+                          (char*)context_bytes, (int)context_len, txn_id_ptr,
                           &id, &exists, &error);
     Py_END_ALLOW_THREADS
 
@@ -233,6 +263,65 @@ static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     }
 
     return Py_BuildValue("(Ki)", id, exists);
+}
+
+static int fork_fn_py_to_c(
+    void* opaque,
+    char* name,
+    char* program,
+    char* args_data,
+    int args_len,
+    uint64_t txn_id,
+    char** err_out
+) {
+    PyGILState_STATE gstate = PyGILState_Ensure();
+
+    PyObject* fork_fn = (PyObject*)opaque;
+
+    PyObject* py_args_bytes = NULL;
+    if (args_data != NULL && args_len > 0) {
+        py_args_bytes = PyBytes_FromStringAndSize(args_data, args_len);
+    } else {
+        py_args_bytes = PyBytes_FromStringAndSize("", 0);
+    }
+
+    PyObject* result = PyObject_CallFunction(
+        fork_fn, "ssOK",
+        name, program, py_args_bytes,
+        (unsigned long long)txn_id
+    );
+
+    Py_DECREF(py_args_bytes);
+
+    if (result == NULL) {
+        PyObject *ptype, *pvalue, *ptraceback;
+        PyErr_Fetch(&ptype, &pvalue, &ptraceback);
+
+        if (pvalue != NULL) {
+            PyObject* str = PyObject_Str(pvalue);
+
+            if (str != NULL) {
+                const char* msg = PyUnicode_AsUTF8(str);
+                *err_out = strdup(msg);
+                Py_DECREF(str);
+            } else {
+                *err_out = strdup("unknown fork error");
+            }
+
+        } else {
+            *err_out = strdup("unknown fork error");
+        }
+
+        Py_XDECREF(ptype);
+        Py_XDECREF(pvalue);
+        Py_XDECREF(ptraceback);
+        PyGILState_Release(gstate);
+        return 0;
+    }
+
+    Py_DECREF(result);
+    PyGILState_Release(gstate);
+    return 1;
 }
 
 static PyObject* py_platform_update(PyObject* self, PyObject* args) {

@@ -13,7 +13,7 @@ from deepslate.types import Context, FuncMetadata, FuncMetadataOptional, FuncTyp
 BASIC_TYPES = {str: "str", int: "int", float: "float", bytes: "bytes", bool: "bool"}
 
 
-class _DeepslateAnnotated[**P, R]:
+class DeepslateAnnotated[**P, R]:
     def __init__(
         self,
         func: Callable[P, R],
@@ -30,50 +30,54 @@ class _DeepslateAnnotated[**P, R]:
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         return self._func(*args, **kwargs)
 
-    def __getitem__(self, _item: Any) -> "_DeepslateAnnotated[P, R]":
+    def __getitem__(self, _item: Any) -> "DeepslateAnnotated[P, R]":
         return self
 
 
 def import_metadata(module: ModuleType, func_name: str) -> FuncMetadataOptional:
     func = getattr(module, func_name, None)
 
-    if not isinstance(func, _DeepslateAnnotated):
+    if not isinstance(func, DeepslateAnnotated):
         return FuncMetadataOptional(ok=False, metadata=None)
 
     return FuncMetadataOptional(ok=True, metadata=func.metadata)
 
 
-def pure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+def pure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
     return _mark_pure(func)
 
 
-def impure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+def impure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
     return _mark_impure(func)
 
 
 def block[**P, R](
     impl_fn: Callable[..., Any],
-) -> Callable[[Callable[P, R]], _DeepslateAnnotated[P, R]]:
-    def decorator(stub_func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
+) -> Callable[[Callable[P, R]], DeepslateAnnotated[P, R]]:
+    def decorator(stub_func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
         return _mark_block(impl_fn, stub_func)
 
     return decorator
 
 
-def _mark_pure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
-    return _DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE), func)
+def mark_program(func: Callable, impl: Callable | None = None) -> DeepslateAnnotated:
+    meta = _non_block_func_metadata(func, FuncType.PROGRAM)
+    actual = impl if impl is not None else func
+    return DeepslateAnnotated(actual, meta, actual)
 
 
-def _mark_impure[**P, R](func: Callable[P, R]) -> _DeepslateAnnotated[P, R]:
-    return _DeepslateAnnotated(
-        func, _non_block_func_metadata(func, FuncType.IMPURE), func
-    )
+def _mark_pure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
+    return DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE), func)
+
+
+def _mark_impure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
+    return DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.IMPURE), func)
 
 
 def _mark_block[**P, R](
     impl_func: Callable[..., Any], stub_func: Callable[P, R]
-) -> _DeepslateAnnotated[P, R]:
-    return _DeepslateAnnotated(
+) -> DeepslateAnnotated[P, R]:
+    return DeepslateAnnotated(
         stub_func, _block_func_metadata(impl_func, stub_func), impl=impl_func
     )
 
@@ -81,12 +85,18 @@ def _mark_block[**P, R](
 def _non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadata:
     name = func.__name__
 
-    args, ret, type_arg, err = _dython_func_type(name, func)
+    args, arg_names, ret, type_arg, err = _dython_func_type(name, func)
     if err:
         return FuncMetadata(func_type=func_type, err=err)
 
     return FuncMetadata(
-        func_type=func_type, err="", args=args, ret=ret, type_arg=type_arg, impl_name=name
+        func_type=func_type,
+        err="",
+        args=args,
+        arg_names=arg_names,
+        ret=ret,
+        type_arg=type_arg,
+        impl_name=name,
     )
 
 
@@ -103,7 +113,7 @@ def _block_func_metadata(impl_func: Callable, stub_func: Callable) -> FuncMetada
             impl_name=impl_name,
         )
 
-    args, ret, type_arg, err = _dython_func_type(stub_name, stub_func)
+    args, arg_names, ret, type_arg, err = _dython_func_type(stub_name, stub_func)
     if err:
         return FuncMetadata(func_type=FuncType.BLOCK, err=err, impl_name=impl_name)
 
@@ -127,6 +137,7 @@ def _block_func_metadata(impl_func: Callable, stub_func: Callable) -> FuncMetada
         func_type=FuncType.BLOCK,
         err="",
         args=args,
+        arg_names=arg_names,
         ret=ret,
         type_arg=type_arg,
         impl_name=impl_name,
@@ -198,26 +209,30 @@ def _block_func_param_len(stub_params: list[inspect.Parameter], ret: str) -> int
     return 1 + len(stub_params)
 
 
-def _dython_func_type(name: str, func: Callable) -> tuple[list[str], str, str, str]:
+def _dython_func_type(
+    name: str, func: Callable
+) -> tuple[list[str], list[str], str, str, str]:
     sig = inspect.signature(func)
 
     err = _func_no_star_params(name, sig)
     if err:
-        return [], "", "", err
+        return [], [], "", "", err
 
     type_arg, tparam_type, err = _dython_type_param(name, func)
     if err:
-        return [], "", "", err
+        return [], [], "", "", err
 
     args, err = _dython_func_param_types(name, sig, tparam_type)
     if err:
-        return [], "", "", err
+        return [], [], "", "", err
 
     ret, err = _dython_type(sig.return_annotation, allow_any=False)
     if err:
-        return [], "", "", err
+        return [], [], "", "", err
 
-    return args, ret, type_arg, ""
+    arg_names = list(sig.parameters.keys())
+
+    return args, arg_names, ret, type_arg, ""
 
 
 def _dython_func_param_types(

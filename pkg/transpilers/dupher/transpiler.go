@@ -2,6 +2,7 @@ package dupher
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
@@ -250,10 +251,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 		return nil
 	case *GoStmtNode:
-		return &transpilers.TranspileError{
-			Message: "spawning tasks not implemented",
-			Node:    node,
-		}
+		return goStmt(ctx, *stmtNode)
 	case *SendStmtNode:
 		return &transpilers.TranspileError{
 			Message: "channels not implemented",
@@ -1043,6 +1041,15 @@ func callExprMaybeTuple(
 	case imports.FuncTypeImpure:
 		return callExprImpure(ctx, node, retTypes, funcNameStr, funcMeta)
 
+	case imports.FuncTypeProgram:
+		return nil, nil, &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"cannot call flow function %s directly, use the go keyword to spawn it",
+				node.Fun,
+			),
+			Node: &node,
+		}
+
 	default:
 		return nil, nil, &transpilers.TranspileError{
 			Message: "unknown function type",
@@ -1197,10 +1204,7 @@ func argsListImpure(
 			return nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
-					funcName,
-					i+1,
-					argTypes[i],
-					argType,
+					funcName, i+1, argTypes[i], argType,
 				),
 				Node: &node,
 			}
@@ -1269,10 +1273,7 @@ func argsListPure(
 			return nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
-					funcName,
-					i+1,
-					argTypes[i],
-					argType,
+					funcName, i+1, argTypes[i], argType,
 				),
 				Node: &node,
 			}
@@ -1282,6 +1283,74 @@ func argsListPure(
 	}
 
 	return args, nil
+}
+
+func goStmt(ctx *transpileContext, node GoStmtNode) error {
+	call := node.Call
+
+	pkgMeta, ok := ctx.imports[call.Package]
+	if !ok {
+		return &transpilers.TranspileError{
+			Message: "package not found",
+			Node:    &node,
+		}
+	}
+
+	funcMeta, ok := pkgMeta.Funcs[call.Fun]
+	if !ok {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s not found", call.Fun),
+			Node:    &node,
+		}
+	}
+
+	if funcMeta.FuncType != imports.FuncTypeProgram {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"cannot spawn %s, only flow functions can be spawned with the go keyword",
+				call.Fun,
+			),
+			Node: &node,
+		}
+	}
+
+	if len(call.Args) != len(funcMeta.Args) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s requires %d argument(s)", call.Fun, len(funcMeta.Args),
+			),
+			Node: &node,
+		}
+	}
+
+	var entries []string
+	for i, argNode := range call.Args {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return err
+		}
+
+		if notSameType(argType, funcMeta.Args[i]) {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					call.Fun, i+1, funcMeta.Args[i], argType,
+				),
+				Node: &node,
+			}
+		}
+
+		entries = append(entries, fmt.Sprintf(
+			"%s: %s",
+			strconv.Quote(funcMeta.ArgNames[i]),
+			argNodeStr,
+		))
+	}
+
+	argsStr := strings.Join(entries, ", ")
+	ctx.stmts = append(ctx.stmts, subProgramWrap(call.Fun, argsStr, node.Line))
+
+	return nil
 }
 
 func sliceLiteral(ctx *transpileContext, node SliceLiteralNode) (string, string, error) {

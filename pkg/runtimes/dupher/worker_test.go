@@ -12,7 +12,8 @@ import (
 func TestWorker(t *testing.T) {
 	tests := []workerTestCase{
 		{
-			name: "even_odd_counter",
+			name:     "even_odd_counter",
+			flowName: "Counter",
 			source: map[string]string{"counter.ds.go": `package main
 
 import "github.com/RainingComputers/deepslate/prelude"
@@ -97,7 +98,8 @@ func Counter() {
 			},
 		},
 		{
-			name: "sleep_timer",
+			name:     "sleep_timer",
+			flowName: "SleepTest",
 			source: map[string]string{"sleepflow.ds.go": `package main
 
 import (
@@ -146,7 +148,8 @@ func SleepTest() {
 			},
 		},
 		{
-			name: "http_request",
+			name:     "http_request",
+			flowName: "HttpRequestTest",
 			source: map[string]string{
 				"utils.go": `package main
 
@@ -194,7 +197,8 @@ func HttpRequestTest() {
 			},
 		},
 		{
-			name: "impure_http_request",
+			name:     "impure_http_request",
+			flowName: "ImpureHttpRequestTest",
 			source: map[string]string{
 				"impureutils.go": `package main
 
@@ -255,7 +259,8 @@ func ImpureHttpRequestTest() {
 			},
 		},
 		{
-			name: "flow_with_args",
+			name:     "flow_with_args",
+			flowName: "Add",
 			source: map[string]string{"add.ds.go": `package main
 
 func AddSpec(a int, b int) {
@@ -274,7 +279,8 @@ func AddSpec(a int, b int) {
 			},
 		},
 		{
-			name: "impure_void",
+			name:     "impure_void",
+			flowName: "ImpureVoidTest",
 			source: map[string]string{
 				"impurevoidutils.go": `package main
 
@@ -307,17 +313,58 @@ func ImpureVoidTest() {
 				},
 			},
 		},
+		{
+			name:     "sub_program_spawn",
+			flowName: "ParentFlow",
+			source: map[string]string{
+				"child.ds.go": `package main
+
+import "github.com/RainingComputers/deepslate/prelude"
+
+func ChildFlow() {
+	requestData, err := prelude.HttpListen("POST", "/child")
+	if err != nil {
+		return err
+	}
+	_ = requestData
+}
+`,
+				"parent.ds.go": `package main
+
+func ParentFlow() {
+	var x int = 10
+	go ChildFlow()
+	_ = x
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 2 * time.Second,
+					wantVars: map[string]any{
+						"x": 10,
+					},
+				},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/child",
+						body:       "{}",
+						wantStatus: 200,
+					},
+				},
+			},
+		},
 	}
 
-	nameMap, httpAddr, controlAddr, shutdown, err := spawnBinary(tests)
+	httpAddr, controlAddr, shutdown, err := spawnBinary(tests)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer shutdown()
 
 	runTestTable(t, tests, func(t *testing.T, test workerTestCase) {
-		flowName := nameMap[test.name]
-		isolateName := fmt.Sprintf("%s-%d", flowName, rand.Int63())
-		runWorkerTest(t, test, isolateName, flowName, httpAddr, controlAddr)
+		isolateName := fmt.Sprintf("%s-%d", test.flowName, rand.Int63())
+		runWorkerTest(t, test, isolateName, test.flowName, httpAddr, controlAddr)
 	})
 }

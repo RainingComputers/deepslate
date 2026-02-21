@@ -52,6 +52,17 @@ class CheckpointEvent:
         return self.id
 
 
+@dataclass
+class SpawnEvent:
+    id: str
+    program: str
+    name: str
+    args: bytes
+
+    def key(self) -> str:
+        return self.id
+
+
 class EventNotify(Protocol):
     def target(self) -> int: ...
 
@@ -99,6 +110,19 @@ class CheckpointEventNotify:
 
 
 @dataclass
+class SpawnEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
 class NormContext:
     ints: dict[str, int] = field(default_factory=dict)
     bools: dict[str, bool] = field(default_factory=dict)
@@ -118,6 +142,9 @@ class EventUnion:
     data: bytes = b""
     id: str = ""
     expire: int = 0
+    program: str = ""
+    name: str = ""
+    args: bytes = b""
 
 
 @dataclass
@@ -197,6 +224,17 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
+        elif isinstance(event, SpawnEvent):
+            result.append(
+                EventUnion(
+                    type="SpawnEvent",
+                    id=event.id,
+                    program=event.program,
+                    name=event.name,
+                    args=event.args,
+                )
+            )
+
     return result
 
 
@@ -245,6 +283,13 @@ def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
             err=u.err if u.err else None,
         )
 
+    if u.type == "SpawnEventNotify":
+        return SpawnEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
     return None
 
 
@@ -286,6 +331,12 @@ def ser_events(events: list[Event]) -> bytes:
             d["id"] = u.id
         if u.expire:
             d["expire"] = u.expire
+        if u.program:
+            d["program"] = u.program
+        if u.name:
+            d["name"] = u.name
+        if u.args:
+            d["args"] = u.args
 
         data.append(d)
 
@@ -317,6 +368,7 @@ class FuncType(IntEnum):
     PURE = 0
     IMPURE = 1
     BLOCK = 2
+    PROGRAM = 3
 
 
 @dataclass
@@ -324,6 +376,7 @@ class FuncMetadata:
     func_type: FuncType
     err: str
     args: list[str] = field(default_factory=list)
+    arg_names: list[str] = field(default_factory=list)
     ret: str = ""
     type_arg: str = ""
     impl_name: str = ""
@@ -344,6 +397,7 @@ def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
                     "func_type": meta.metadata.func_type,
                     "err": meta.metadata.err,
                     "args": meta.metadata.args,
+                    "arg_names": meta.metadata.arg_names,
                     "ret": [meta.metadata.ret] if meta.metadata.ret else [],
                     "type_arg": meta.metadata.type_arg,
                     "impl_name": meta.metadata.impl_name,

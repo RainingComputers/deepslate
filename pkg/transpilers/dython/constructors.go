@@ -111,10 +111,11 @@ func dupherImport() string {
 
 func flowFunc(name, body, source string) string {
 	return fmt.Sprintf(
-		"def %s() -> ds.ProgramBlock:\n    return ds.program(%s, %s)\n",
+		"def %s() -> ds.ProgramBlock:\n    return ds.program(%s, %s, %s)\n",
 		name,
 		body,
 		strconv.Quote(source),
+		strconv.Quote(name),
 	)
 }
 
@@ -207,4 +208,13 @@ func emptyBody(line int) string {
 
 func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
+}
+
+func subProgramWrap(programName, args string, line int) string {
+	return fmt.Sprintf(
+		"ds.sub_program(%d, %s, lambda ctx: {%s})",
+		line,
+		strconv.Quote(programName),
+		args,
+	)
 }

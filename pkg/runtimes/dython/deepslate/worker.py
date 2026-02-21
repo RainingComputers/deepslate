@@ -11,6 +11,7 @@ from deepslate.types import (
     Event,
     ser_ctx,
     ser_events,
+    deser_ctx,
     deser_notification,
 )
 from deepslate.compiler import compile, Instruction
@@ -107,14 +108,19 @@ def _worker(
 def _spawn(
     name: str,
     program: str,
-    flowargs: dict[str, Any],
+    args: dict[str, Any] | bytes,
     platform_handle: int,
     programs: dict[str, list[Instruction]],
     sources: dict[str, str],
+    txn_id: int | None = None,
 ) -> tuple[int, bool]:
     alloc_id = libdpsl.platform_allocate(platform_handle)
 
-    ctx = Context(vars=flowargs)
+    if isinstance(args, bytes):
+        ctx = deser_ctx(args) if args else Context()
+    else:
+        ctx = Context(vars=args)
+
     instructions = programs[program]
     isolate = new_isolate(ctx, instructions, 0, 0)
 
@@ -144,20 +150,21 @@ def _spawn(
         "python",
         alloc_id,
         context_bytes,
+        txn_id,
     )
 
     return id_, bool(exists)
 
 
 def _compile(
-    transpiled: dict[str, ProgramBlock],
+    transpiled: list[ProgramBlock],
 ) -> tuple[dict[str, str], dict[str, list[Instruction]]]:
     sources: dict[str, str] = {}
     programs: dict[str, list[Instruction]] = {}
 
-    for name, prog in transpiled.items():
-        sources[name] = prog.source
-        programs[name] = compile(prog)
+    for prog in transpiled:
+        sources[prog.name] = prog.source
+        programs[prog.name] = compile(prog)
 
     return sources, programs
 
@@ -171,13 +178,27 @@ ShutdownFn = Callable[[], None]
 def spawn_workers(
     parallelism: int,
     platform_handle: int,
-    transpiled: dict[str, ProgramBlock],
+    transpiled: list[ProgramBlock],
 ) -> tuple[SpawnFn, GetFn, TraceFn, ShutdownFn]:
     sources, programs = _compile(transpiled)
 
     shutdown_event = threading.Event()
 
-    listen_handle = libdpsl.platform_listen(platform_handle, parallelism)
+    def spawn_fn(name: str, program: str, flowargs: dict[str, Any]) -> tuple[int, bool]:
+        return _spawn(name, program, flowargs, platform_handle, programs, sources)
+
+    def fork_fn(name: str, program: str, args_bytes: bytes, txn_id: int) -> None:
+        _spawn(name, program, args_bytes, platform_handle, programs, sources, txn_id)
+
+    listen_handle = libdpsl.platform_listen(platform_handle, parallelism, fork_fn)
+
+    def get_fn(name: str, var_name: str) -> Any:
+        result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
+        return msgspec.msgpack.decode(result_bytes)
+
+    def trace_fn(name: str) -> list[dict[str, Any]]:
+        result_bytes = libdpsl.platform_get_trace(platform_handle, name)
+        return msgspec.msgpack.decode(result_bytes)
 
     threads: list[threading.Thread] = []
     for _ in range(parallelism):
@@ -188,17 +209,6 @@ def spawn_workers(
         )
         t.start()
         threads.append(t)
-
-    def spawn_fn(name: str, program: str, flowargs: dict[str, Any]) -> tuple[int, bool]:
-        return _spawn(name, program, flowargs, platform_handle, programs, sources)
-
-    def get_fn(name: str, var_name: str) -> Any:
-        result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
-        return msgspec.msgpack.decode(result_bytes)
-
-    def trace_fn(name: str) -> list[dict[str, Any]]:
-        result_bytes = libdpsl.platform_get_trace(platform_handle, name)
-        return msgspec.msgpack.decode(result_bytes)
 
     def shutdown_fn() -> None:
         shutdown_event.set()

@@ -2,7 +2,14 @@ from typing import Protocol, Callable
 from dataclasses import dataclass
 
 from deepslate.errors import DSError
-from deepslate.types import CheckpointEvent, Context, Event, EventNotify
+from deepslate.types import (
+    CheckpointEvent,
+    SpawnEvent,
+    Context,
+    Event,
+    EventNotify,
+    ser_ctx,
+)
 
 
 StartFunc = Callable[[Context], Event | DSError]
@@ -97,6 +104,7 @@ class GotoBlock:
 class ProgramBlock:
     body: Block
     source: str
+    name: str
 
     def is_block(self) -> None:
         pass
@@ -148,5 +156,30 @@ def impure_block(
     )
 
 
-def program(body_blk: Block, source: str) -> ProgramBlock:
-    return ProgramBlock(body=body_blk, source=source)
+def sub_program(
+    line: int,
+    program_name: str,
+    args_fn: Callable[[Context], dict[str, object]],
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        args = args_fn(ctx)
+        child_ctx = Context(vars=args)
+        ser_args = ser_ctx(child_ctx)
+
+        id_ = ctx.gen_key()
+
+        return SpawnEvent(
+            id=id_,
+            program=program_name,
+            name=program_name + "-" + id_,
+            args=ser_args,
+        )
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def program(body_blk: Block, source: str, name: str = "") -> ProgramBlock:
+    return ProgramBlock(body=body_blk, source=source, name=name)

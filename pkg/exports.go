@@ -52,8 +52,13 @@ func Goto(line int, name string) GotoBlock { return runtime.Goto(line, name) }
 func Impure(line int, stmt func(Context)) AwaitBlock {
 	return runtime.Impure(line, stmt)
 }
-func Program(body Block, source string) ProgramBlock {
-	return runtime.Program(body, source)
+func SubProgram(
+	line int, program string, argsFn func(Context) map[string]any,
+) AwaitBlock {
+	return runtime.SubProgram(line, program, argsFn)
+}
+func Program(body Block, source string, name string) ProgramBlock {
+	return runtime.Program(body, source, name)
 }
 
 /* -=[ Worker Pool ]=- */
@@ -61,7 +66,7 @@ func Program(body Block, source string) ProgramBlock {
 func SpawnWorkers(
 	parallelism uint,
 	platform platforms.Platform,
-	transpiled map[string]ProgramBlock,
+	transpiled []ProgramBlock,
 ) (
 	func(string, string, map[string]any) (uint, bool, error),
 	func(string, string) (any, error),

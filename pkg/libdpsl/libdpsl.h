@@ -39,6 +39,33 @@ static int call_import_metadata_func(
     return fn(opaque, func_name, result, result_len);
 }
 
+typedef int (*fork_fn_func)(
+	void* opaque,
+	char* name,
+	char* program,
+	char* args_data,
+	int args_len,
+	uint64_t txn_id,
+	char** err_out
+);
+
+__attribute__((unused))
+static int call_fork_fn_func(
+	fork_fn_func fn,
+	void* opaque,
+	char* name,
+	char* program,
+	char* args_data,
+	int args_len,
+	uint64_t txn_id,
+	char** err_out
+) {
+    return fn(
+		opaque, name, program,
+		args_data, args_len, txn_id, err_out
+	);
+}
+
 #line 1 "cgo-generated-wrapper"
 
 
@@ -105,9 +132,9 @@ extern int DSTranspilePython(char* source, import_metadata_func metadataFunc, vo
 extern int DSTranspileGo(char* source, char* dir, char** result, char** errOut);
 extern int DSNewPostgres(uint64_t id, char* dburl, char* addr, uint64_t interval, uint64_t timerRes, uint64_t limit, uint64_t* handle, char** errOut);
 extern int DSSpawnInspector(uint64_t platformHandle, char* addr, uint64_t* shutdownHandle, char** errOut);
-extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, uint64_t* listenHandleOut, char** errOut);
+extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, fork_fn_func forkFn, void* forkFnOpaque, uint64_t* listenHandleOut, char** errOut);
 extern int DSPlatformAllocate(uint64_t platformHandle, uint64_t* allocID, char** errOut);
-extern int DSPlatformSpawn(uint64_t platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, uint64_t allocID, char* contextBytes, int contextLen, uint64_t* idOut, int* existsOut, char** errOut);
+extern int DSPlatformSpawn(uint64_t platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, uint64_t allocID, char* contextBytes, int contextLen, uint64_t* txnID, uint64_t* idOut, int* existsOut, char** errOut);
 extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, int notificationLen, uint64_t isolateID, int currTick, int pc, int line, int nextTick, char* eventsBytes, int eventsLen, char* errMsg, char* source, char* contextBytes, int contextLen, uint64_t* txnOut, char** errOut);
 extern int DSPlatformGetVar(uint64_t platformHandle, char* name, char* varName, char** resultOut, int* resultLen, char** errOut);
 extern int DSPlatformGetTrace(uint64_t platformHandle, char* name, char** resultOut, int* resultLen, char** errOut);

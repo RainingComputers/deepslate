@@ -18,7 +18,11 @@ def new_postgres(
     limit: int,
 ) -> int: ...
 def spawn_inspector(platform_handle: int, addr: str) -> int: ...
-def platform_listen(platform_handle: int, parallelism: int) -> int: ...
+def platform_listen(
+    platform_handle: int,
+    parallelism: int,
+    fork_fn: Callable[[str, str, bytes, int], None],
+) -> int: ...
 def platform_allocate(platform_handle: int) -> int: ...
 def platform_spawn(
     platform_handle: int,
@@ -33,6 +37,7 @@ def platform_spawn(
     lang: str,
     alloc_id: int,
     context: bytes,
+    txn_id: int | None,
 ) -> tuple[int, int]: ...
 def platform_update(
     platform_handle: int,

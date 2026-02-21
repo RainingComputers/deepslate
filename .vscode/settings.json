@@ -14,6 +14,7 @@
     "dbmate",
     "dburl",
     "Dcomplex",
+    "DECREF",
     "deepslate",
     "denorm",
     "deser",
@@ -99,7 +100,8 @@
     "uvcli",
     "varsser",
     "venv",
-    "vmihailenco"
+    "vmihailenco",
+    "XDECREF"
   ],
   "python.defaultInterpreterPath": "./.venv/bin/python",
   "python.terminal.activateEnvironment": false,

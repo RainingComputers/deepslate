@@ -6,12 +6,14 @@ const (
 	FuncTypePure FuncType = iota
 	FuncTypeImpure
 	FuncTypeBlock
+	FuncTypeProgram
 )
 
 type StrError = string
 
 type FuncMetadata struct {
 	Args     []string `msgpack:"args"`
+	ArgNames []string `msgpack:"arg_names"`
 	Ret      []string `msgpack:"ret"`
 	TypeArg  string   `msgpack:"type_arg"`
 	Err      StrError `msgpack:"err"`

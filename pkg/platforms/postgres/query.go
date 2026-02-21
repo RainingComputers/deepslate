@@ -90,15 +90,6 @@ func update(pool *pgxpool.Pool, query string, args ...any) (int64, error) {
 	})
 }
 
-func updateAndFetchOne[T any](
-	pool *pgxpool.Pool,
-	query string,
-	rowFunc func(pgx.CollectableRow) (T, error),
-	args ...any,
-) (T, error) {
-	return fetchOne(pool, query, rowFunc, args...)
-}
-
 func withTxn[T any](pool *pgxpool.Pool, fn func(pgx.Tx) (T, error)) (T, pgx.Tx, error) {
 	pgTxn, err := pool.Begin(context.Background())
 	if err != nil {
@@ -132,4 +123,20 @@ func updateAndFetchOneTxn[T any](
 
 		return pgx.CollectOneRow(rows, rowFunc)
 	})
+}
+
+func updateAndFetchOneWithTxn[T any](
+	pgTxn pgx.Tx,
+	query string,
+	rowFunc func(pgx.CollectableRow) (T, error),
+	args ...any,
+) (T, error) {
+	rows, err := pgTxn.Query(context.Background(), query, args...)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	defer rows.Close()
+
+	return pgx.CollectOneRow(rows, rowFunc)
 }

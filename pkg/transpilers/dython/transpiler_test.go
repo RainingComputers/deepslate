@@ -25,7 +25,7 @@ def basic_statements() -> ds.ProgramBlock:
         ds.sync(2, lambda ctx: ctx.set_var("x", (42))),
         ds.sync(3, lambda ctx: ctx.set_var("y", (10))),
         ds.sync(4, lambda ctx: ctx.set_var("x", (5))),
-        ds.ret(5, lambda ctx: ctx.set_var("__return__", (ctx.get_var("y", int))))), <input>)
+        ds.ret(5, lambda ctx: ctx.set_var("__return__", (ctx.get_var("y", int))))), <input>, "basic_statements")
 `,
 		},
 		{
@@ -62,7 +62,7 @@ def arithmetic_expressions() -> ds.ProgramBlock:
         ds.sync(12, lambda ctx: ctx.set_var("_", (ctx.get_var("n", int)))),
         ds.sync(13, lambda ctx: ctx.set_var("_", (42))),
         ds.sync(14, lambda ctx: ctx.set_var("_", ("hello"))),
-        ds.sync(15, lambda ctx: ctx.set_var("_", (True)))), <input>)
+        ds.sync(15, lambda ctx: ctx.set_var("_", (True)))), <input>, "arithmetic_expressions")
 `,
 		},
 		{
@@ -83,7 +83,7 @@ def slice_literals() -> ds.ProgramBlock:
         ds.sync(4, lambda ctx: ctx.set_var("_", ([1, 2, 3]))),
         ds.sync(5, lambda ctx: ctx.set_var("_", (["hello", "world"]))),
         ds.sync(6, lambda ctx: ctx.set_var("_", ([True, False]))),
-        ds.sync(7, lambda ctx: ctx.set_var("_", ([ctx.get_var("x", int), ctx.get_var("y", int), 42])))), <input>)
+        ds.sync(7, lambda ctx: ctx.set_var("_", ([ctx.get_var("x", int), ctx.get_var("y", int), 42])))), <input>, "slice_literals")
 `,
 		},
 		{
@@ -101,7 +101,7 @@ def effect_functions() -> ds.ProgramBlock:
         http_listen.impl(3, lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__return_19_0__", (value)))),
         ds.sync(3, lambda ctx: ctx.set_var("data", (ctx.get_var("__return_19_0__", bytes)))),
         ds.sync(4, lambda ctx: ctx.set_var("_", (ctx.get_var("data", bytes)))),
-        sleep.impl(5, lambda ctx: 5.0)), <input>)
+        sleep.impl(5, lambda ctx: 5.0)), <input>, "effect_functions")
 `,
 		},
 		{
@@ -128,7 +128,7 @@ def json_operations() -> ds.ProgramBlock:
         ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data", bytes), bytes), ds.body(59,
             json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data", bytes), list[int], lambda ctx, value: (ctx.set_var("__return_64_0__", (value)))),
             ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__return_64_0__", list[int]))))), ds.body(7, ds.pass_block(7))),
-        ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers", list[int]))))), <input>)
+        ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers", list[int]))))), <input>, "json_operations")
 `,
 		},
 		{
@@ -145,7 +145,7 @@ def isinstance_check() -> ds.ProgramBlock:
         ds.sync(2, lambda ctx: ctx.set_var("value", (42))),
         ds.sync(3, lambda ctx: ctx.set_var("result", (False))),
         ds.sync(4, lambda ctx: ctx.set_var("result", (isinstance(ctx.get_var("value", int), int)))),
-        ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("result", bool))))), <input>)
+        ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("result", bool))))), <input>, "isinstance_check")
 `,
 		},
 		{
@@ -164,7 +164,7 @@ def if_without_else() -> ds.ProgramBlock:
         ds.sync(3, lambda ctx: ctx.set_var("flag", (True))),
         ds.if_(4, lambda ctx: ctx.get_var("flag", bool), ds.body(25,
             ds.sync(5, lambda ctx: ctx.set_var("x", (20)))), ds.body(4, ds.pass_block(4))),
-        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "if_without_else")
 `,
 		},
 		{
@@ -186,7 +186,7 @@ def if_with_else() -> ds.ProgramBlock:
         ds.if_(4, lambda ctx: ctx.get_var("flag", bool), ds.body(25,
             ds.sync(5, lambda ctx: ctx.set_var("x", (20)))), ds.body(34,
             ds.sync(7, lambda ctx: ctx.set_var("x", (30))))),
-        ds.ret(8, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(8, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "if_with_else")
 `,
 		},
 		{
@@ -214,7 +214,7 @@ def if_else_if() -> ds.ProgramBlock:
             ds.if_(7, lambda ctx: ctx.get_var("b", bool), ds.body(41,
                 ds.sync(8, lambda ctx: ctx.set_var("x", (30)))), ds.body(50,
                 ds.sync(10, lambda ctx: ctx.set_var("x", (40))))))),
-        ds.ret(11, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(11, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "if_else_if")
 `,
 		},
 		{
@@ -240,7 +240,7 @@ def nested_if() -> ds.ProgramBlock:
             ds.if_(6, lambda ctx: ctx.get_var("b", bool), ds.body(36,
                 ds.sync(7, lambda ctx: ctx.set_var("x", (20)))), ds.body(45,
                 ds.sync(9, lambda ctx: ctx.set_var("x", (30)))))), ds.body(5, ds.pass_block(5))),
-        ds.ret(10, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(10, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "nested_if")
 `,
 		},
 		{
@@ -265,7 +265,7 @@ def switch_statement() -> ds.ProgramBlock:
             ds.if_(6, lambda ctx: (ctx.get_var("x", int)) == (2), ds.body(32,
                 ds.sync(7, lambda ctx: ctx.set_var("x", (30)))), ds.body(42,
                 ds.sync(9, lambda ctx: ctx.set_var("x", (40))))))),
-        ds.ret(10, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(10, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "switch_statement")
 `,
 		},
 		{
@@ -296,7 +296,7 @@ def nested_switch() -> ds.ProgramBlock:
                     ds.sync(10, lambda ctx: ctx.set_var("x", (200)))), ds.body(6, ds.pass_block(6)))))), ds.body(5,
             ds.if_(11, lambda ctx: (ctx.get_var("x", int)) == (2), ds.body(60,
                 ds.sync(12, lambda ctx: ctx.set_var("x", (30)))), ds.body(4, ds.pass_block(4))))),
-        ds.ret(13, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(13, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "nested_switch")
 `,
 		},
 		{
@@ -315,7 +315,7 @@ def for_with_condition() -> ds.ProgramBlock:
             ds.if_(3, lambda ctx: (ctx.get_var("x", int)) < (3), ds.body(3,
                 ds.sync(4, lambda ctx: ctx.set_var("x", ((ctx.get_var("x", int)) + (1)))),
                 ds.goto(3, "__label_17__")), ds.body(3, ds.pass_block(3)))),
-        ds.ret(5, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>)
+        ds.ret(5, lambda ctx: ctx.set_var("__return__", (ctx.get_var("x", int))))), <input>, "for_with_condition")
 `,
 		},
 		{
@@ -339,7 +339,7 @@ def range_single_var() -> ds.ProgramBlock:
                     ds.sync(5, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("i", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
                     ds.goto(4, "__label_32__")), ds.body(4, ds.pass_block(4))))),
-        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>)
+        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>, "range_single_var")
 `,
 		},
 		{
@@ -366,7 +366,7 @@ def range_two_vars() -> ds.ProgramBlock:
                     ds.sync(6, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("v", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
                     ds.goto(4, "__label_32__")), ds.body(4, ds.pass_block(4))))),
-        ds.ret(7, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>)
+        ds.ret(7, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>, "range_two_vars")
 `,
 		},
 		{
@@ -403,7 +403,7 @@ def nested_range_loops() -> ds.ProgramBlock:
                                 ds.goto(5, "__label_53__")), ds.body(5, ds.pass_block(5))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
                     ds.goto(4, "__label_41__")), ds.body(4, ds.pass_block(4))))),
-        ds.ret(9, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>)
+        ds.ret(9, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>, "nested_range_loops")
 `,
 		},
 		{
@@ -416,7 +416,7 @@ def nested_range_loops() -> ds.ProgramBlock:
 def dict_literals() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("_", ({"a": 1, "b": 2}))),
-        ds.sync(3, lambda ctx: ctx.set_var("_", ({})))), <input>)
+        ds.sync(3, lambda ctx: ctx.set_var("_", ({})))), <input>, "dict_literals")
 `,
 		},
 		{
@@ -429,7 +429,7 @@ def dict_literals() -> ds.ProgramBlock:
 def dict_var_decl() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("x", ({}))),
-        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("x", dict[str, int]))))), <input>)
+        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("x", dict[str, int]))))), <input>, "dict_var_decl")
 `,
 		},
 		{
@@ -453,7 +453,7 @@ def for_over_dict() -> ds.ProgramBlock:
                     ds.sync(5, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("i", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
                     ds.goto(4, "__label_36__")), ds.body(4, ds.pass_block(4))))),
-        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>)
+        ds.ret(6, lambda ctx: ctx.set_var("__return__", (ctx.get_var("sum", int))))), <input>, "for_over_dict")
 `,
 		},
 		{
@@ -468,7 +468,7 @@ def greet() -> ds.ProgramBlock:
         ds.sync(1, lambda ctx: ctx.set_var("name", (ctx.get_var("name", str)))),
         ds.sync(1, lambda ctx: ctx.set_var("count", (ctx.get_var("count", int)))),
         ds.sync(2, lambda ctx: ctx.set_var("_", (ctx.get_var("name", str)))),
-        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("count", int))))), <input>)
+        ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("count", int))))), <input>, "greet")
 `,
 		},
 		{
@@ -483,7 +483,7 @@ def void_return() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("x", (10))),
         ds.sync(3, lambda ctx: ctx.set_var("_", (ctx.get_var("x", int)))),
-        ds.ret(4, lambda ctx: None)), <input>)
+        ds.ret(4, lambda ctx: None)), <input>, "void_return")
 `,
 		},
 	}

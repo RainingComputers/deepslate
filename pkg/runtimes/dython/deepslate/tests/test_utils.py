@@ -62,6 +62,7 @@ class HttpRequest:
     method: str
     path: str
     body: str
+    want_status: int | None = None
 
 
 @dataclass
@@ -213,7 +214,6 @@ def run_worker_test(
 
     try:
         mypy_validate(tmp_dir, pkg_name, tc.name)
-
         program_blocks = load_flows(tmp_dir, pkg_name, flow_names)
 
         spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(
@@ -244,11 +244,21 @@ def run_worker_test_inner(
     for step_idx, step in enumerate(tc.steps):
         if step.request is not None:
             url = "http://localhost:18768%s" % step.request.path
-            http_requests.post(
+            resp = http_requests.post(
                 url,
                 data=step.request.body,
                 headers={"Content-Type": "application/json"},
             )
+
+            if step.request.want_status is not None:
+                assert (
+                    resp.status_code == step.request.want_status
+                ), "step %d status code mismatch got %d want %d" % (
+                    step_idx,
+                    resp.status_code,
+                    step.request.want_status,
+                )
+
             time.sleep(0.2)
 
         if step.sleep > 0:
@@ -363,11 +373,11 @@ def load_flows(
     tmp_dir: str,
     pkg_name: str,
     flow_names: list[str],
-) -> dict[str, ProgramBlock]:
+) -> list[ProgramBlock]:
     sys.path.insert(0, tmp_dir)
     pkg = importlib.import_module(pkg_name)
 
-    return {name: getattr(pkg, name) for name in flow_names}
+    return [getattr(pkg, name) for name in flow_names]
 
 
 def mypy_validate(tmp_dir: str, pkg_name: str, name: str) -> None:

@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 from deepslate import libdpsl
 from deepslate.blocks import ProgramBlock
-from deepslate.imports import import_metadata
+from deepslate.imports import import_metadata, mark_program
 from deepslate.types import ser_func_metadata_optional
 
 
@@ -42,9 +42,9 @@ def flow(func: Callable) -> Callable[[], Any]:
 
     func_name = func.__name__
 
-    _, program = transpile_flow(source, func_name, module)
+    _, program_block = transpile_flow(source, func_name, module)
 
     def wrapper() -> Any:
-        return program
+        return program_block
 
-    return wrapper
+    return mark_program(func, wrapper)

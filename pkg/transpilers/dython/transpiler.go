@@ -2,6 +2,7 @@ package dython
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
@@ -214,10 +215,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 		return nil
 	case *CreateTaskStmtNode:
-		return &transpilers.TranspileError{
-			Message: "spawning tasks not implemented",
-			Node:    node,
-		}
+		return createTaskStmt(ctx, *n)
 	case *QueuePutStmtNode:
 		return &transpilers.TranspileError{
 			Message: "channels not implemented",
@@ -804,6 +802,15 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	case transpilers.FuncTypeImpure:
 		return callExprImpure(ctx, node, retType, funcMeta)
 
+	case transpilers.FuncTypeProgram:
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"cannot call flow function %s directly, use create_task to spawn it",
+				node.Fun,
+			),
+			Node: &node,
+		}
+
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unknown function type",
@@ -962,10 +969,7 @@ func argsListImpure(
 			return nil, "", &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
-					funcName,
-					i+1,
-					argTypes[i],
-					argType,
+					funcName, i+1, argTypes[i], argType,
 				),
 				Node: &node,
 			}
@@ -1038,10 +1042,7 @@ func argsListPure(
 			return nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
-					funcName,
-					i+1,
-					argTypes[i],
-					argType,
+					funcName, i+1, argTypes[i], argType,
 				),
 				Node: &node,
 			}
@@ -1051,6 +1052,75 @@ func argsListPure(
 	}
 
 	return args, nil
+}
+
+func createTaskStmt(ctx *transpileContext, node CreateTaskStmtNode) error {
+	call := node.Call
+
+	metaOptional, err := ctx.imports(call.Fun)
+	if err != nil {
+		return &transpilers.TranspileError{
+			Message: err.Error(),
+			Node:    &node,
+		}
+	}
+
+	if !metaOptional.Ok {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s is not defined", call.Fun),
+			Node:    &node,
+		}
+	}
+
+	funcMeta := metaOptional.Metadata
+
+	if funcMeta.FuncType != transpilers.FuncTypeProgram {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"cannot spawn %s, only flow functions can be spawned with create_task",
+				call.Fun,
+			),
+			Node: &node,
+		}
+	}
+
+	if len(call.Args) != len(funcMeta.Args) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s requires %d argument(s)", call.Fun, len(funcMeta.Args),
+			),
+			Node: &node,
+		}
+	}
+
+	var entries []string
+	for i, argNode := range call.Args {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return err
+		}
+
+		if notSameType(argType, funcMeta.Args[i]) {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					call.Fun, i+1, funcMeta.Args[i], argType,
+				),
+				Node: &node,
+			}
+		}
+
+		entries = append(entries, fmt.Sprintf(
+			"%s: %s",
+			strconv.Quote(funcMeta.ArgNames[i]),
+			argNodeStr,
+		))
+	}
+
+	argsStr := strings.Join(entries, ", ")
+	ctx.stmts = append(ctx.stmts, subProgramWrap(call.Fun, argsStr, node.Line))
+
+	return nil
 }
 
 func isinstance(

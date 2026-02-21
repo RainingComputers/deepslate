@@ -253,6 +253,46 @@ async def impure_void_test():
                 ),
             ],
         ),
+        WorkerTestCase(
+            name="sub_program_spawn",
+            flow_name="parent_flow",
+            source={
+                "child_flow.py": """\
+from deepslate import flow, http_listen, DSError
+
+
+@flow
+async def child_flow():
+    request_data: bytes | DSError
+    request_data = http_listen("POST", "/child")
+    if not isinstance(request_data, bytes):
+        return request_data
+""",
+                "parent_flow.py": """\
+import asyncio
+from deepslate import flow
+from .child_flow import child_flow
+
+
+@flow
+async def parent_flow():
+    x: int = 10
+    asyncio.create_task(child_flow())
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=2.0,
+                    want_vars={"x": 10},
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST", path="/child", body="{}", want_status=200
+                    ),
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )

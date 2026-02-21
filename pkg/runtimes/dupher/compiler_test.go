@@ -11,7 +11,7 @@ func TestCompiler(t *testing.T) {
 	tests := []compilerTestCase{
 		{
 			name:       "empty program",
-			prog:       runtime.Program(runtime.Body(0), ""),
+			prog:       runtime.Program(runtime.Body(0), "", ""),
 			wantInstrs: []runtime.Instruction{},
 		},
 		{
@@ -20,7 +20,7 @@ func TestCompiler(t *testing.T) {
 				runtime.Sync(1, func(ctx runtime.Context) {}),
 				runtime.Sync(2, func(ctx runtime.Context) {}),
 				runtime.Sync(3, func(ctx runtime.Context) {}),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 1},
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 2},
@@ -31,7 +31,7 @@ func TestCompiler(t *testing.T) {
 			name: "ret block",
 			prog: runtime.Program(runtime.Body(0,
 				runtime.Ret(1, func(ctx runtime.Context) {}),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 1},
 				runtime.Exit{Line: 1},
@@ -41,7 +41,7 @@ func TestCompiler(t *testing.T) {
 			name: "pass block",
 			prog: runtime.Program(runtime.Body(0,
 				runtime.Pass(1),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Nop{Line: 1},
 			},
@@ -57,7 +57,7 @@ func TestCompiler(t *testing.T) {
 					),
 					runtime.Body(4, runtime.Pass(5)),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Branch{
 					Pred: func(ctx runtime.Context) bool { return true },
@@ -82,7 +82,7 @@ func TestCompiler(t *testing.T) {
 						runtime.Sync(5, func(ctx runtime.Context) {}),
 					),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Branch{
 					Pred: func(ctx runtime.Context) bool { return true },
@@ -114,7 +114,7 @@ func TestCompiler(t *testing.T) {
 					),
 					runtime.Body(8, runtime.Pass(9)),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Branch{
 					Pred: func(ctx runtime.Context) bool { return true },
@@ -145,7 +145,7 @@ func TestCompiler(t *testing.T) {
 						return nil
 					},
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Select{
 					Line: 1,
@@ -169,7 +169,7 @@ func TestCompiler(t *testing.T) {
 					runtime.Sync(2, func(ctx runtime.Context) {}),
 					runtime.Goto(3, "loop"),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 2},
 				runtime.Jump{Loc: 0, Line: 3},
@@ -183,7 +183,7 @@ func TestCompiler(t *testing.T) {
 				runtime.BodyLabeled(3, "end",
 					runtime.Sync(4, func(ctx runtime.Context) {}),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Jump{Loc: 2, Line: 1},
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 2},
@@ -203,7 +203,7 @@ func TestCompiler(t *testing.T) {
 					runtime.Sync(6, func(ctx runtime.Context) {}),
 				),
 				runtime.Goto(7, "start"),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 2},
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 4},
@@ -265,7 +265,7 @@ func TestCompiler(t *testing.T) {
 						23, func(ctx runtime.Context) {},
 					),
 				),
-			), ""),
+			), "", ""),
 			wantInstrs: []runtime.Instruction{
 				runtime.Step{Stmt: func(ctx runtime.Context) {}, Line: 2},
 				runtime.Branch{
