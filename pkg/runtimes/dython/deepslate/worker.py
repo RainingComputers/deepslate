@@ -187,10 +187,10 @@ def spawn_workers(
     def spawn_fn(name: str, program: str, flowargs: dict[str, Any]) -> tuple[int, bool]:
         return _spawn(name, program, flowargs, platform_handle, programs, sources)
 
-    def fork_fn(name: str, program: str, args_bytes: bytes, txn_id: int) -> None:
+    def spawn_child_fn(name: str, program: str, args_bytes: bytes, txn_id: int) -> None:
         _spawn(name, program, args_bytes, platform_handle, programs, sources, txn_id)
 
-    listen_handle = libdpsl.platform_listen(platform_handle, parallelism, fork_fn)
+    listen_handle = libdpsl.platform_listen(platform_handle, parallelism, spawn_child_fn)
 
     def get_fn(name: str, var_name: str) -> Any:
         result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)

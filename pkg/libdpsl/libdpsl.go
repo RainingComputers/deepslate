@@ -17,7 +17,7 @@ static int call_import_metadata_func(
     return fn(opaque, func_name, result, result_len);
 }
 
-typedef int (*fork_fn_func)(
+typedef int (*spawn_child_fn_func)(
 	void* opaque,
 	char* name,
 	char* program,
@@ -28,8 +28,8 @@ typedef int (*fork_fn_func)(
 );
 
 __attribute__((unused))
-static int call_fork_fn_func(
-	fork_fn_func fn,
+static int call_spawn_child_fn_func(
+	spawn_child_fn_func fn,
 	void* opaque,
 	char* name,
 	char* program,
@@ -178,8 +178,8 @@ type listenHandle struct {
 func DSPlatformListen(
 	platformHandle C.uint64_t,
 	parallelism C.uint64_t,
-	forkFn C.fork_fn_func,
-	forkFnOpaque unsafe.Pointer,
+	spawnChildFn C.spawn_child_fn_func,
+	spawnChildFnOpaque unsafe.Pointer,
 	listenHandleOut *C.uint64_t,
 	errOut **C.char,
 ) C.int {
@@ -192,7 +192,7 @@ func DSPlatformListen(
 	shutdownCtx, shutdown := context.WithCancel(context.Background())
 
 	ch, err := platform.Listen(
-		uint(parallelism), goForkFn(forkFn, forkFnOpaque), shutdownCtx,
+		uint(parallelism), goSpawnChildFn(spawnChildFn, spawnChildFnOpaque), shutdownCtx,
 	)
 	if err != nil {
 		shutdown()
@@ -623,9 +623,9 @@ func goMetadataFunc(
 	}
 }
 
-func goForkFn(
-	forkFnC C.fork_fn_func,
-	forkFnOpaque unsafe.Pointer,
+func goSpawnChildFn(
+	spawnChildFnC C.spawn_child_fn_func,
+	spawnChildFnOpaque unsafe.Pointer,
 ) func(string, string, []byte, any) error {
 	return func(
 		name string, program string,
@@ -652,8 +652,9 @@ func goForkFn(
 		}
 
 		var cErr *C.char
-		ok := C.call_fork_fn_func(
-			forkFnC, forkFnOpaque, cName, cProgram, argsData, argsLen, txnID, &cErr,
+		ok := C.call_spawn_child_fn_func(
+			spawnChildFnC, spawnChildFnOpaque,
+			cName, cProgram, argsData, argsLen, txnID, &cErr,
 		)
 		if ok == 0 {
 			errStr := C.GoString(cErr)

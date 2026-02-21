@@ -116,7 +116,7 @@ func SpawnWorkers(
 		return spawn(name, program, ctx, platform, programs, sources, nil)
 	}
 
-	forkFn := func(name string, program string, args []byte, txn any) error {
+	spawnChildFn := func(name string, program string, args []byte, txn any) error {
 		ctx, err := platforms.DeserCtx(args)
 		if err != nil {
 			return err
@@ -134,7 +134,7 @@ func SpawnWorkers(
 		return platform.GetTrace(name)
 	}
 
-	platformCh, err := platform.Listen(parallelism, forkFn, shutdownCtx)
+	platformCh, err := platform.Listen(parallelism, spawnChildFn, shutdownCtx)
 	if err != nil {
 		return nil, nil, nil, shutdown, err
 	}

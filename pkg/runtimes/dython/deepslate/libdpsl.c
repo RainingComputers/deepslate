@@ -144,7 +144,7 @@ static PyObject* py_spawn_inspector(PyObject* self, PyObject* args) {
     return PyLong_FromUnsignedLongLong(cancel_handle);
 }
 
-static int fork_fn_py_to_c(
+static int spawn_child_fn_py_to_c(
     void* opaque,
     char* name,
     char* program,
@@ -157,26 +157,26 @@ static int fork_fn_py_to_c(
 static PyObject* py_platform_listen(PyObject* self, PyObject* args) {
     uint64_t platform_handle;
     uint64_t parallelism;
-    PyObject* fork_fn;
+    PyObject* spawn_child_fn;
     uint64_t listen_handle;
     char* error = NULL;
     int ok;
 
     if (!PyArg_ParseTuple(args, "KKO", &platform_handle, &parallelism,
-                          &fork_fn)) {
+                          &spawn_child_fn)) {
         return NULL;
     }
 
-    Py_INCREF(fork_fn);
+    Py_INCREF(spawn_child_fn);
 
     Py_BEGIN_ALLOW_THREADS
     ok = DSPlatformListen(platform_handle, parallelism,
-                          fork_fn_py_to_c, (void*)fork_fn,
+                          spawn_child_fn_py_to_c, (void*)spawn_child_fn,
                           &listen_handle, &error);
     Py_END_ALLOW_THREADS
 
     if (!ok) {
-        Py_DECREF(fork_fn);
+        Py_DECREF(spawn_child_fn);
         PyErr_SetString(PlatformError, error);
         free(error);
         return NULL;
@@ -265,7 +265,7 @@ static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     return Py_BuildValue("(Ki)", id, exists);
 }
 
-static int fork_fn_py_to_c(
+static int spawn_child_fn_py_to_c(
     void* opaque,
     char* name,
     char* program,
@@ -276,7 +276,7 @@ static int fork_fn_py_to_c(
 ) {
     PyGILState_STATE gstate = PyGILState_Ensure();
 
-    PyObject* fork_fn = (PyObject*)opaque;
+    PyObject* spawn_child_fn = (PyObject*)opaque;
 
     PyObject* py_args_bytes = NULL;
     if (args_data != NULL && args_len > 0) {
@@ -286,7 +286,7 @@ static int fork_fn_py_to_c(
     }
 
     PyObject* result = PyObject_CallFunction(
-        fork_fn, "ssOK",
+        spawn_child_fn, "ssOK",
         name, program, py_args_bytes,
         (unsigned long long)txn_id
     );

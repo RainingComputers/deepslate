@@ -39,7 +39,7 @@ static int call_import_metadata_func(
     return fn(opaque, func_name, result, result_len);
 }
 
-typedef int (*fork_fn_func)(
+typedef int (*spawn_child_fn_func)(
 	void* opaque,
 	char* name,
 	char* program,
@@ -50,8 +50,8 @@ typedef int (*fork_fn_func)(
 );
 
 __attribute__((unused))
-static int call_fork_fn_func(
-	fork_fn_func fn,
+static int call_spawn_child_fn_func(
+	spawn_child_fn_func fn,
 	void* opaque,
 	char* name,
 	char* program,
@@ -132,7 +132,7 @@ extern int DSTranspilePython(char* source, import_metadata_func metadataFunc, vo
 extern int DSTranspileGo(char* source, char* dir, char** result, char** errOut);
 extern int DSNewPostgres(uint64_t id, char* dburl, char* addr, uint64_t interval, uint64_t timerRes, uint64_t limit, uint64_t* handle, char** errOut);
 extern int DSSpawnInspector(uint64_t platformHandle, char* addr, uint64_t* shutdownHandle, char** errOut);
-extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, fork_fn_func forkFn, void* forkFnOpaque, uint64_t* listenHandleOut, char** errOut);
+extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, spawn_child_fn_func spawnChildFn, void* spawnChildFnOpaque, uint64_t* listenHandleOut, char** errOut);
 extern int DSPlatformAllocate(uint64_t platformHandle, uint64_t* allocID, char** errOut);
 extern int DSPlatformSpawn(uint64_t platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, uint64_t allocID, char* contextBytes, int contextLen, uint64_t* txnID, uint64_t* idOut, int* existsOut, char** errOut);
 extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, int notificationLen, uint64_t isolateID, int currTick, int pc, int line, int nextTick, char* eventsBytes, int eventsLen, char* errMsg, char* source, char* contextBytes, int contextLen, uint64_t* txnOut, char** errOut);

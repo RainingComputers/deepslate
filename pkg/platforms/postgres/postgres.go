@@ -420,7 +420,7 @@ func (p Postgres) Update(
 
 func (p *Postgres) Listen(
 	parallelism uint,
-	forkFn func(name string, program string, args []byte, txn any) error,
+	spawnChildFn func(name string, program string, args []byte, txn any) error,
 	shutdownCtx context.Context,
 ) (chan platforms.PlatformNotification, error) {
 	clean(p.pool, p.id)
@@ -436,7 +436,7 @@ func (p *Postgres) Listen(
 		go timers(p, platformCh, shutdownCtx)
 		go checkpoints(p, platformCh, shutdownCtx)
 		go requests(p, platformCh, shutdownCtx)
-		go spawns(p, platformCh, shutdownCtx, forkFn)
+		go spawns(p, platformCh, shutdownCtx, spawnChildFn)
 		go tracer(p, shutdownCtx)
 	}
 
@@ -827,7 +827,7 @@ func spawns(
 	p *Postgres,
 	platformCh chan platforms.PlatformNotification,
 	shutdownCtx context.Context,
-	forkFn func(name string, program string, args []byte, txn any) error,
+	spawnChildFn func(name string, program string, args []byte, txn any) error,
 ) {
 	type spawnRow struct {
 		isolate
@@ -894,7 +894,7 @@ func spawns(
 				}
 			}
 
-			err := forkFn(row.SpawnName, row.SpawnProgram, argsBytes, pgTxn)
+			err := spawnChildFn(row.SpawnName, row.SpawnProgram, argsBytes, pgTxn)
 			if err != nil {
 				pgTxn.Rollback(context.Background())
 				return fmt.Errorf("unable to spawn child: %w", err)

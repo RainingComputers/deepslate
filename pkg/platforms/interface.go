@@ -250,7 +250,7 @@ type Platform interface {
 	GetTrace(name string) ([]Trace, error)
 	Listen(
 		parallelism uint,
-		forkFn func(name string, program string, args []byte, txn any) error,
+		spawnChildFn func(name string, program string, args []byte, txn any) error,
 		shutdownCtx context.Context,
 	) (chan PlatformNotification, error)
 	InspectorVersion() (string, string)
