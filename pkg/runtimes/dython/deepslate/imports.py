@@ -6,6 +6,7 @@ import textwrap
 from types import ModuleType, UnionType
 from typing import Any, Callable, TypeVar, Union, get_args, get_origin
 
+from deepslate import dpslio
 from deepslate.errors import DSError
 from deepslate.types import Context, FuncMetadata, FuncMetadataOptional, FuncType
 
@@ -61,7 +62,7 @@ def block[**P, R](
 
 
 def mark_program(func: Callable, impl: Callable | None = None) -> DeepslateAnnotated:
-    meta = _non_block_func_metadata(func, FuncType.PROGRAM)
+    meta = _non_block_func_metadata(func, FuncType.PROGRAM, allow_sync_primitives=True)
     actual = impl if impl is not None else func
     return DeepslateAnnotated(actual, meta, actual)
 
@@ -82,10 +83,14 @@ def _mark_block[**P, R](
     )
 
 
-def _non_block_func_metadata(func: Callable, func_type: FuncType) -> FuncMetadata:
+def _non_block_func_metadata(
+    func: Callable, func_type: FuncType, allow_sync_primitives: bool = False
+) -> FuncMetadata:
     name = func.__name__
 
-    args, arg_names, ret, type_arg, err = _dython_func_type(name, func)
+    args, arg_names, ret, type_arg, err = _dython_func_type(
+        name, func, allow_sync_primitives=allow_sync_primitives
+    )
     if err:
         return FuncMetadata(func_type=func_type, err=err)
 
@@ -210,7 +215,7 @@ def _block_func_param_len(stub_params: list[inspect.Parameter], ret: str) -> int
 
 
 def _dython_func_type(
-    name: str, func: Callable
+    name: str, func: Callable, allow_sync_primitives: bool = False
 ) -> tuple[list[str], list[str], str, str, str]:
     sig = inspect.signature(func)
 
@@ -222,11 +227,17 @@ def _dython_func_type(
     if err:
         return [], [], "", "", err
 
-    args, err = _dython_func_param_types(name, sig, tparam_type)
+    args, err = _dython_func_param_types(
+        name, sig, tparam_type, allow_sync_primitives=allow_sync_primitives
+    )
     if err:
         return [], [], "", "", err
 
-    ret, err = _dython_type(sig.return_annotation, allow_any=False)
+    ret, err = _dython_type(
+        sig.return_annotation,
+        allow_any=False,
+        allow_sync_primitives=allow_sync_primitives,
+    )
     if err:
         return [], [], "", "", err
 
@@ -236,7 +247,10 @@ def _dython_func_type(
 
 
 def _dython_func_param_types(
-    name: str, sig: inspect.Signature, tparam_type: Any
+    name: str,
+    sig: inspect.Signature,
+    tparam_type: Any,
+    allow_sync_primitives: bool = False,
 ) -> tuple[list[str], str]:
     params = [param.annotation for param in sig.parameters.values()]
 
@@ -246,7 +260,7 @@ def _dython_func_param_types(
 
         params = params[:-1]
 
-    return _dython_types(params, 0)
+    return _dython_types(params, 0, allow_sync_primitives=allow_sync_primitives)
 
 
 def _dython_type_param(name: str, func: Callable) -> tuple[str, Any, str]:
@@ -262,12 +276,17 @@ def _dython_type_param(name: str, func: Callable) -> tuple[str, Any, str]:
 
 
 def _dython_types(
-    annotations: list[type], start: int, allow_any: bool = True
+    annotations: list[type],
+    start: int,
+    allow_any: bool = True,
+    allow_sync_primitives: bool = False,
 ) -> tuple[list[str], str]:
     result: list[str] = []
 
     for i in range(start, len(annotations)):
-        type_, err = _dython_type(annotations[i], allow_any)
+        type_, err = _dython_type(
+            annotations[i], allow_any, allow_sync_primitives=allow_sync_primitives
+        )
         if err:
             return [], err
 
@@ -276,7 +295,9 @@ def _dython_types(
     return result, ""
 
 
-def _dython_type(annotation: Any, allow_any: bool = True) -> tuple[str, str]:
+def _dython_type(
+    annotation: Any, allow_any: bool = True, allow_sync_primitives: bool = False
+) -> tuple[str, str]:
     if annotation is None or annotation is inspect.Parameter.empty:
         return "", ""
 
@@ -320,6 +341,22 @@ def _dython_type(annotation: Any, allow_any: bool = True) -> tuple[str, str]:
                 return "", err
 
             return f"dict[{key}, {val}]", ""
+
+    if allow_sync_primitives:
+        if origin is dpslio.Queue:
+            args = get_args(annotation)
+            if args:
+                inner, err = _dython_type(args[0])
+                if err:
+                    return "", err
+
+                return f"ds.ChanRef[{inner}]", ""
+
+        if annotation is dpslio.Lock:
+            return "ds.MutexRef", ""
+
+        if annotation is dpslio.TaskGroup:
+            return "ds.WgRef", ""
 
     if inspect.isclass(annotation) and dataclasses.is_dataclass(annotation):
         type_params: tuple[Any, ...] = getattr(annotation, "__type_params__", ())

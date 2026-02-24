@@ -98,6 +98,17 @@ func (l LockTypeNode) Loc() (int, int, int) {
 }
 func (l LockTypeNode) typeNode() {}
 
+type TaskGroupTypeNode struct {
+	Position int
+	Line     int
+	Col      int
+}
+
+func (t TaskGroupTypeNode) Loc() (int, int, int) {
+	return t.Position, t.Line, t.Col
+}
+func (t TaskGroupTypeNode) typeNode() {}
+
 type UserTypeNode struct {
 	Name     string
 	Position int
@@ -307,6 +318,42 @@ func (a AddTaskGroupStmtNode) Loc() (int, int, int) {
 	return a.Position, a.Line, a.Col
 }
 func (a AddTaskGroupStmtNode) stmtNode() {}
+
+type DoneTaskGroupStmtNode struct {
+	Group    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (d DoneTaskGroupStmtNode) Loc() (int, int, int) {
+	return d.Position, d.Line, d.Col
+}
+func (d DoneTaskGroupStmtNode) stmtNode() {}
+
+type LockStmtNode struct {
+	Ident    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (l LockStmtNode) Loc() (int, int, int) {
+	return l.Position, l.Line, l.Col
+}
+func (l LockStmtNode) stmtNode() {}
+
+type UnlockStmtNode struct {
+	Ident    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (u UnlockStmtNode) Loc() (int, int, int) {
+	return u.Position, u.Line, u.Col
+}
+func (u UnlockStmtNode) stmtNode() {}
 
 type CaseClauseNode struct {
 	Pattern  ExprNode

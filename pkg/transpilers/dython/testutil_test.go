@@ -119,7 +119,7 @@ func runParserErrorTest(t *testing.T, tt parseErrorTestCase) {
 }
 
 func runTranspilerTest(t *testing.T, tt transpileTestCase) {
-	validatePythonSyntax(t, addPreludeImport(tt.input), tt.name+" input")
+	validatePythonSyntax(t, addPreludeImportInput(tt.input), tt.name+" input")
 
 	quotedInput := strconv.Quote(tt.input)
 	want := strings.ReplaceAll(tt.want, "<input>", quotedInput)
@@ -209,13 +209,28 @@ func testImportMetadata(
 			TypeArg:  "T",
 			FuncType: transpilers.FuncTypeBlock,
 		})
+	case "child_a":
+		return found(transpilers.FuncMetadata{
+			FuncType: transpilers.FuncTypeProgram,
+		})
+	case "child_b":
+		return found(transpilers.FuncMetadata{
+			FuncType: transpilers.FuncTypeProgram,
+		})
 	default:
 		return transpilers.FuncMetadataOptional{Ok: false}, nil
 	}
 }
 
 func addPreludeImport(code string) string {
-	return "from deepslate.prelude import *\n" + code
+	return "from deepslate.prelude import *\nfrom deepslate import dpslio\n" + code
+}
+
+func addPreludeImportInput(code string) string {
+	return "from deepslate.prelude import *\nfrom deepslate import dpslio\n\n\n" +
+		"async def child_a() -> None:\n    pass\n\n\n" +
+		"async def child_b() -> None:\n    pass\n\n\n" +
+		code
 }
 
 func validatePythonSyntax(t *testing.T, code string, testName string) {

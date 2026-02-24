@@ -60,7 +60,7 @@ const (
 	PIPE
 	ENUMERATE
 	ISINSTANCE
-	ASYNCIO
+	DPSLIO
 	CREATE_TASK
 	PUT
 	GET
@@ -68,6 +68,9 @@ const (
 	WITH
 	AS
 	LOCK
+	DONE
+	ACQUIRE
+	RELEASE
 	OPEN_CURLY
 	CLOSE_CURLY
 )
@@ -195,8 +198,8 @@ func tokenKindString(kind TokenKind) string {
 		return "enumerate"
 	case ISINSTANCE:
 		return "isinstance"
-	case ASYNCIO:
-		return "asyncio"
+	case DPSLIO:
+		return "dpslio"
 	case CREATE_TASK:
 		return "create_task"
 	case PUT:
@@ -211,6 +214,12 @@ func tokenKindString(kind TokenKind) string {
 		return "as"
 	case LOCK:
 		return "Lock"
+	case DONE:
+		return "done"
+	case ACQUIRE:
+		return "acquire"
+	case RELEASE:
+		return "release"
 	case OPEN_CURLY:
 		return "{"
 	case CLOSE_CURLY:
@@ -278,8 +287,8 @@ func keywordTokenKind(word string) TokenKind {
 		return ENUMERATE
 	case "isinstance":
 		return ISINSTANCE
-	case "asyncio":
-		return ASYNCIO
+	case "dpslio":
+		return DPSLIO
 	case "create_task":
 		return CREATE_TASK
 	case "put":
@@ -294,6 +303,12 @@ func keywordTokenKind(word string) TokenKind {
 		return AS
 	case "Lock":
 		return LOCK
+	case "done":
+		return DONE
+	case "acquire":
+		return ACQUIRE
+	case "release":
+		return RELEASE
 	default:
 		return IDENT
 	}

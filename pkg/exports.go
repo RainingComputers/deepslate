@@ -35,6 +35,10 @@ type PassBlock = runtime.PassBlock
 type GotoBlock = runtime.GotoBlock
 type ProgramBlock = runtime.ProgramBlock
 
+type ChanRef[T any] = runtime.ChanRef[T]
+type WgRef = runtime.WgRef
+type MutexRef = runtime.MutexRef
+
 func Body(line int, stmts ...Block) BodyBlock { return runtime.Body(line, stmts...) }
 func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {
 	return runtime.BodyLabeled(line, label, stmts...)
@@ -59,6 +63,42 @@ func SubProgram(
 }
 func Program(body Block, source string, name string) ProgramBlock {
 	return runtime.Program(body, source, name)
+}
+func Chan(line int, ret func(Context, string)) AwaitBlock {
+	return runtime.Chan(line, ret)
+}
+func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock {
+	return runtime.Send(line, id, value)
+}
+func Recv[T any](line int, id func(Context) string, ret func(Context, T)) AwaitBlock {
+	return runtime.Recv[T](line, id, ret)
+}
+func WaitGroup(
+	line int, value func(Context) int,
+	ret func(Context, string),
+) AwaitBlock {
+	return runtime.WaitGroup(line, value, ret)
+}
+func WaitGroupAdd(
+	line int, id func(Context) string,
+	value func(Context) int,
+) AwaitBlock {
+	return runtime.WaitGroupAdd(line, id, value)
+}
+func Done(line int, id func(Context) string) AwaitBlock {
+	return runtime.Done(line, id)
+}
+func Wait(line int, id func(Context) string) AwaitBlock {
+	return runtime.Wait(line, id)
+}
+func MutexCreate(line int, ret func(Context, string)) AwaitBlock {
+	return runtime.Mutex(line, ret)
+}
+func Acquire(line int, id func(Context) string) AwaitBlock {
+	return runtime.Acquire(line, id)
+}
+func Release(line int, id func(Context) string) AwaitBlock {
+	return runtime.Release(line, id)
 }
 
 /* -=[ Worker Pool ]=- */

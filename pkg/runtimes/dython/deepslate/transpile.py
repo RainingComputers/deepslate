@@ -34,7 +34,7 @@ def transpile_source(source: str, module: ModuleType) -> str:
     return libdpsl.transpile(source, metadata_func)
 
 
-def flow(func: Callable) -> Callable[[], Any]:
+def flow(func: Callable) -> Callable[..., Any]:
     module = sys.modules[func.__module__]
 
     source = inspect.getsource(func)

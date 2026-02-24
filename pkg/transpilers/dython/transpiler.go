@@ -103,15 +103,16 @@ func type_(node TypeNode) (string, error) {
 	case *BasicTypeNode:
 		return typeNode.Name, nil
 	case *QueueTypeNode:
-		return "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
+		elemType, err := type_(typeNode.Elem)
+		if err != nil {
+			return "", err
 		}
+
+		return fmt.Sprintf("ds.ChanRef[%s]", elemType), nil
 	case *LockTypeNode:
-		return "", &transpilers.TranspileError{
-			Message: "locks not implemented",
-			Node:    node,
-		}
+		return "ds.MutexRef", nil
+	case *TaskGroupTypeNode:
+		return "ds.WgRef", nil
 	case *ListTypeNode:
 		elemType, err := type_(typeNode.Elem)
 		if err != nil {
@@ -217,10 +218,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *CreateTaskStmtNode:
 		return createTaskStmt(ctx, *n)
 	case *QueuePutStmtNode:
-		return &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return queuePutStmt(ctx, *n)
 	case *AssignStmtNode:
 		return assign(ctx, *n)
 	case *IfStmtNode:
@@ -234,15 +232,15 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *ReturnStmtNode:
 		return return_(ctx, *n)
 	case *TaskGroupStmtNode:
-		return &transpilers.TranspileError{
-			Message: "task groups not implemented",
-			Node:    node,
-		}
+		return taskGroupStmt(ctx, *n, depth)
 	case *AddTaskGroupStmtNode:
-		return &transpilers.TranspileError{
-			Message: "task groups not implemented",
-			Node:    node,
-		}
+		return addTaskGroupStmt(ctx, *n)
+	case *DoneTaskGroupStmtNode:
+		return doneTaskGroupStmt(ctx, *n)
+	case *LockStmtNode:
+		return lockStmtDython(ctx, *n)
+	case *UnlockStmtNode:
+		return unlockStmtDython(ctx, *n)
 	default:
 		return &transpilers.TranspileError{
 			Message: "unexpected StmtNode type",
@@ -260,10 +258,30 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
+		if _, ok := node.Type.(*LockTypeNode); ok {
+			ctx.stmts = append(ctx.stmts, mutexCreateWrap(node.Name, node.Line))
+			return nil
+		}
+
+		if _, ok := node.Type.(*QueueTypeNode); ok {
+			ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+			return nil
+		}
+
 		ctx.stmts = append(
 			ctx.stmts,
 			syncWrap(setVar(node.Name, zeroVal(varType)), node.Line),
 		)
+		return nil
+	}
+
+	if _, ok := node.Init.(*QueueExprNode); ok {
+		ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+		return nil
+	}
+
+	if _, ok := node.Init.(*LockExprNode); ok {
+		ctx.stmts = append(ctx.stmts, mutexCreateWrap(node.Name, node.Line))
 		return nil
 	}
 
@@ -617,20 +635,11 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 			Node:    node,
 		}
 	case *QueueExprNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return queueExpr(ctx, *n)
 	case *QueueGetNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return queueGetExpr(ctx, *n)
 	case *LockExprNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "locks not implemented",
-			Node:    node,
-		}
+		return lockExpr(ctx, *n)
 	case *IsInstanceNode:
 		return isinstance(ctx, *n)
 	case *ListLiteralNode:
@@ -1123,6 +1132,196 @@ func createTaskStmt(ctx *transpileContext, node CreateTaskStmtNode) error {
 	return nil
 }
 
+func queueExpr(ctx *transpileContext, node QueueExprNode) (string, string, error) {
+	retVarName := retVar(node.Position, 0)
+
+	elemType, err := type_(node.Type)
+	if err != nil {
+		return "", "", err
+	}
+
+	chanType := fmt.Sprintf("ds.ChanRef[%s]", elemType)
+	ctx.stmts = append(ctx.stmts, chanCreateWrap(retVarName, node.Line))
+
+	return getVar(retVarName, chanType), chanType, nil
+}
+
+func queueGetExpr(ctx *transpileContext, node QueueGetNode) (string, string, error) {
+	chanType := ctx.varTypes[node.Queue]
+	elemType := chanElemType(chanType)
+	if elemType == "" {
+		elemType = "object"
+	}
+
+	retVarName := retVar(node.Position, 0)
+
+	ctx.stmts = append(
+		ctx.stmts,
+		recvWrap(node.Queue, chanType, elemType, retVarName, node.Line),
+	)
+
+	return getVar(retVarName, elemType), elemType, nil
+}
+
+func lockExpr(ctx *transpileContext, node LockExprNode) (string, string, error) {
+	retVarName := retVar(node.Position, 0)
+
+	ctx.stmts = append(ctx.stmts, mutexCreateWrap(retVarName, node.Line))
+
+	return getVar(retVarName, "ds.MutexRef"), "ds.MutexRef", nil
+}
+
+func queuePutStmt(ctx *transpileContext, node QueuePutStmtNode) error {
+	valueStr, valueType, err := expr(ctx, node.Value)
+	if err != nil {
+		return err
+	}
+
+	chanType := ctx.varTypes[node.Queue]
+	elemType := chanElemType(chanType)
+
+	if elemType != "" && notSameType(valueType, elemType) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"send type %s does not match channel element type %s",
+				valueType,
+				elemType,
+			),
+			Node: &node,
+		}
+	}
+
+	ctx.stmts = append(ctx.stmts, sendWrap(node.Queue, chanType, valueStr, node.Line))
+	return nil
+}
+
+func taskGroupStmt(ctx *transpileContext, node TaskGroupStmtNode, depth int) error {
+	bodyLen := len(node.Body.Stmts)
+
+	ctx.varTypes[node.Name] = "ds.WgRef"
+	ctx.stmts = append(ctx.stmts,
+		waitGroupCreateWrap(node.Name, fmt.Sprintf("%d", bodyLen), node.Line),
+	)
+
+	for _, bodyStmt := range node.Body.Stmts {
+		err := stmt(ctx, bodyStmt, depth)
+		if err != nil {
+			return err
+		}
+	}
+
+	ctx.stmts = append(ctx.stmts, waitWrapBlock(node.Name, node.Line))
+	return nil
+}
+
+func addTaskGroupStmt(ctx *transpileContext, node AddTaskGroupStmtNode) error {
+	return createTaskStmtInGroup(ctx, node.Call, node.Line, &node)
+}
+
+func createTaskStmtInGroup(
+	ctx *transpileContext,
+	call CallExprNode,
+	line int,
+	node transpilers.Node,
+) error {
+	metaOptional, err := ctx.imports(call.Fun)
+	if err != nil {
+		return &transpilers.TranspileError{
+			Message: err.Error(),
+			Node:    node,
+		}
+	}
+
+	if !metaOptional.Ok {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s is not defined", call.Fun),
+			Node:    node,
+		}
+	}
+
+	funcMeta := metaOptional.Metadata
+
+	if funcMeta.FuncType != transpilers.FuncTypeProgram {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"cannot spawn %s, only flow functions can be spawned",
+				call.Fun,
+			),
+			Node: node,
+		}
+	}
+
+	if len(call.Args) != len(funcMeta.Args) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"%s requires %d argument(s)", call.Fun, len(funcMeta.Args),
+			),
+			Node: node,
+		}
+	}
+
+	var entries []string
+	for i, argNode := range call.Args {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return err
+		}
+
+		if notSameType(argType, funcMeta.Args[i]) {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					call.Fun, i+1, funcMeta.Args[i], argType,
+				),
+				Node: node,
+			}
+		}
+
+		entries = append(entries, fmt.Sprintf(
+			"%s: %s",
+			strconv.Quote(funcMeta.ArgNames[i]),
+			argNodeStr,
+		))
+	}
+
+	argsStr := strings.Join(entries, ", ")
+	ctx.stmts = append(ctx.stmts, subProgramWrap(call.Fun, argsStr, line))
+
+	return nil
+}
+
+func doneTaskGroupStmt(ctx *transpileContext, node DoneTaskGroupStmtNode) error {
+	varType, exists := ctx.varTypes[node.Group]
+	if !exists {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s does not exist", node.Group),
+			Node:    &node,
+		}
+	}
+
+	if varType != "ds.WgRef" {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"expected ds.WgRef type for done() but got %s", varType,
+			),
+			Node: &node,
+		}
+	}
+
+	ctx.stmts = append(ctx.stmts, doneWrapBlock(node.Group, node.Line))
+	return nil
+}
+
+func lockStmtDython(ctx *transpileContext, node LockStmtNode) error {
+	ctx.stmts = append(ctx.stmts, acquireWrapBlock(node.Ident, node.Line))
+	return nil
+}
+
+func unlockStmtDython(ctx *transpileContext, node UnlockStmtNode) error {
+	ctx.stmts = append(ctx.stmts, releaseWrapBlock(node.Ident, node.Line))
+	return nil
+}
+
 func isinstance(
 	ctx *transpileContext,
 	node IsInstanceNode,
@@ -1226,6 +1425,18 @@ func dictLiteral(ctx *transpileContext, node DictLiteralNode) (string, string, e
 	return dict(entries), dictType(keyType, valType), nil
 }
 
+func isChanRef(typ string) bool {
+	return strings.HasPrefix(typ, "ds.ChanRef[")
+}
+
+func chanElemType(typ string) string {
+	if isChanRef(typ) {
+		return typ[len("ds.ChanRef[") : len(typ)-1]
+	}
+
+	return ""
+}
+
 func notSameType(lhs string, rhs string) bool {
 	if lhs == rhs || rhs == "any" {
 		return false
@@ -1236,6 +1447,11 @@ func notSameType(lhs string, rhs string) bool {
 	}
 
 	if lhs == "dict" && isDict(rhs) {
+		return false
+	}
+
+	if (lhs == "ds.ChanRef" && isChanRef(rhs)) ||
+		(rhs == "ds.ChanRef" && isChanRef(lhs)) {
 		return false
 	}
 

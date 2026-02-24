@@ -59,6 +59,7 @@ const (
 	DONE
 	LOCK
 	UNLOCK
+	WAIT
 )
 
 type Token struct {
@@ -176,6 +177,8 @@ func tokenKindString(kind TokenKind) string {
 		return "Lock"
 	case UNLOCK:
 		return "Unlock"
+	case WAIT:
+		return "Wait"
 	default:
 		return fmt.Sprintf("token(%d)", kind)
 	}

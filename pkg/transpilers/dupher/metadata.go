@@ -1,9 +1,11 @@
-package imports
+package dupher
 
 import (
 	"fmt"
 	"go/types"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
@@ -29,28 +31,22 @@ var basicTypes = map[string]bool{
 	"byte":    true,
 }
 
-type FuncType = transpilers.FuncType
-
-const (
-	FuncTypePure    = transpilers.FuncTypePure
-	FuncTypeImpure  = transpilers.FuncTypeImpure
-	FuncTypeBlock   = transpilers.FuncTypeBlock
-	FuncTypeProgram = transpilers.FuncTypeProgram
-)
-
-type FuncMetadata = transpilers.FuncMetadata
-
-type ImportMetadata = transpilers.ImportMetadata
-
 func LoadImports(
-	importPaths []string, dir string,
-) (map[string]ImportMetadata, error) {
+	importDecls []ImportDeclNode, dir string,
+) (map[string]transpilers.ImportMetadata, error) {
+	var importPaths []string
+	for _, decl := range importDecls {
+		for _, spec := range decl.Specs {
+			importPaths = append(importPaths, spec.Path)
+		}
+	}
+
 	pkgMap, err := loadPackages(importPaths, dir)
 	if err != nil {
 		return nil, err
 	}
 
-	result := make(map[string]ImportMetadata)
+	result := make(map[string]transpilers.ImportMetadata)
 	for _, importPath := range importPaths {
 		if importPath == "github.com/RainingComputers/deepslate/pkg" {
 			return nil, &ImportError{
@@ -77,9 +73,47 @@ func LoadImports(
 	if err != nil {
 		return nil, err
 	}
+
+	if err := collectProgramFuncs(dir, dotMeta.Funcs); err != nil {
+		return nil, err
+	}
+
 	result[""] = dotMeta
 
 	return result, nil
+}
+
+func collectProgramFuncs(dir string, meta map[string]transpilers.FuncMetadata) error {
+	matches, err := filepath.Glob(filepath.Join(dir, "*.ds.go"))
+	if err != nil {
+		return err
+	}
+
+	for _, path := range matches {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+
+		source := string(content)
+		tokens := Tokenize(source)
+
+		ast, err := Parse(tokens, source)
+		if err != nil {
+			return err
+		}
+
+		sigs, err := Signatures(*ast)
+		if err != nil {
+			return err
+		}
+
+		for _, sig := range sigs {
+			meta[sig.ImplName] = sig
+		}
+	}
+
+	return nil
 }
 
 func loadPackages(
@@ -123,9 +157,9 @@ func packageName(importPath string) string {
 func importMetadata(
 	importPath string,
 	pkg *packages.Package,
-) (ImportMetadata, error) {
+) (transpilers.ImportMetadata, error) {
 	if len(pkg.Errors) > 0 {
-		return ImportMetadata{}, &ImportError{
+		return transpilers.ImportMetadata{}, &ImportError{
 			Message: fmt.Sprintf(
 				"errors loading package %s: %v", importPath, pkg.Errors[0],
 			),
@@ -133,7 +167,7 @@ func importMetadata(
 	}
 
 	if pkg.Types == nil || pkg.TypesInfo == nil || pkg.Syntax == nil {
-		return ImportMetadata{}, &ImportError{
+		return transpilers.ImportMetadata{}, &ImportError{
 			Message: fmt.Sprintf(
 				"type and syntax information not available for package %s", importPath,
 			),
@@ -144,26 +178,25 @@ func importMetadata(
 
 	funcs, err := collectDirectives(pkg)
 	if err != nil {
-		return ImportMetadata{}, err
+		return transpilers.ImportMetadata{}, err
 	}
 
-	funcMeta := make(map[string]FuncMetadata)
+	funcMeta := make(map[string]transpilers.FuncMetadata)
 
 	collectPureFuncs(funcs, funcMeta)
 	collectImpureFuncs(funcs, funcMeta)
 	collectBlockFuncs(scope, funcs, funcMeta)
-	collectProgramFuncs(scope, funcs, funcMeta)
 
-	return ImportMetadata{Funcs: funcMeta}, nil
+	return transpilers.ImportMetadata{Funcs: funcMeta}, nil
 }
 
 func collectPureFuncs(
 	funcs map[string]map[string]annotatedFunc,
-	meta map[string]FuncMetadata,
+	meta map[string]transpilers.FuncMetadata,
 ) {
 	for name, annotated := range funcs["pure"] {
 		sig := annotated.fn.Type().(*types.Signature)
-		funcName, funcMeta := nonBlockFuncMetadata(name, sig, FuncTypePure)
+		funcName, funcMeta := nonBlockFuncMetadata(name, sig, transpilers.FuncTypePure)
 
 		meta[funcName] = funcMeta
 	}
@@ -171,11 +204,11 @@ func collectPureFuncs(
 
 func collectImpureFuncs(
 	funcs map[string]map[string]annotatedFunc,
-	meta map[string]FuncMetadata,
+	meta map[string]transpilers.FuncMetadata,
 ) {
 	for name, annotated := range funcs["impure"] {
 		sig := annotated.fn.Type().(*types.Signature)
-		funcName, funcMeta := nonBlockFuncMetadata(name, sig, FuncTypeImpure)
+		funcName, funcMeta := nonBlockFuncMetadata(name, sig, transpilers.FuncTypeImpure)
 
 		meta[funcName] = funcMeta
 	}
@@ -184,14 +217,14 @@ func collectImpureFuncs(
 func collectBlockFuncs(
 	scope *types.Scope,
 	funcs map[string]map[string]annotatedFunc,
-	meta map[string]FuncMetadata,
+	meta map[string]transpilers.FuncMetadata,
 ) {
 	for stubName, annotated := range funcs["block"] {
 		implName := annotated.arg
 
 		implObj := scope.Lookup(implName)
 		if implObj == nil {
-			meta[stubName] = FuncMetadata{Err: fmt.Sprintf(
+			meta[stubName] = transpilers.FuncMetadata{Err: fmt.Sprintf(
 				"impl function %s not found", implName,
 			)}
 			continue
@@ -199,7 +232,7 @@ func collectBlockFuncs(
 
 		implFunc, ok := implObj.(*types.Func)
 		if !ok {
-			meta[stubName] = FuncMetadata{Err: fmt.Sprintf(
+			meta[stubName] = transpilers.FuncMetadata{Err: fmt.Sprintf(
 				"%s is not a function", implName,
 			)}
 			continue
@@ -213,39 +246,17 @@ func collectBlockFuncs(
 	}
 }
 
-func collectProgramFuncs(
-	scope *types.Scope,
-	funcs map[string]map[string]annotatedFunc,
-	meta map[string]FuncMetadata,
-) {
-	for _, name := range scope.Names() {
-		obj := scope.Lookup(name)
-		fn, ok := obj.(*types.Func)
-		if !ok {
-			continue
-		}
-
-		if hasDirective(name, funcs) {
-			continue
-		}
-
-		sig := fn.Type().(*types.Signature)
-		funcName, funcMeta := nonBlockFuncMetadata(name, sig, FuncTypeProgram)
-		meta[funcName] = funcMeta
-	}
-}
-
 func nonBlockFuncMetadata(
 	name string,
 	sig *types.Signature,
-	funcType FuncType,
-) (string, FuncMetadata) {
+	funcType transpilers.FuncType,
+) (string, transpilers.FuncMetadata) {
 	args, ret, argNames, typeArg, errMsg := dupherFuncType(name, sig)
 	if errMsg != "" {
-		return name, FuncMetadata{Err: errMsg}
+		return name, transpilers.FuncMetadata{Err: errMsg}
 	}
 
-	return name, FuncMetadata{
+	return name, transpilers.FuncMetadata{
 		Args:     args,
 		ArgNames: argNames,
 		Ret:      ret,
@@ -261,12 +272,12 @@ func blockFuncMetadata(
 	implName string,
 	implFunc *types.Func,
 	funcs map[string]map[string]annotatedFunc,
-) (string, FuncMetadata) {
+) (string, transpilers.FuncMetadata) {
 	stubSig := stubFunc.Type().(*types.Signature)
 	implSig := implFunc.Type().(*types.Signature)
 
 	if hasDirective(implName, funcs) {
-		return stubName, FuncMetadata{Err: fmt.Sprintf(
+		return stubName, transpilers.FuncMetadata{Err: fmt.Sprintf(
 			"impl function %s must not have a deepslate pragma",
 			implName,
 		)}
@@ -276,39 +287,39 @@ func blockFuncMetadata(
 		stubName, stubSig,
 	)
 	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
+		return stubName, transpilers.FuncMetadata{Err: errMsg}
 	}
 
 	ctxType, errMsg := contextArg(implName, implSig)
 	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
+		return stubName, transpilers.FuncMetadata{Err: errMsg}
 	}
 
 	errMsg = blockFuncTypeParams(
 		stubName, implName, stubSig, implSig,
 	)
 	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
+		return stubName, transpilers.FuncMetadata{Err: errMsg}
 	}
 
 	errMsg = blockFuncParams(
 		stubName, implName, stubSig, implSig, ctxType, ret,
 	)
 	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
+		return stubName, transpilers.FuncMetadata{Err: errMsg}
 	}
 
 	errMsg = blockFuncReturn(implName, implSig)
 	if errMsg != "" {
-		return stubName, FuncMetadata{Err: errMsg}
+		return stubName, transpilers.FuncMetadata{Err: errMsg}
 	}
 
-	return stubName, FuncMetadata{
+	return stubName, transpilers.FuncMetadata{
 		Args:     args,
 		ArgNames: argNames,
 		Ret:      ret,
 		TypeArg:  typeArg,
-		FuncType: FuncTypeBlock,
+		FuncType: transpilers.FuncTypeBlock,
 		ImplName: implName,
 	}
 }
@@ -655,4 +666,46 @@ func fromPkg(type_ types.Type, nameFunc func(string) bool, pkgPaths []string) bo
 	}
 
 	return false
+}
+
+func contextFuncType(
+	ctx types.Type, param types.Type,
+) *types.Signature {
+	return types.NewSignatureType(
+		nil, nil, nil,
+		types.NewTuple(types.NewVar(0, nil, "", ctx)),
+		types.NewTuple(types.NewVar(0, nil, "", param)),
+		false,
+	)
+}
+
+func contextRetFuncType(
+	ctx types.Type, results *types.Tuple,
+) *types.Signature {
+	params := make([]*types.Var, results.Len()+1)
+
+	params[0] = types.NewVar(0, nil, "", ctx)
+	for i := 0; i < results.Len(); i++ {
+		params[i+1] = types.NewVar(0, nil, "", coerceErrorType(results.At(i).Type()))
+	}
+
+	return types.NewSignatureType(
+		nil, nil, nil,
+		types.NewTuple(params...),
+		nil,
+		false,
+	)
+}
+
+func coerceErrorType(type_ types.Type) types.Type {
+	named, ok := type_.(*types.Named)
+	if !ok {
+		return type_
+	}
+
+	if named.Obj().Pkg() == nil && named.Obj().Name() == "error" {
+		return types.NewPointer(types.Typ[types.String])
+	}
+
+	return type_
 }

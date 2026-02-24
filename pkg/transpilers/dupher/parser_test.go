@@ -750,6 +750,15 @@ default:
 				},
 			},
 		},
+		{
+			name:  "wait task group statement",
+			input: "wg.Wait()",
+			want: []dupher.StmtNode{
+				&dupher.WaitTaskGroupStmtNode{
+					Group: "wg",
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {

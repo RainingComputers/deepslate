@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
-	"github.com/RainingComputers/deepslate/pkg/transpilers/dupher/imports"
 )
 
 type transpileContext struct {
 	varTypes map[string]string
 	retType  string
 	stmts    []string
-	imports  map[string]imports.ImportMetadata
+	imports  map[string]transpilers.ImportMetadata
 }
 
 func Transpile(
@@ -21,7 +20,7 @@ func Transpile(
 ) (string, error) {
 	program := packageDecl(*node.PackageDecl)
 
-	importsMeta, err := imports.LoadImports(importPaths(node), dir)
+	importsMeta, err := LoadImports(node.Imports, dir)
 	if err != nil {
 		return "", &transpilers.TranspileError{
 			Message: err.Error(),
@@ -45,17 +44,6 @@ func Transpile(
 	return program, nil
 }
 
-func importPaths(node ProgramNode) []string {
-	var paths []string
-	for _, decl := range node.Imports {
-		for _, spec := range decl.Specs {
-			paths = append(paths, spec.Path)
-		}
-	}
-
-	return paths
-}
-
 func packageDecl(node PackageDeclNode) string {
 	return package_(node.Name)
 }
@@ -63,7 +51,7 @@ func packageDecl(node PackageDeclNode) string {
 func decl(
 	node DeclNode,
 	source string,
-	importsMeta map[string]imports.ImportMetadata,
+	importsMeta map[string]transpilers.ImportMetadata,
 ) (string, error) {
 	switch declNode := node.(type) {
 	case *FuncDeclNode:
@@ -79,7 +67,7 @@ func decl(
 func funcDecl(
 	node FuncDeclNode,
 	source string,
-	importsMeta map[string]imports.ImportMetadata,
+	importsMeta map[string]transpilers.ImportMetadata,
 ) (string, error) {
 	ctx := &transpileContext{
 		varTypes: make(map[string]string),
@@ -139,12 +127,22 @@ func type_(node TypeNode) (string, error) {
 			return "*string", nil
 		}
 
+		if typeNode.Name == "sync.WaitGroup" {
+			return "ds.WgRef", nil
+		}
+
+		if typeNode.Name == "sync.Mutex" {
+			return "ds.MutexRef", nil
+		}
+
 		return typeNode.Name, nil
 	case *ChanTypeNode:
-		return "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
+		elemType, err := type_(typeNode.Elem)
+		if err != nil {
+			return "", err
 		}
+
+		return fmt.Sprintf("ds.ChanRef[%s]", elemType), nil
 	case *SliceTypeNode:
 		elemType, err := type_(typeNode.Elem)
 		if err != nil {
@@ -253,10 +251,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *GoStmtNode:
 		return goStmt(ctx, *stmtNode)
 	case *SendStmtNode:
-		return &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return sendStmt(ctx, *stmtNode)
 	case *AssignStmtNode:
 		return assign(ctx, *stmtNode)
 	case *AssignTupleStmtNode:
@@ -279,25 +274,15 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *ReturnTupleStmtNode:
 		return returnTuple(ctx, *stmtNode)
 	case *AddTaskGroupStmtNode:
-		return &transpilers.TranspileError{
-			Message: "task groups not implemented",
-			Node:    node,
-		}
+		return addTaskGroupStmt(ctx, *stmtNode)
 	case *DoneTaskGroupStmtNode:
-		return &transpilers.TranspileError{
-			Message: "task groups not implemented",
-			Node:    node,
-		}
+		return doneTaskGroupStmt(ctx, *stmtNode)
+	case *WaitTaskGroupStmtNode:
+		return waitTaskGroupStmt(ctx, *stmtNode)
 	case *LockStmtNode:
-		return &transpilers.TranspileError{
-			Message: "locks not implemented",
-			Node:    node,
-		}
+		return lockStmt(ctx, *stmtNode)
 	case *UnlockStmtNode:
-		return &transpilers.TranspileError{
-			Message: "locks not implemented",
-			Node:    node,
-		}
+		return unlockStmt(ctx, *stmtNode)
 	default:
 		return &transpilers.TranspileError{
 			Message: "unexpected StmtNode type",
@@ -315,10 +300,56 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 	ctx.varTypes[node.Name] = varType
 
 	if node.Init == nil {
+		if isSyncWaitGroup(node.Type) {
+			ctx.stmts = append(
+				ctx.stmts,
+				waitGroupCreateWrap(node.Name, "0", node.Line),
+			)
+
+			return nil
+		}
+
+		if isSyncMutex(node.Type) {
+			ctx.stmts = append(
+				ctx.stmts,
+				mutexCreateWrap(node.Name, node.Line),
+			)
+
+			return nil
+		}
+
+		if _, ok := node.Type.(*ChanTypeNode); ok {
+			ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+			return nil
+		}
+
 		ctx.stmts = append(
 			ctx.stmts,
 			syncWrap(setVar(node.Name, zeroVal(varType)), node.Line),
 		)
+		return nil
+	}
+
+	if chanInit, ok := node.Init.(*ChanExprNode); ok {
+		initElemType, err := type_(chanInit.Type)
+		if err != nil {
+			return err
+		}
+
+		initChanType := fmt.Sprintf("ds.ChanRef[%s]", initElemType)
+
+		if notSameType(initChanType, varType) {
+			return &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"type %s on lhs does not match type %s on rhs",
+					varType,
+					initChanType,
+				),
+				Node: &node,
+			}
+		}
+
+		ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
 		return nil
 	}
 
@@ -360,6 +391,17 @@ func zeroVal(typ string) string {
 }
 
 func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) error {
+	if chanInit, ok := node.Init.(*ChanExprNode); ok {
+		elemType, err := type_(chanInit.Type)
+		if err != nil {
+			return err
+		}
+
+		ctx.varTypes[node.Name] = fmt.Sprintf("ds.ChanRef[%s]", elemType)
+		ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+		return nil
+	}
+
 	initNodeStr, initType, err := expr(ctx, node.Init)
 	if err != nil {
 		return err
@@ -829,17 +871,11 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *UnaryExprNode:
 		return unaryExpr(ctx, *exprNode)
 	case *ChanRecvNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return chanRecvExpr(ctx, *exprNode)
 	case *CallExprNode:
 		return callExpr(ctx, *exprNode)
 	case *ChanExprNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return chanExpr(ctx, *exprNode)
 	case *SliceLiteralNode:
 		return sliceLiteral(ctx, *exprNode)
 	case *MapLiteralNode:
@@ -1032,16 +1068,16 @@ func callExprMaybeTuple(
 	}
 
 	switch funcMeta.FuncType {
-	case imports.FuncTypeBlock:
+	case transpilers.FuncTypeBlock:
 		return callExprBlock(ctx, node, retTypes, funcNameStr, funcMeta)
 
-	case imports.FuncTypePure:
+	case transpilers.FuncTypePure:
 		return callExprPure(ctx, node, retTypes, funcNameStr, funcMeta)
 
-	case imports.FuncTypeImpure:
+	case transpilers.FuncTypeImpure:
 		return callExprImpure(ctx, node, retTypes, funcNameStr, funcMeta)
 
-	case imports.FuncTypeProgram:
+	case transpilers.FuncTypeProgram:
 		return nil, nil, &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"cannot call flow function %s directly, use the go keyword to spawn it",
@@ -1060,7 +1096,7 @@ func callExprMaybeTuple(
 
 func callExprFuncNameAndRetTypes(
 	node CallExprNode,
-	funcMeta imports.FuncMetadata,
+	funcMeta transpilers.FuncMetadata,
 ) ([]string, string, error) {
 	if node.TypeParam == nil {
 		if funcMeta.TypeArg != "" {
@@ -1102,7 +1138,7 @@ func callExprBlock(
 	node CallExprNode,
 	retTypes []string,
 	funcName string,
-	funcMeta imports.FuncMetadata,
+	funcMeta transpilers.FuncMetadata,
 ) ([]string, []string, error) {
 	args, retVarNames, err := argsListBlock(
 		ctx, node.Args, funcMeta.Args, node.Fun, node, retTypes,
@@ -1131,7 +1167,7 @@ func callExprImpure(
 	node CallExprNode,
 	retTypes []string,
 	funcName string,
-	funcMeta imports.FuncMetadata,
+	funcMeta transpilers.FuncMetadata,
 ) ([]string, []string, error) {
 	args, retVarNames, err := argsListImpure(
 		ctx, node.Args, funcMeta.Args, node.Fun, node, retTypes,
@@ -1161,7 +1197,7 @@ func callExprPure(
 	node CallExprNode,
 	retTypes []string,
 	funcName string,
-	funcMeta imports.FuncMetadata,
+	funcMeta transpilers.FuncMetadata,
 ) ([]string, []string, error) {
 	args, err := argsListPure(ctx, node.Args, funcMeta.Args, node.Fun, node)
 	if err != nil {
@@ -1287,6 +1323,7 @@ func argsListPure(
 
 func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	call := node.Call
+	funcName := trimSpecSuffix(call.Fun)
 
 	pkgMeta, ok := ctx.imports[call.Package]
 	if !ok {
@@ -1296,19 +1333,19 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 		}
 	}
 
-	funcMeta, ok := pkgMeta.Funcs[call.Fun]
+	funcMeta, ok := pkgMeta.Funcs[funcName]
 	if !ok {
 		return &transpilers.TranspileError{
-			Message: fmt.Sprintf("symbol %s not found", call.Fun),
+			Message: fmt.Sprintf("symbol %s not found", funcName),
 			Node:    &node,
 		}
 	}
 
-	if funcMeta.FuncType != imports.FuncTypeProgram {
+	if funcMeta.FuncType != transpilers.FuncTypeProgram {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"cannot spawn %s, only flow functions can be spawned with the go keyword",
-				call.Fun,
+				funcName,
 			),
 			Node: &node,
 		}
@@ -1317,7 +1354,7 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	if len(call.Args) != len(funcMeta.Args) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
-				"%s requires %d argument(s)", call.Fun, len(funcMeta.Args),
+				"%s requires %d argument(s)", funcName, len(funcMeta.Args),
 			),
 			Node: &node,
 		}
@@ -1334,7 +1371,7 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"%s argument %d expects type %s but got %s",
-					call.Fun, i+1, funcMeta.Args[i], argType,
+					funcName, i+1, funcMeta.Args[i], argType,
 				),
 				Node: &node,
 			}
@@ -1348,8 +1385,100 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	}
 
 	argsStr := strings.Join(entries, ", ")
-	ctx.stmts = append(ctx.stmts, subProgramWrap(call.Fun, argsStr, node.Line))
+	ctx.stmts = append(ctx.stmts, subProgramWrap(funcName, argsStr, node.Line))
 
+	return nil
+}
+
+func chanExpr(ctx *transpileContext, node ChanExprNode) (string, string, error) {
+	retVarName := retVar(node.Position, 0)
+
+	elemType, err := type_(node.Type)
+	if err != nil {
+		return "", "", err
+	}
+
+	chanType := fmt.Sprintf("ds.ChanRef[%s]", elemType)
+	ctx.stmts = append(ctx.stmts, chanCreateWrap(retVarName, node.Line))
+
+	return getVar(retVarName, chanType), chanType, nil
+}
+
+func chanRecvExpr(ctx *transpileContext, node ChanRecvNode) (string, string, error) {
+	chanType := ctx.varTypes[node.Chan]
+	elemType := chanElemType(chanType)
+	if elemType == "" {
+		elemType = "any"
+	}
+
+	retVarName := retVar(node.Position, 0)
+
+	ctx.stmts = append(
+		ctx.stmts,
+		recvWrap(node.Chan, chanType, elemType, retVarName, node.Line),
+	)
+
+	return getVar(retVarName, elemType), elemType, nil
+}
+
+func sendStmt(ctx *transpileContext, node SendStmtNode) error {
+	valueStr, valueType, err := expr(ctx, node.Value)
+	if err != nil {
+		return err
+	}
+
+	chanType := ctx.varTypes[node.Chan]
+	elemType := chanElemType(chanType)
+
+	if elemType != "" && notSameType(valueType, elemType) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"send type %s does not match channel element type %s",
+				valueType,
+				elemType,
+			),
+			Node: &node,
+		}
+	}
+
+	ctx.stmts = append(ctx.stmts, sendWrap(node.Chan, chanType, valueStr, node.Line))
+	return nil
+}
+
+func addTaskGroupStmt(ctx *transpileContext, node AddTaskGroupStmtNode) error {
+	taskStr, taskType, err := expr(ctx, node.Task)
+	if err != nil {
+		return err
+	}
+
+	if taskType != "int" {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("Add expects int argument but got %s", taskType),
+			Node:    &node,
+		}
+	}
+
+	ctx.stmts = append(ctx.stmts, waitGroupAddWrap(node.Group, taskStr, node.Line))
+	return nil
+}
+
+func doneTaskGroupStmt(ctx *transpileContext, node DoneTaskGroupStmtNode) error {
+	ctx.stmts = append(ctx.stmts, doneWrap(node.Group, node.Line))
+	return nil
+}
+
+func waitTaskGroupStmt(ctx *transpileContext, node WaitTaskGroupStmtNode) error {
+	ctx.stmts = append(ctx.stmts, waitWrap(node.Group, node.Line))
+	return nil
+}
+
+func lockStmt(ctx *transpileContext, node LockStmtNode) error {
+	ctx.stmts = append(ctx.stmts, acquireWrap(node.Ident, node.Line))
+	return nil
+}
+
+func unlockStmt(ctx *transpileContext, node UnlockStmtNode) error {
+	ctx.stmts = append(ctx.stmts, releaseWrap(node.Ident, node.Line))
 	return nil
 }
 
@@ -1454,8 +1583,25 @@ func mapLiteral(ctx *transpileContext, node MapLiteralNode) (string, string, err
 	return result, mapType, nil
 }
 
+func isChanRef(typ string) bool {
+	return strings.HasPrefix(typ, "ds.ChanRef[")
+}
+
+func chanElemType(typ string) string {
+	if isChanRef(typ) {
+		return typ[len("ds.ChanRef[") : len(typ)-1]
+	}
+
+	return ""
+}
+
 func notSameType(lhs, rhs string) bool {
 	if lhs == rhs || rhs == "any" || (lhs == "nil" && isNilable(rhs)) {
+		return false
+	}
+
+	if (lhs == "ds.ChanRef" && isChanRef(rhs)) ||
+		(rhs == "ds.ChanRef" && isChanRef(lhs)) {
 		return false
 	}
 
@@ -1466,4 +1612,18 @@ func isNilable(typ string) bool {
 	return typ == "*string" ||
 		strings.HasPrefix(typ, "[]") ||
 		strings.HasPrefix(typ, "map[")
+}
+
+func isSyncWaitGroup(node TypeNode) bool {
+	if basic, ok := node.(*BasicTypeNode); ok {
+		return basic.Name == "sync.WaitGroup"
+	}
+	return false
+}
+
+func isSyncMutex(node TypeNode) bool {
+	if basic, ok := node.(*BasicTypeNode); ok {
+		return basic.Name == "sync.Mutex"
+	}
+	return false
 }

@@ -1,4 +1,4 @@
-package imports
+package dupher
 
 type ImportError struct {
 	Message string

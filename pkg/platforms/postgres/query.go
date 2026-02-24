@@ -125,6 +125,11 @@ func updateAndFetchOneTxn[T any](
 	})
 }
 
+func updateWithTxn(pgTxn pgx.Tx, query string, args ...any) error {
+	_, err := pgTxn.Exec(context.Background(), query, args...)
+	return err
+}
+
 func updateAndFetchOneWithTxn[T any](
 	pgTxn pgx.Tx,
 	query string,

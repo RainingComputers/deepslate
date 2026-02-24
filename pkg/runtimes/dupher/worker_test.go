@@ -18,20 +18,16 @@ func TestWorker(t *testing.T) {
 
 import "github.com/RainingComputers/deepslate/prelude"
 
-func Counter() {
+func CounterSpec() {
 	var evenCount int = 0
 	var oddCount int = 0
 
 	for {
 		requestData, err := prelude.HttpListen("POST", "/numbers")
-		if err != nil {
-			return err
-		}
+		_ = err
 
 		numbers, err := prelude.JsonUnmarshal[[]int](requestData)
-		if err != nil {
-			return err
-		}
+		_ = err
 
 		for _, num := range numbers {
 			if num%2 == 0 {
@@ -107,13 +103,14 @@ import (
 	"time"
 )
 
-func SleepTest() {
+func SleepTestSpec() {
 	var counter int = 0
 	counter = 1
 	prelude.Sleep(1 * time.Second)
 	counter = 2
 	prelude.Sleep(1 * time.Second)
 	counter = 3
+	_ = counter
 }
 `},
 			steps: []workerTestStep{
@@ -167,7 +164,7 @@ func GetStatus(resp HealthResponse) string {
 
 import "github.com/RainingComputers/deepslate/prelude"
 
-func HttpRequestTest() {
+func HttpRequestTestSpec() {
 	var responseData []byte
 	var err error
 
@@ -237,7 +234,7 @@ func GetHealthStatus(url string) string {
 `,
 				"impurehttprequestflow.ds.go": `package main
 
-func ImpureHttpRequestTest() {
+func ImpureHttpRequestTestSpec() {
 	status := GetHealthStatus("http://localhost:18766/health")
 	_ = status
 }
@@ -290,7 +287,7 @@ func Noop() {
 `,
 				"impurevoidflow.ds.go": `package main
 
-func ImpureVoidTest() {
+func ImpureVoidTestSpec() {
 	var x int = 1
 	Noop()
 	x = 2
@@ -321,19 +318,17 @@ func ImpureVoidTest() {
 
 import "github.com/RainingComputers/deepslate/prelude"
 
-func ChildFlow() {
+func ChildFlowSpec() {
 	requestData, err := prelude.HttpListen("POST", "/child")
-	if err != nil {
-		return err
-	}
+	_ = err
 	_ = requestData
 }
 `,
 				"parent.ds.go": `package main
 
-func ParentFlow() {
+func ParentFlowSpec() {
 	var x int = 10
-	go ChildFlow()
+	go ChildFlowSpec()
 	_ = x
 }
 `,
@@ -353,6 +348,216 @@ func ParentFlow() {
 						wantStatus: 200,
 					},
 				},
+			},
+		},
+		{
+			name:     "waitgroup",
+			flowName: "WgParentFlow",
+			source: map[string]string{
+				"childwga.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+)
+
+func ChildWgFlowASpec(wg sync.WaitGroup) {
+	requestData, err := prelude.HttpListen("POST", "/child_wg_a")
+	_ = err
+	_ = requestData
+	wg.Done()
+}
+`,
+				"childwgb.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+)
+
+func ChildWgFlowBSpec(wg sync.WaitGroup) {
+	requestData, err := prelude.HttpListen("POST", "/child_wg_b")
+	_ = err
+	_ = requestData
+	wg.Done()
+}
+`,
+				"wgparent.ds.go": `package main
+
+import "sync"
+
+func WgParentFlowSpec() {
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go ChildWgFlowASpec(wg)
+	go ChildWgFlowBSpec(wg)
+	wg.Wait()
+	completed := 1
+	_ = completed
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 3 * time.Second},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/child_wg_a",
+						body:       "{}",
+						wantStatus: 200,
+					},
+				},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/child_wg_b",
+						body:       "{}",
+						wantStatus: 200,
+					},
+				},
+				{sleep: 3 * time.Second, wantVars: map[string]any{"completed": 1}},
+			},
+		},
+		{
+			name:     "channel",
+			flowName: "ChanParentFlow",
+			source: map[string]string{
+				"chanutils.go": `package main
+
+import "fmt"
+
+//deepslate:impure
+func FormatRoute(value int) string {
+	return fmt.Sprintf("/get/%d", value)
+}
+`,
+				"childchan.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+)
+
+func ChildChanFlowSpec(ch chan int, wg sync.WaitGroup) {
+	value := (<-ch)
+	route := FormatRoute(value)
+	requestData, err := prelude.HttpListen("GET", route)
+	_ = err
+	_ = requestData
+	wg.Done()
+}
+`,
+				"chanparent.ds.go": `package main
+
+import "sync"
+
+func ChanParentFlowSpec() {
+	ch := make(chan int)
+	ch <- 1
+	ch <- 2
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go ChildChanFlowSpec(ch, wg)
+	go ChildChanFlowSpec(ch, wg)
+	wg.Wait()
+	completed := 1
+	_ = completed
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 3 * time.Second},
+				{
+					request: &httpRequest{
+						method:     "GET",
+						path:       "/get/1",
+						body:       "",
+						wantStatus: 200,
+					},
+				},
+				{
+					request: &httpRequest{
+						method:     "GET",
+						path:       "/get/2",
+						body:       "",
+						wantStatus: 200,
+					},
+				},
+				{sleep: 3 * time.Second, wantVars: map[string]any{"completed": 1}},
+			},
+		},
+		{
+			name:     "mutex",
+			flowName: "MutexParentFlow",
+			source: map[string]string{
+				"childmutexa.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+)
+
+func ChildMutexFlowASpec(mu sync.Mutex, ch chan int) {
+	mu.Lock()
+	requestData, err := prelude.HttpListen("POST", "/mutex_child_a")
+	_ = err
+	_ = requestData
+	ch <- 1
+	mu.Unlock()
+}
+`,
+				"childmutexb.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+)
+
+func ChildMutexFlowBSpec(mu sync.Mutex, ch chan int) {
+	mu.Lock()
+	requestData, err := prelude.HttpListen("POST", "/mutex_child_b")
+	_ = err
+	_ = requestData
+	ch <- 1
+	mu.Unlock()
+}
+`,
+				"mutexparent.ds.go": `package main
+
+import "sync"
+
+func MutexParentFlowSpec() {
+	var mu sync.Mutex
+	ch := make(chan int)
+	go ChildMutexFlowASpec(mu, ch)
+	go ChildMutexFlowBSpec(mu, ch)
+	r1 := (<-ch)
+	r2 := (<-ch)
+	_ = r1
+	_ = r2
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 3 * time.Second},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/mutex_child_a",
+						body:       "{}",
+						wantStatus: 200,
+					},
+				},
+				{sleep: 3 * time.Second},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/mutex_child_b",
+						body:       "{}",
+						wantStatus: 200,
+					},
+				},
+				{sleep: 3 * time.Second, wantVars: map[string]any{"r1": 1, "r2": 1}},
 			},
 		},
 	}

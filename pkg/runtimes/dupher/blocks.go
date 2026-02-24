@@ -2,9 +2,13 @@ package runtime
 
 import (
 	"github.com/RainingComputers/deepslate/pkg/platforms"
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 type Context = platforms.Context
+type ChanRef[T any] = string
+type WgRef = string
+type MutexRef = string
 
 func GetVar[T any](c Context, name string) T {
 	return platforms.GetVar[T](c, name)
@@ -135,6 +139,154 @@ func SubProgram(
 				Name:    program + "-" + id,
 				Args:    serArgs,
 			}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Chan(line int, ret func(Context, string)) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			id := ctx.GenKey()
+			ret(ctx, id)
+
+			return platforms.ChannelCreateEvent{Id: id}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			data, err := msgpack.Marshal(value(ctx))
+			if err != nil {
+				return nil, err
+			}
+
+			return platforms.ChannelSendEvent{
+				Id:    id(ctx),
+				Value: data,
+			}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Recv[T any](line int, id func(Context) string, ret func(Context, T)) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.ChannelRecvEvent{Id: id(ctx)}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			recvNotify, ok := notify.(platforms.ChannelRecvEventNotify)
+			if ok {
+				var v T
+				if err := msgpack.Unmarshal(recvNotify.Value, &v); err != nil {
+					return err
+				}
+
+				ret(ctx, v)
+			}
+			return nil
+		},
+	)
+}
+
+func WaitGroup(
+	line int, value func(Context) int,
+	ret func(Context, string),
+) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			id := ctx.GenKey()
+			ret(ctx, id)
+
+			return platforms.WaitGroupCreateEvent{
+				Id:    id,
+				Value: value(ctx),
+			}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func WaitGroupAdd(
+	line int, id func(Context) string,
+	value func(Context) int,
+) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.WaitGroupAddEvent{
+				Id:    id(ctx),
+				Value: value(ctx),
+			}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Done(line int, id func(Context) string) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.WaitGroupDoneEvent{Id: id(ctx)}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Wait(line int, id func(Context) string) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.WaitGroupWaitEvent{Id: id(ctx)}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Mutex(line int, ret func(Context, string)) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			id := ctx.GenKey()
+			ret(ctx, id)
+
+			return platforms.MutexCreateEvent{Id: id}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Acquire(line int, id func(Context) string) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.MutexAcquireEvent{Id: id(ctx)}, nil
+		},
+		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Release(line int, id func(Context) string) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.MutexReleaseEvent{Id: id(ctx)}, nil
 		},
 		func(ctx Context, _ platforms.EventNotify) error {
 			return nil

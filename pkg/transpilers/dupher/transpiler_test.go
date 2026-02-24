@@ -683,6 +683,65 @@ func VoidReturn() ds.ProgramBlock {
 }
 `,
 		},
+		{
+			name: "channel operations",
+			input: `package main
+
+func ChanOps() {
+	ch := make(chan int)
+	ch <- 42
+	x := (<-ch)
+	_ = x
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func ChanOps() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Chan(4, func(ctx ds.Context, id string) { ctx.SetVar("ch", id) }),
+		ds.Send(5, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }, func(ctx ds.Context) any { return 42 }),
+		ds.Recv[int](6, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }, func(ctx ds.Context, v int) { ctx.SetVar("__return_21_0__", v) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (ds.GetVar[int](ctx, "__return_21_0__"))) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
+	), <input>, "ChanOps")
+}
+`,
+		},
+		{
+			name: "waitgroup and mutex operations",
+			input: `package main
+
+import "sync"
+
+func WaitGroupMutexOps() {
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	wg.Add(1)
+	wg.Done()
+	wg.Wait()
+	mu.Lock()
+	mu.Unlock()
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func WaitGroupMutexOps() ds.ProgramBlock {
+	return ds.Program(ds.Body(5,
+		ds.WaitGroup(6, func(ctx ds.Context) int { return 0 }, func(ctx ds.Context, id string) { ctx.SetVar("wg", id) }),
+		ds.MutexCreate(7, func(ctx ds.Context, id string) { ctx.SetVar("mu", id) }),
+		ds.WaitGroupAdd(8, func(ctx ds.Context) string { return ds.GetVar[ds.WgRef](ctx, "wg") }, func(ctx ds.Context) int { return 1 }),
+		ds.Done(9, func(ctx ds.Context) string { return ds.GetVar[ds.WgRef](ctx, "wg") }),
+		ds.Wait(10, func(ctx ds.Context) string { return ds.GetVar[ds.WgRef](ctx, "wg") }),
+		ds.Acquire(11, func(ctx ds.Context) string { return ds.GetVar[ds.MutexRef](ctx, "mu") }),
+		ds.Release(12, func(ctx ds.Context) string { return ds.GetVar[ds.MutexRef](ctx, "mu") }),
+	), <input>, "WaitGroupMutexOps")
+}
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)
@@ -690,25 +749,6 @@ func VoidReturn() ds.ProgramBlock {
 
 func TestTranspileErrors(t *testing.T) {
 	tests := []transpileErrorTestCase{
-		{
-			name: "channels not implemented - ChanTypeNode",
-			input: `package main
-func ChanType() {
-	var ch chan int
-}
-`,
-			expectedError: "channels not implemented",
-		},
-		{
-			name: "channels not implemented - SendStmtNode",
-			input: `package main
-func ChanSend() {
-	var ch chan int
-	ch <- 42
-}
-`,
-			expectedError: "channels not implemented",
-		},
 		{
 			name: "channels not implemented - SelectStmtNode",
 			input: `package main
@@ -797,17 +837,6 @@ func RangeNonSlice() {
 			expectedError: "type int cannot be used for range",
 		},
 		{
-			name: "channels not implemented - ChanRecvNode",
-			input: `package main
-func ChanRecv() {
-	var ch chan int
-	x := <-ch
-	_ = x
-}
-`,
-			expectedError: "channels not implemented",
-		},
-		{
 			name: "symbol does not exist",
 			input: `package main
 func SymbolNotExist() {
@@ -870,16 +899,6 @@ func SymbolNotFound() {
 }
 `,
 			expectedError: "symbol not found",
-		},
-		{
-			name: "channels not implemented - ChanExprNode",
-			input: `package main
-func MakeChan() {
-	ch := make(chan int)
-	_ = ch
-}
-`,
-			expectedError: "channels not implemented",
 		},
 		{
 			name: "map literal key type mismatch",

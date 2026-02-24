@@ -403,6 +403,18 @@ func (u UnlockStmtNode) Loc() (int, int, int) {
 }
 func (u UnlockStmtNode) stmtNode() {}
 
+type WaitTaskGroupStmtNode struct {
+	Group    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (w WaitTaskGroupStmtNode) Loc() (int, int, int) {
+	return w.Position, w.Line, w.Col
+}
+func (w WaitTaskGroupStmtNode) stmtNode() {}
+
 type RangeClauseNode struct {
 	Key      string
 	Value    *string

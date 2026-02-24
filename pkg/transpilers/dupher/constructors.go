@@ -95,11 +95,17 @@ func package_(name string) string {
 	return fmt.Sprintf("package %s\n", name)
 }
 
+var builtins = map[string]bool{"sync": true}
+
 func dupherImport(imports []ImportDeclNode) string {
 	result := "import (\n\tds \"github.com/RainingComputers/deepslate/pkg\"\n"
 
 	for _, importDecl := range imports {
 		for _, spec := range importDecl.Specs {
+			if builtins[spec.Path] {
+				continue
+			}
+
 			result += fmt.Sprintf("\t\"%s\"\n", spec.Path)
 		}
 	}
@@ -119,7 +125,8 @@ func genericFuncName(name string, typeParam string) string {
 
 func flowFunc(name, body, source string) string {
 	return fmt.Sprintf(
-		"func %s() ds.ProgramBlock {\n\treturn ds.Program(%s, %s, %s)\n}\n",
+		"func %s() ds.ProgramBlock {\n"+
+			"\treturn ds.Program(%s, %s, %s)\n}\n",
 		name,
 		body,
 		strconv.Quote(source),
@@ -253,5 +260,117 @@ func subProgramWrap(programName, args string, line int) string {
 		line,
 		strconv.Quote(programName),
 		args,
+	)
+}
+
+func chanCreateWrap(varName string, line int) string {
+	return fmt.Sprintf(
+		"ds.Chan(%d, func(ctx ds.Context, id string) { ctx.SetVar(\"%s\", id) })",
+		line,
+		varName,
+	)
+}
+
+func sendWrap(chanVar string, chanType string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.Send(%d, "+
+			"func(ctx ds.Context) string "+
+			"{ return ds.GetVar[%s](ctx, \"%s\") }, "+
+			"func(ctx ds.Context) any "+
+			"{ return %s })",
+		line,
+		chanType,
+		chanVar,
+		valueExpr,
+	)
+}
+
+func recvWrap(
+	chanVar string,
+	chanType string,
+	elemType string,
+	retVarName string,
+	line int,
+) string {
+	return fmt.Sprintf(
+		"ds.Recv[%s](%d, "+
+			"func(ctx ds.Context) string "+
+			"{ return ds.GetVar[%s](ctx, \"%s\") }, "+
+			"func(ctx ds.Context, v %s) "+
+			"{ ctx.SetVar(\"%s\", v) })",
+		elemType,
+		line,
+		chanType,
+		chanVar,
+		elemType,
+		retVarName,
+	)
+}
+
+func waitGroupCreateWrap(varName string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.WaitGroup(%d, func(ctx ds.Context) int { return %s }, "+
+			"func(ctx ds.Context, id string) { ctx.SetVar(\"%s\", id) })",
+		line,
+		valueExpr,
+		varName,
+	)
+}
+
+func waitGroupAddWrap(groupVar string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.WaitGroupAdd(%d, "+
+			"func(ctx ds.Context) string "+
+			"{ return ds.GetVar[ds.WgRef](ctx, \"%s\") }, "+
+			"func(ctx ds.Context) int { return %s })",
+		line,
+		groupVar,
+		valueExpr,
+	)
+}
+
+func doneWrap(groupVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.Done(%d, func(ctx ds.Context) string "+
+			"{ return ds.GetVar[ds.WgRef](ctx, \"%s\") })",
+		line,
+		groupVar,
+	)
+}
+
+func waitWrap(groupVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.Wait(%d, func(ctx ds.Context) string "+
+			"{ return ds.GetVar[ds.WgRef](ctx, \"%s\") })",
+		line,
+		groupVar,
+	)
+}
+
+func mutexCreateWrap(varName string, line int) string {
+	return fmt.Sprintf(
+		"ds.MutexCreate(%d, "+
+			"func(ctx ds.Context, id string) "+
+			"{ ctx.SetVar(\"%s\", id) })",
+		line,
+		varName,
+	)
+}
+
+func acquireWrap(identVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.Acquire(%d, func(ctx ds.Context) string "+
+			"{ return ds.GetVar[ds.MutexRef](ctx, \"%s\") })",
+		line,
+		identVar,
+	)
+}
+
+func releaseWrap(identVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.Release(%d, func(ctx ds.Context) string "+
+			"{ return ds.GetVar[ds.MutexRef](ctx, \"%s\") })",
+		line,
+		identVar,
 	)
 }

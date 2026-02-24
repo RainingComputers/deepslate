@@ -437,6 +437,16 @@ func (p *Postgres) Listen(
 		go checkpoints(p, platformCh, shutdownCtx)
 		go requests(p, platformCh, shutdownCtx)
 		go spawns(p, platformCh, shutdownCtx, spawnChildFn)
+		go channelCreates(p, platformCh, shutdownCtx)
+		go channelSends(p, platformCh, shutdownCtx)
+		go channelRecvs(p, platformCh, shutdownCtx)
+		go waitGroupCreates(p, platformCh, shutdownCtx)
+		go waitGroupAdds(p, platformCh, shutdownCtx)
+		go waitGroupDones(p, platformCh, shutdownCtx)
+		go waitGroupWaits(p, platformCh, shutdownCtx)
+		go mutexCreates(p, platformCh, shutdownCtx)
+		go mutexAcquires(p, platformCh, shutdownCtx)
+		go mutexReleases(p, platformCh, shutdownCtx)
 		go tracer(p, shutdownCtx)
 	}
 
@@ -905,6 +915,850 @@ func spawns(
 	)
 }
 
+func channelCreates(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type channelCreateRow struct {
+		isolate
+		ChannelID string `db:"channel_id"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"channelCreates", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"ChannelCreateEvent"}]'
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program,
+				context
+		)
+		SELECT locked.id, event_match.idx,
+			event_match.channel_id, locked.pc,
+			locked.line, locked.tick, locked.program,
+			locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS channel_id
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'ChannelCreateEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row channelCreateRow, m notifyMatch) platforms.EventNotify {
+			return platforms.ChannelCreateEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.ChannelID,
+			}
+		},
+
+		func(row channelCreateRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				INSERT INTO channels (id) VALUES ($1)
+				ON CONFLICT (id) DO NOTHING
+			`, row.ChannelID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to create channel: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func waitGroupCreates(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type waitGroupCreateRow struct {
+		isolate
+		WaitGroupID  string `db:"wg_id"`
+		WaitGroupVal int    `db:"wg_value"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"waitGroupCreates", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"WaitGroupCreateEvent"}]'
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program,
+				context
+		)
+		SELECT locked.id, event_match.idx,
+			event_match.wg_id, event_match.wg_value,
+			locked.pc, locked.line, locked.tick,
+			locked.program, locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS wg_id,
+				COALESCE((e.elem->>'value')::INT, 0) AS wg_value
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'WaitGroupCreateEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row waitGroupCreateRow, m notifyMatch) platforms.EventNotify {
+			return platforms.WaitGroupCreateEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.WaitGroupID,
+			}
+		},
+
+		func(row waitGroupCreateRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				INSERT INTO wait_groups (id, value) VALUES ($1, $2)
+				ON CONFLICT (id) DO NOTHING
+			`, row.WaitGroupID, row.WaitGroupVal)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to create wait group: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func mutexCreates(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type mutexCreateRow struct {
+		isolate
+		MutexID string `db:"mutex_id"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"mutexCreates", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"MutexCreateEvent"}]'
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program,
+				context
+		)
+		SELECT locked.id, event_match.idx,
+			event_match.mutex_id, locked.pc,
+			locked.line, locked.tick, locked.program,
+			locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS mutex_id
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'MutexCreateEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row mutexCreateRow, m notifyMatch) platforms.EventNotify {
+			return platforms.MutexCreateEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.MutexID,
+			}
+		},
+
+		func(row mutexCreateRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				INSERT INTO mutexes (id, value) VALUES ($1, false)
+				ON CONFLICT (id) DO NOTHING
+			`, row.MutexID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to create mutex: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func channelSends(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type channelSendRow struct {
+		isolate
+		ChannelID string `db:"channel_id"`
+		SendValue []byte `db:"send_value"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"channelSends", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'ChannelSendEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS channel_id,
+				decode(e.elem->>'val_bytes', 'base64') AS send_value,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'ChannelSendEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id FROM channels s
+			JOIN event_match em ON s.id = em.channel_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.channel_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row channelSendRow, m notifyMatch) platforms.EventNotify {
+			return platforms.ChannelSendEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.ChannelID,
+			}
+		},
+
+		func(row channelSendRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				UPDATE channels
+				SET buffer = array_prepend($2, buffer)
+				WHERE id = $1
+			`, row.ChannelID, row.SendValue)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to send to channel: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func channelRecvs(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type channelRecvRow struct {
+		isolate
+		ChannelID string `db:"channel_id"`
+		RecvValue []byte `db:"recv_value"`
+		HasData   bool   `db:"has_data"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"channelRecvs", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'ChannelRecvEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS channel_id,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'ChannelRecvEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id,
+				s.buffer[array_length(s.buffer, 1)] AS recv_value,
+				COALESCE(array_length(s.buffer, 1) > 0, false) AS has_data
+			FROM channels s
+			JOIN event_match em ON s.id = em.channel_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.id, event_match.idx,
+			event_match.channel_id, sync_row.recv_value,
+			sync_row.has_data,
+			event_match.pc, event_match.line, event_match.tick,
+			event_match.program, event_match.context
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.channel_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row channelRecvRow, m notifyMatch) platforms.EventNotify {
+			if !row.HasData {
+				return nil
+			}
+
+			return platforms.ChannelRecvEventNotify{
+				Targ:  m.target,
+				Idx:   m.index,
+				Id:    row.ChannelID,
+				Value: row.RecvValue,
+			}
+		},
+
+		func(row channelRecvRow, pgTxn pgx.Tx) error {
+			if pgTxn == nil {
+				return unlockIsolate(p.pool, row.inner().ID)
+			}
+
+			err := updateWithTxn(pgTxn, `
+				UPDATE channels
+				SET buffer = buffer[1:array_length(buffer, 1)-1]
+				WHERE id = $1
+			`, row.ChannelID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to recv from channel: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func waitGroupAdds(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type waitGroupAddRow struct {
+		isolate
+		WaitGroupID string `db:"wg_id"`
+		AddValue    int    `db:"add_value"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"waitGroupAdds", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'WaitGroupAddEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS wg_id,
+				COALESCE((e.elem->>'value')::INT, 0) AS add_value,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'WaitGroupAddEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id FROM wait_groups s
+			JOIN event_match em ON s.id = em.wg_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.wg_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row waitGroupAddRow, m notifyMatch) platforms.EventNotify {
+			return platforms.WaitGroupAddEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.WaitGroupID,
+			}
+		},
+
+		func(row waitGroupAddRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				UPDATE wait_groups
+				SET value = value + $2
+				WHERE id = $1
+			`, row.WaitGroupID, row.AddValue)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to add to wait group: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func waitGroupDones(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type waitGroupDoneRow struct {
+		isolate
+		WaitGroupID string `db:"wg_id"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"waitGroupDones", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'WaitGroupDoneEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS wg_id,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'WaitGroupDoneEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id FROM wait_groups s
+			JOIN event_match em ON s.id = em.wg_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.wg_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row waitGroupDoneRow, m notifyMatch) platforms.EventNotify {
+			return platforms.WaitGroupDoneEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.WaitGroupID,
+			}
+		},
+
+		func(row waitGroupDoneRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				UPDATE wait_groups
+				SET value = value - 1
+				WHERE id = $1
+			`, row.WaitGroupID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to done wait group: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func waitGroupWaits(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type waitGroupWaitRow struct {
+		isolate
+		WaitGroupID string `db:"wg_id"`
+		WgValue     int    `db:"wg_value"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"waitGroupWaits", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'WaitGroupWaitEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS wg_id,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'WaitGroupWaitEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id, s.value AS wg_value
+			FROM wait_groups s
+			JOIN event_match em ON s.id = em.wg_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*, sync_row.wg_value
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.wg_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row waitGroupWaitRow, m notifyMatch) platforms.EventNotify {
+			if row.WgValue != 0 {
+				return nil
+			}
+
+			return platforms.WaitGroupWaitEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.WaitGroupID,
+			}
+		},
+
+		func(row waitGroupWaitRow, pgTxn pgx.Tx) error {
+			if pgTxn == nil {
+				return unlockIsolate(p.pool, row.inner().ID)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func mutexAcquires(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type mutexAcquireRow struct {
+		isolate
+		MutexID    string `db:"mutex_id"`
+		MutexValue bool   `db:"mutex_value"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"mutexAcquires", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'MutexAcquireEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS mutex_id,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'MutexAcquireEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id, s.value AS mutex_value
+			FROM mutexes s
+			JOIN event_match em ON s.id = em.mutex_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*, sync_row.mutex_value
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.mutex_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row mutexAcquireRow, m notifyMatch) platforms.EventNotify {
+			if row.MutexValue {
+				return nil
+			}
+
+			return platforms.MutexAcquireEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.MutexID,
+			}
+		},
+
+		func(row mutexAcquireRow, pgTxn pgx.Tx) error {
+			if pgTxn == nil {
+				return unlockIsolate(p.pool, row.inner().ID)
+			}
+
+			err := updateWithTxn(pgTxn, `
+				UPDATE mutexes
+				SET value = true
+				WHERE id = $1 AND value = false
+			`, row.MutexID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to acquire mutex: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func mutexReleases(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type mutexReleaseRow struct {
+		isolate
+		MutexID string `db:"mutex_id"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"mutexReleases", `
+		WITH candidates AS (
+			SELECT DISTINCT ON (e.elem->>'id')
+				i.id, e.elem->>'id' AS sync_key
+			FROM isolates i,
+			LATERAL (
+				SELECT e.elem FROM jsonb_array_elements(i.events)
+					AS e(elem)
+				WHERE e.elem->>'type' = 'MutexReleaseEvent'
+				LIMIT 1
+			) e
+			WHERE i.status = 'awaiting' AND i.lock = -1
+			ORDER BY e.elem->>'id', i.id
+		),
+		locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT i.id FROM isolates i
+				JOIN candidates c ON i.id = c.id
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		),
+		event_match AS (
+			SELECT locked.id, (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS mutex_id,
+				locked.pc, locked.line, locked.tick,
+				locked.program, locked.context
+			FROM locked,
+			LATERAL (
+				SELECT e.idx, e.elem
+				FROM jsonb_array_elements(locked.events)
+					WITH ORDINALITY AS e(elem, idx)
+				WHERE e.elem->>'type' = 'MutexReleaseEvent'
+				ORDER BY e.idx
+				LIMIT 1
+			) e
+		),
+		sync_row AS (
+			SELECT s.id FROM mutexes s
+			JOIN event_match em ON s.id = em.mutex_id
+			FOR UPDATE OF s
+		)
+		SELECT event_match.*
+		FROM event_match
+		JOIN sync_row ON sync_row.id = event_match.mutex_id
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row mutexReleaseRow, m notifyMatch) platforms.EventNotify {
+			return platforms.MutexReleaseEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.MutexID,
+			}
+		},
+
+		func(row mutexReleaseRow, pgTxn pgx.Tx) error {
+			err := updateWithTxn(pgTxn, `
+				UPDATE mutexes
+				SET value = false
+				WHERE id = $1 AND value = true
+			`, row.MutexID)
+			if err != nil {
+				pgTxn.Rollback(context.Background())
+				return fmt.Errorf("unable to release mutex: %w", err)
+			}
+
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
 func makeRequest(
 	url string,
 	method string,
@@ -1038,6 +1892,15 @@ func pollHandler[T isolateInner](
 
 	event := effect(row, match)
 
+	if event == nil {
+		err = finalize(row, nil)
+		if err != nil {
+			log.Printf("worker: finalize (nil notify): %v", err)
+		}
+
+		return
+	}
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 
@@ -1083,6 +1946,11 @@ func pollHandler[T isolateInner](
 	}
 
 	wg.Wait()
+}
+
+func unlockIsolate(pool *pgxpool.Pool, id uint) error {
+	_, err := update(pool, "UPDATE isolates SET lock = -1 WHERE id = $1", id)
+	return err
 }
 
 func emitTrace(

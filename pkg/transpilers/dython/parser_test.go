@@ -413,7 +413,7 @@ func TestAsyncAwait(t *testing.T) {
 	stmtTests := []parseTestCase{
 		{
 			name:  "create task",
-			input: "asyncio.create_task(worker())",
+			input: "dpslio.create_task(worker())",
 			want: []dython.StmtNode{
 				&dython.CreateTaskStmtNode{
 					Call: dython.CallExprNode{Fun: "worker", Args: nil},
@@ -427,6 +427,33 @@ func TestAsyncAwait(t *testing.T) {
 				&dython.QueuePutStmtNode{
 					Queue: "q",
 					Value: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "5"},
+				},
+			},
+		},
+		{
+			name:  "done task group statement",
+			input: "await wg.done()",
+			want: []dython.StmtNode{
+				&dython.DoneTaskGroupStmtNode{
+					Group: "wg",
+				},
+			},
+		},
+		{
+			name:  "lock statement",
+			input: "await mu.acquire()",
+			want: []dython.StmtNode{
+				&dython.LockStmtNode{
+					Ident: "mu",
+				},
+			},
+		},
+		{
+			name:  "unlock statement",
+			input: "await mu.release()",
+			want: []dython.StmtNode{
+				&dython.UnlockStmtNode{
+					Ident: "mu",
 				},
 			},
 		},
@@ -459,7 +486,7 @@ func TestTaskGroup(t *testing.T) {
 		{
 			name: "task group statement",
 			input: `async def test():
-    async with TaskGroup() as tg:
+    async with dpslio.TaskGroup() as tg:
         x = 1`,
 			want: &dython.ProgramNode{
 				Decls: []dython.DeclNode{
@@ -527,14 +554,14 @@ func TestQueueOperations(t *testing.T) {
 	tests := []parseTestCase{
 		{
 			name:  "queue creation",
-			input: "asyncio.Queue[int]()",
+			input: "dpslio.Queue[int]()",
 			want: &dython.QueueExprNode{
 				Type: &dython.BasicTypeNode{Name: "int"},
 			},
 		},
 		{
 			name:  "queue creation with size",
-			input: "asyncio.Queue[str](10)",
+			input: "dpslio.Queue[str](10)",
 			want: &dython.QueueExprNode{
 				Type: &dython.BasicTypeNode{Name: "str"},
 				Size: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "10"},
@@ -549,7 +576,7 @@ func TestQueueOperations(t *testing.T) {
 		},
 		{
 			name:  "lock expression",
-			input: "asyncio.Lock()",
+			input: "dpslio.Lock()",
 			want:  &dython.LockExprNode{},
 		},
 	}
@@ -884,8 +911,8 @@ func TestTypes(t *testing.T) {
 			},
 		},
 		{
-			name: "asyncio queue type",
-			input: `async def foo() -> asyncio.Queue[int]:
+			name: "dpslio queue type",
+			input: `async def foo() -> dpslio.Queue[int]:
     x = 1`,
 			want: &dython.ProgramNode{
 				Decls: []dython.DeclNode{
@@ -910,8 +937,8 @@ func TestTypes(t *testing.T) {
 			},
 		},
 		{
-			name: "asyncio lock type",
-			input: `async def foo() -> asyncio.Lock:
+			name: "dpslio lock type",
+			input: `async def foo() -> dpslio.Lock:
     x = 1`,
 			want: &dython.ProgramNode{
 				Decls: []dython.DeclNode{
@@ -1185,16 +1212,16 @@ func TestParseErrors(t *testing.T) {
 			expectedError: "expected ']'",
 		},
 		{
-			name:  "asyncio queue type missing bracket",
-			input: "async def foo(x: asyncio.Queue):\n    x = 1",
+			name:  "dpslio queue type missing bracket",
+			input: "async def foo(x: dpslio.Queue):\n    x = 1",
 
 			expectedError: "expected '['",
 		},
 		{
-			name:  "unexpected asyncio",
-			input: "async def foo():\n    asyncio",
+			name:  "unexpected dpslio",
+			input: "async def foo():\n    dpslio",
 
-			expectedError: "unexpected asyncio",
+			expectedError: "unexpected dpslio",
 		},
 		{
 			name:  "for loop missing 'in'",
@@ -1246,7 +1273,7 @@ func TestParseErrors(t *testing.T) {
 		},
 		{
 			name:  "queue creation missing bracket",
-			input: "async def foo():\n    x = asyncio.Queue(int)",
+			input: "async def foo():\n    x = dpslio.Queue(int)",
 
 			expectedError: "expected '['",
 		},
@@ -1258,42 +1285,46 @@ func TestParseErrors(t *testing.T) {
 		},
 		{
 			name:          "lock missing open paren",
-			input:         "async def foo():\n    x = asyncio.Lock)",
+			input:         "async def foo():\n    x = dpslio.Lock)",
 			expectedError: "expected '('",
 		},
 		{
 			name:          "lock missing close paren",
-			input:         "async def foo():\n    x = asyncio.Lock(",
+			input:         "async def foo():\n    x = dpslio.Lock(",
 			expectedError: "expected ')'",
 		},
 		{
-			name:  "task group missing TaskGroup",
+			name:  "task group missing dpslio",
 			input: "async def foo():\n    async with () as tg:\n        x = 1",
 
-			expectedError: "expected 'TaskGroup'",
+			expectedError: "unexpected async",
 		},
 		{
-			name:  "task group missing open paren",
-			input: "async def foo():\n    async with TaskGroup) as tg:\n        x = 1",
-
+			name: "task group missing open paren",
+			input: "async def foo():\n" +
+				"    async with dpslio.TaskGroup) as tg:\n" +
+				"        x = 1",
 			expectedError: "expected '('",
 		},
 		{
-			name:  "task group missing close paren",
-			input: "async def foo():\n    async with TaskGroup( as tg:\n        x = 1",
-
+			name: "task group missing close paren",
+			input: "async def foo():\n" +
+				"    async with dpslio.TaskGroup( as tg:\n" +
+				"        x = 1",
 			expectedError: "expected ')'",
 		},
 		{
-			name:  "task group missing as",
-			input: "async def foo():\n    async with TaskGroup() tg:\n        x = 1",
-
+			name: "task group missing as",
+			input: "async def foo():\n" +
+				"    async with dpslio.TaskGroup() tg:\n" +
+				"        x = 1",
 			expectedError: "expected 'as'",
 		},
 		{
-			name:  "task group missing identifier",
-			input: "async def foo():\n    async with TaskGroup() as :\n        x = 1",
-
+			name: "task group missing identifier",
+			input: "async def foo():\n" +
+				"    async with dpslio.TaskGroup() as :\n" +
+				"        x = 1",
 			expectedError: "expected identifier",
 		},
 		{

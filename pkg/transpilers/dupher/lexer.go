@@ -229,6 +229,8 @@ func keywordTokenKind(text string) TokenKind {
 		return LOCK
 	case "Unlock":
 		return UNLOCK
+	case "Wait":
+		return WAIT
 	default:
 		return IDENT
 	}

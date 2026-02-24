@@ -2,6 +2,8 @@ from typing import Any, Callable
 from datetime import timedelta
 import msgspec
 
+from deepslate.constants import _STUB_MSG
+
 from deepslate.blocks import (
     AwaitBlock,
     SyncBlock,
@@ -56,9 +58,7 @@ def http_listen(
     method: str,
     url: str,
 ) -> bytes | DSError:
-    raise NotImplementedError(
-        "this is a stub function that is expected to be removed by the transpiler"
-    )
+    raise NotImplementedError(_STUB_MSG)
 
 
 def http_request_impl(
@@ -98,9 +98,7 @@ def http_request(
     headers: dict[str, str],
     data: bytes,
 ) -> bytes | DSError:
-    raise NotImplementedError(
-        "this is a stub function that is expected to be removed by the transpiler"
-    )
+    raise NotImplementedError(_STUB_MSG)
 
 
 def sleep_impl(
@@ -128,9 +126,7 @@ def sleep_impl(
 
 @block(sleep_impl)
 def sleep(duration: float) -> None:
-    raise NotImplementedError(
-        "this is a stub function that is expected to be removed by the transpiler"
-    )
+    raise NotImplementedError(_STUB_MSG)
 
 
 def json_marshal_impl(
@@ -151,9 +147,7 @@ def json_marshal_impl(
 
 @block(json_marshal_impl)
 def json_marshal(value: Any) -> bytes | DSError:
-    raise NotImplementedError(
-        "this is a stub function that is expected to be removed by the transpiler"
-    )
+    raise NotImplementedError(_STUB_MSG)
 
 
 def json_unmarshal_impl[T](
@@ -178,6 +172,4 @@ def json_unmarshal[T](
     serialized: bytes,
     tparam: type[T] = type(None),  # type: ignore[assignment]
 ) -> T | DSError:
-    raise NotImplementedError(
-        "this is a stub function that is expected to be removed by the transpiler"
-    )
+    raise NotImplementedError(_STUB_MSG)

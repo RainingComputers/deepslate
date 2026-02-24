@@ -269,7 +269,7 @@ async def child_flow():
         return request_data
 """,
                 "parent_flow.py": """\
-import asyncio
+from deepslate import dpslio
 from deepslate import flow
 from .child_flow import child_flow
 
@@ -277,7 +277,7 @@ from .child_flow import child_flow
 @flow
 async def parent_flow():
     x: int = 10
-    asyncio.create_task(child_flow())
+    dpslio.create_task(child_flow())
 """,
             },
             steps=[
@@ -293,11 +293,232 @@ async def parent_flow():
             ],
             want_traces=[],
         ),
+        WorkerTestCase(
+            name="waitgroup",
+            flow_name="wg_parent_flow",
+            source={
+                "child_wg_flow_a.py": """\
+from deepslate import dpslio
+from deepslate import flow, http_listen, DSError
+
+
+@flow
+async def child_wg_flow_a(wg: dpslio.TaskGroup):
+    request_data: bytes | DSError
+    request_data = http_listen("POST", "/child_wg_a")
+    if not isinstance(request_data, bytes):
+        return request_data
+    await wg.done()
+""",
+                "child_wg_flow_b.py": """\
+from deepslate import dpslio
+from deepslate import flow, http_listen, DSError
+
+
+@flow
+async def child_wg_flow_b(wg: dpslio.TaskGroup):
+    request_data: bytes | DSError
+    request_data = http_listen("POST", "/child_wg_b")
+    if not isinstance(request_data, bytes):
+        return request_data
+    await wg.done()
+""",
+                "wg_parent_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+from .child_wg_flow_a import child_wg_flow_a
+from .child_wg_flow_b import child_wg_flow_b
+
+
+@flow
+async def wg_parent_flow() -> None:
+    async with dpslio.TaskGroup() as tg:
+        tg.create_task(child_wg_flow_a(tg))
+        tg.create_task(child_wg_flow_b(tg))
+    completed: int = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"completed": None},
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/child_wg_a",
+                        body="{}",
+                        want_status=200,
+                    ),
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/child_wg_b",
+                        body="{}",
+                        want_status=200,
+                    ),
+                ),
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"completed": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="channel",
+            flow_name="chan_parent_flow",
+            source={
+                "helpers.py": """\
+from deepslate import impure
+
+
+@impure
+def format_route(value: int) -> str:
+    return f"/get/{value}"
+""",
+                "child_chan_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow, http_listen, DSError
+from .helpers import format_route
+
+
+@flow
+async def child_chan_flow(ch: dpslio.Queue[int], wg: dpslio.TaskGroup):
+    value: int = await ch.get()
+    route: str = format_route(value)
+    request_data: bytes | DSError
+    request_data = http_listen("GET", route)
+    if not isinstance(request_data, bytes):
+        return request_data
+    await wg.done()
+""",
+                "chan_parent_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+from .child_chan_flow import child_chan_flow
+
+
+@flow
+async def chan_parent_flow() -> None:
+    ch: dpslio.Queue[int] = dpslio.Queue[int]()
+    await ch.put(1)
+    await ch.put(2)
+    async with dpslio.TaskGroup() as tg:
+        tg.create_task(child_chan_flow(ch, tg))
+        tg.create_task(child_chan_flow(ch, tg))
+    completed: int = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="GET",
+                        path="/get/1",
+                        body="",
+                        want_status=200,
+                    ),
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="GET",
+                        path="/get/2",
+                        body="",
+                        want_status=200,
+                    ),
+                ),
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"completed": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="mutex",
+            flow_name="mutex_parent_flow",
+            source={
+                "child_mutex_flow_a.py": """\
+from deepslate import dpslio
+from deepslate import flow, http_listen, DSError
+
+
+@flow
+async def child_mutex_flow_a(mu: dpslio.Lock, ch: dpslio.Queue[int]):
+    await mu.acquire()
+    request_data: bytes | DSError
+    request_data = http_listen("POST", "/mutex_child_a")
+    if not isinstance(request_data, bytes):
+        return request_data
+    await ch.put(1)
+    await mu.release()
+""",
+                "child_mutex_flow_b.py": """\
+from deepslate import dpslio
+from deepslate import flow, http_listen, DSError
+
+
+@flow
+async def child_mutex_flow_b(mu: dpslio.Lock, ch: dpslio.Queue[int]):
+    await mu.acquire()
+    request_data: bytes | DSError
+    request_data = http_listen("POST", "/mutex_child_b")
+    if not isinstance(request_data, bytes):
+        return request_data
+    await ch.put(1)
+    await mu.release()
+""",
+                "mutex_parent_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+from .child_mutex_flow_a import child_mutex_flow_a
+from .child_mutex_flow_b import child_mutex_flow_b
+
+
+@flow
+async def mutex_parent_flow() -> None:
+    mu: dpslio.Lock = dpslio.Lock()
+    ch: dpslio.Queue[int] = dpslio.Queue[int]()
+    dpslio.create_task(child_mutex_flow_a(mu, ch))
+    dpslio.create_task(child_mutex_flow_b(mu, ch))
+    r1: int = await ch.get()
+    r2: int = await ch.get()
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST", path="/mutex_child_a", body="{}", want_status=200
+                    ),
+                ),
+                WorkerTestStep(
+                    sleep=3.0,
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST", path="/mutex_child_b", body="{}", want_status=200
+                    ),
+                ),
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"r1": 1, "r2": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )
 def test_worker(platform: int, test: WorkerTestCase) -> None:
-    run_worker_test(test, platform)
+    platform_handle = platform
+    run_worker_test(test, platform_handle)
 
 
 @pytest.fixture(scope="module")

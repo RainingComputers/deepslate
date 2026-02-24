@@ -1,10 +1,22 @@
-from typing import Protocol, Callable
+from typing import Protocol, Callable, Any, get_origin
 from dataclasses import dataclass
+
+import msgspec
 
 from deepslate.errors import DSError
 from deepslate.types import (
     CheckpointEvent,
     SpawnEvent,
+    ChannelCreateEvent,
+    ChannelSendEvent,
+    ChannelRecvEvent,
+    WaitGroupCreateEvent,
+    WaitGroupAddEvent,
+    WaitGroupDoneEvent,
+    WaitGroupWaitEvent,
+    MutexCreateEvent,
+    MutexAcquireEvent,
+    MutexReleaseEvent,
     Context,
     Event,
     EventNotify,
@@ -14,6 +26,14 @@ from deepslate.types import (
 
 StartFunc = Callable[[Context], Event | DSError]
 TriggerFunc = Callable[[Context, EventNotify], DSError | None]
+
+
+class ChanRef[T](str):
+    pass
+
+
+WgRef = str
+MutexRef = str
 
 
 @dataclass
@@ -174,6 +194,136 @@ def sub_program(
             name=program_name + "-" + id_,
             args=ser_args,
         )
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        id_ = ctx.gen_key()
+        ret(ctx, id_)
+
+        return ChannelCreateEvent(id=id_)
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def send(
+    line: int,
+    id: Callable[[Context], str],
+    value: Callable[[Context], Any],
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return ChannelSendEvent(id=id(ctx), value=msgspec.msgpack.encode(value(ctx)))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def recv(
+    line: int,
+    id: Callable[[Context], str],
+    ret: Callable[[Context, Any], None],
+    type_: type = object,
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return ChannelRecvEvent(id=id(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        if hasattr(notify, "value"):
+            origin = get_origin(type_)
+            ret(
+                ctx,
+                msgspec.msgpack.decode(notify.value, type=origin if origin else type_),
+            )
+
+    return await_block(line, _start, _trigger)
+
+
+def wait_group(
+    line: int,
+    value: Callable[[Context], int],
+    ret: Callable[[Context, str], None],
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        id_ = ctx.gen_key()
+        ret(ctx, id_)
+
+        return WaitGroupCreateEvent(id=id_, value=value(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def wait_group_add(
+    line: int,
+    id: Callable[[Context], str],
+    value: Callable[[Context], int],
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return WaitGroupAddEvent(id=id(ctx), value=value(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def done(line: int, id: Callable[[Context], str]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return WaitGroupDoneEvent(id=id(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def wait(line: int, id: Callable[[Context], str]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return WaitGroupWaitEvent(id=id(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def mutex(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        id_ = ctx.gen_key()
+        ret(ctx, id_)
+        return MutexCreateEvent(id=id_)
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def acquire(line: int, id: Callable[[Context], str]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return MutexAcquireEvent(id=id(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        pass
+
+    return await_block(line, _start, _trigger)
+
+
+def release(line: int, id: Callable[[Context], str]) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return MutexReleaseEvent(id=id(ctx))
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass

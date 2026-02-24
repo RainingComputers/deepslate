@@ -625,6 +625,9 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 				if p.peekAhead(2) == UNLOCK {
 					return p.parseUnlockStmt(name, namePos, nameLine, nameCol)
 				}
+				if p.peekAhead(2) == WAIT {
+					return p.parseWaitTaskGroupStmt(name, namePos, nameLine, nameCol)
+				}
 			}
 		}
 
@@ -795,6 +798,32 @@ func (p *Parser) parseUnlockStmt(
 
 	return &UnlockStmtNode{
 		Ident:    name,
+		Position: pos,
+		Line:     line,
+		Col:      col,
+	}, nil
+}
+
+func (p *Parser) parseWaitTaskGroupStmt(
+	name string,
+	pos, line, col int,
+) (StmtNode, error) {
+	p.next()
+	p.next()
+	p.next()
+
+	err := p.expect(OPEN_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	err = p.expect(CLOSE_PAREN)
+	if err != nil {
+		return nil, err
+	}
+
+	return &WaitTaskGroupStmtNode{
+		Group:    name,
 		Position: pos,
 		Line:     line,
 		Col:      col,

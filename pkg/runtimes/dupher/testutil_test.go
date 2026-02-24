@@ -206,11 +206,18 @@ func runWorkerTest(
 	for stepIdx, step := range tc.steps {
 		if step.request != nil {
 			url := fmt.Sprintf("http://%s%s", httpAddr, step.request.path)
-			resp, err := http.Post(
+
+			req, err := http.NewRequest(
+				step.request.method,
 				url,
-				"application/json",
 				strings.NewReader(step.request.body),
 			)
+			if err != nil {
+				t.Fatalf("step %d failed to create request %v", stepIdx, err)
+			}
+
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				t.Fatalf("step %d failed to send request %v", stepIdx, err)
 			}
@@ -455,6 +462,8 @@ func collectSources(
 
 	for _, tc := range testCases {
 		for fileName, content := range tc.source {
+			goFiles[fileName] = content
+
 			if strings.HasSuffix(fileName, ".ds.go") {
 				goFileName := strings.TrimSuffix(
 					fileName, ".ds.go",
@@ -464,9 +473,6 @@ func collectSources(
 					goFileName: goFileName,
 					content:    content,
 				})
-
-			} else {
-				goFiles[fileName] = content
 			}
 		}
 	}

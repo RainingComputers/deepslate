@@ -49,7 +49,18 @@ CREATE INDEX idx_isolates_events ON isolates USING GIN (events)
 WHERE
     status = 'awaiting';
 
+-- Used by: channelSends, channelRecvs, waitGroupAdds, waitGroupDones,
+--          waitGroupWaits, mutexAcquires, mutexReleases
+-- Query: candidates CTE filters WHERE status = 'awaiting' AND lock = -1
+CREATE INDEX idx_isolates_awaiting_unlocked ON isolates (id)
+WHERE
+    status = 'awaiting'
+    AND
+lock = -1;
+
 -- migrate:down
+DROP INDEX idx_isolates_awaiting_unlocked;
+
 DROP INDEX idx_isolates_events;
 
 DROP INDEX idx_isolates_lock;

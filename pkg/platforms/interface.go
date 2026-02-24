@@ -108,11 +108,65 @@ type SpawnEvent struct {
 	Args    []byte `json:"args"`
 }
 
+type ChannelCreateEvent struct {
+	Id string `json:"id"`
+}
+
+type ChannelSendEvent struct {
+	Id    string `json:"id"`
+	Value []byte `json:"value"`
+}
+
+type ChannelRecvEvent struct {
+	Id string `json:"id"`
+}
+
+type WaitGroupCreateEvent struct {
+	Id    string `json:"id"`
+	Value int    `json:"value"`
+}
+
+type WaitGroupAddEvent struct {
+	Id    string `json:"id"`
+	Value int    `json:"value"`
+}
+
+type WaitGroupDoneEvent struct {
+	Id string `json:"id"`
+}
+
+type WaitGroupWaitEvent struct {
+	Id string `json:"id"`
+}
+
+type MutexCreateEvent struct {
+	Id string `json:"id"`
+}
+
+type MutexAcquireEvent struct {
+	Id string `json:"id"`
+}
+
+type MutexReleaseEvent struct {
+	Id string `json:"id"`
+}
+
 func (e HttpRequestEvent) Key() string { return e.Url }
 func (e HttpListenEvent) Key() string  { return e.Url }
 func (e TimerEvent) Key() string       { return e.Id }
 func (e CheckpointEvent) Key() string  { return e.Id }
 func (e SpawnEvent) Key() string       { return e.Id }
+
+func (e ChannelCreateEvent) Key() string   { return e.Id }
+func (e ChannelSendEvent) Key() string     { return e.Id }
+func (e ChannelRecvEvent) Key() string     { return e.Id }
+func (e WaitGroupCreateEvent) Key() string { return e.Id }
+func (e WaitGroupAddEvent) Key() string    { return e.Id }
+func (e WaitGroupDoneEvent) Key() string   { return e.Id }
+func (e WaitGroupWaitEvent) Key() string   { return e.Id }
+func (e MutexCreateEvent) Key() string     { return e.Id }
+func (e MutexAcquireEvent) Key() string    { return e.Id }
+func (e MutexReleaseEvent) Key() string    { return e.Id }
 
 type EventNotify interface {
 	Target() uint
@@ -145,19 +199,110 @@ type SpawnEventNotify struct {
 	Id   string
 	Err  string
 }
+type ChannelCreateEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type ChannelSendEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type ChannelRecvEventNotify struct {
+	Targ  uint
+	Idx   uint
+	Id    string
+	Value []byte
+	Err   string
+}
+type WaitGroupCreateEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type WaitGroupAddEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type WaitGroupDoneEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type WaitGroupWaitEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type MutexCreateEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type MutexAcquireEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
+type MutexReleaseEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Err  string
+}
 
-func (e HttpListenEventNotify) Target() uint { return e.Targ }
-func (e TimerEventNotify) Target() uint      { return e.Targ }
-func (e CheckpointEventNotify) Target() uint { return e.Targ }
-func (e SpawnEventNotify) Target() uint      { return e.Targ }
-func (e HttpListenEventNotify) Index() uint  { return e.Idx }
-func (e TimerEventNotify) Index() uint       { return e.Idx }
-func (e CheckpointEventNotify) Index() uint  { return e.Idx }
-func (e SpawnEventNotify) Index() uint       { return e.Idx }
-func (e HttpListenEventNotify) Key() string  { return e.Url }
-func (e TimerEventNotify) Key() string       { return e.Id }
-func (e CheckpointEventNotify) Key() string  { return e.Id }
-func (e SpawnEventNotify) Key() string       { return e.Id }
+func (e HttpListenEventNotify) Target() uint      { return e.Targ }
+func (e TimerEventNotify) Target() uint           { return e.Targ }
+func (e CheckpointEventNotify) Target() uint      { return e.Targ }
+func (e SpawnEventNotify) Target() uint           { return e.Targ }
+func (e ChannelCreateEventNotify) Target() uint   { return e.Targ }
+func (e ChannelSendEventNotify) Target() uint     { return e.Targ }
+func (e ChannelRecvEventNotify) Target() uint     { return e.Targ }
+func (e WaitGroupCreateEventNotify) Target() uint { return e.Targ }
+func (e WaitGroupAddEventNotify) Target() uint    { return e.Targ }
+func (e WaitGroupDoneEventNotify) Target() uint   { return e.Targ }
+func (e WaitGroupWaitEventNotify) Target() uint   { return e.Targ }
+func (e MutexCreateEventNotify) Target() uint     { return e.Targ }
+func (e MutexAcquireEventNotify) Target() uint    { return e.Targ }
+func (e MutexReleaseEventNotify) Target() uint    { return e.Targ }
+func (e HttpListenEventNotify) Index() uint       { return e.Idx }
+func (e TimerEventNotify) Index() uint            { return e.Idx }
+func (e CheckpointEventNotify) Index() uint       { return e.Idx }
+func (e SpawnEventNotify) Index() uint            { return e.Idx }
+func (e ChannelCreateEventNotify) Index() uint    { return e.Idx }
+func (e ChannelSendEventNotify) Index() uint      { return e.Idx }
+func (e ChannelRecvEventNotify) Index() uint      { return e.Idx }
+func (e WaitGroupCreateEventNotify) Index() uint  { return e.Idx }
+func (e WaitGroupAddEventNotify) Index() uint     { return e.Idx }
+func (e WaitGroupDoneEventNotify) Index() uint    { return e.Idx }
+func (e WaitGroupWaitEventNotify) Index() uint    { return e.Idx }
+func (e MutexCreateEventNotify) Index() uint      { return e.Idx }
+func (e MutexAcquireEventNotify) Index() uint     { return e.Idx }
+func (e MutexReleaseEventNotify) Index() uint     { return e.Idx }
+func (e HttpListenEventNotify) Key() string       { return e.Url }
+func (e TimerEventNotify) Key() string            { return e.Id }
+func (e CheckpointEventNotify) Key() string       { return e.Id }
+func (e SpawnEventNotify) Key() string            { return e.Id }
+func (e ChannelCreateEventNotify) Key() string    { return e.Id }
+func (e ChannelSendEventNotify) Key() string      { return e.Id }
+func (e ChannelRecvEventNotify) Key() string      { return e.Id }
+func (e WaitGroupCreateEventNotify) Key() string  { return e.Id }
+func (e WaitGroupAddEventNotify) Key() string     { return e.Id }
+func (e WaitGroupDoneEventNotify) Key() string    { return e.Id }
+func (e WaitGroupWaitEventNotify) Key() string    { return e.Id }
+func (e MutexCreateEventNotify) Key() string      { return e.Id }
+func (e MutexAcquireEventNotify) Key() string     { return e.Id }
+func (e MutexReleaseEventNotify) Key() string     { return e.Id }
 
 type Trace struct {
 	ID           uint   `db:"id"`

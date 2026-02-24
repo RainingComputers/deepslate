@@ -218,3 +218,100 @@ func subProgramWrap(programName, args string, line int) string {
 		args,
 	)
 }
+
+func chanCreateWrap(varName string, line int) string {
+	return fmt.Sprintf(
+		"ds.chan(%d, lambda ctx, id: ctx.set_var(\"%s\", id))",
+		line,
+		varName,
+	)
+}
+
+func sendWrap(queueVar string, chanType string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.send(%d, lambda ctx: ctx.get_var(\"%s\", %s), "+
+			"lambda ctx: %s)",
+		line,
+		queueVar,
+		chanType,
+		valueExpr,
+	)
+}
+
+func recvWrap(
+	queueVar string,
+	chanType string,
+	elemType string,
+	retVarName string,
+	line int,
+) string {
+	return fmt.Sprintf(
+		"ds.recv(%d, lambda ctx: ctx.get_var(\"%s\", %s), "+
+			"lambda ctx, v: ctx.set_var(\"%s\", v), %s)",
+		line,
+		queueVar,
+		chanType,
+		retVarName,
+		elemType,
+	)
+}
+
+func waitGroupCreateWrap(varName string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.wait_group(%d, lambda ctx: %s, "+
+			"lambda ctx, id: ctx.set_var(\"%s\", id))",
+		line,
+		valueExpr,
+		varName,
+	)
+}
+
+func waitGroupAddWrap(groupVar string, valueExpr string, line int) string {
+	return fmt.Sprintf(
+		"ds.wait_group_add(%d, lambda ctx: ctx.get_var(\"%s\", ds.WgRef), "+
+			"lambda ctx: %s)",
+		line,
+		groupVar,
+		valueExpr,
+	)
+}
+
+func doneWrapBlock(groupVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.done(%d, lambda ctx: ctx.get_var(\"%s\", ds.WgRef))",
+		line,
+		groupVar,
+	)
+}
+
+func waitWrapBlock(groupVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.wait(%d, lambda ctx: ctx.get_var(\"%s\", ds.WgRef))",
+		line,
+		groupVar,
+	)
+}
+
+func mutexCreateWrap(varName string, line int) string {
+	return fmt.Sprintf(
+		"ds.mutex(%d, lambda ctx, id: ctx.set_var(\"%s\", id))",
+		line,
+		varName,
+	)
+}
+
+func acquireWrapBlock(identVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.acquire(%d, lambda ctx: ctx.get_var(\"%s\", ds.MutexRef))",
+		line,
+		identVar,
+	)
+}
+
+func releaseWrapBlock(identVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.release(%d, lambda ctx: ctx.get_var(\"%s\", ds.MutexRef))",
+		line,
+		identVar,
+	)
+}

@@ -63,6 +63,89 @@ class SpawnEvent:
         return self.id
 
 
+@dataclass
+class ChannelCreateEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class ChannelSendEvent:
+    id: str
+    value: bytes
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class ChannelRecvEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class WaitGroupCreateEvent:
+    id: str
+    value: int
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class WaitGroupAddEvent:
+    id: str
+    value: int
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class WaitGroupDoneEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class WaitGroupWaitEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class MutexCreateEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class MutexAcquireEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
+@dataclass
+class MutexReleaseEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
 class EventNotify(Protocol):
     def target(self) -> int: ...
 
@@ -123,6 +206,137 @@ class SpawnEventNotify:
 
 
 @dataclass
+class ChannelCreateEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class ChannelSendEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class ChannelRecvEventNotify:
+    targ: int
+    idx: int
+    value: bytes
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class WaitGroupCreateEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class WaitGroupAddEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class WaitGroupDoneEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class WaitGroupWaitEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class MutexCreateEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class MutexAcquireEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class MutexReleaseEventNotify:
+    targ: int
+    idx: int
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
 class NormContext:
     ints: dict[str, int] = field(default_factory=dict)
     bools: dict[str, bool] = field(default_factory=dict)
@@ -145,6 +359,8 @@ class EventUnion:
     program: str = ""
     name: str = ""
     args: bytes = b""
+    value: int = 0
+    val_bytes: bytes = b""
 
 
 @dataclass
@@ -156,6 +372,7 @@ class EventNotifyUnion:
     id: str
     response: bytes
     err: str
+    value: bytes = b""
 
 
 def _inter_context(vars_: dict[str, Any]) -> NormContext:
@@ -235,6 +452,89 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
+        elif isinstance(event, ChannelCreateEvent):
+            result.append(
+                EventUnion(
+                    type="ChannelCreateEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, ChannelSendEvent):
+            result.append(
+                EventUnion(
+                    type="ChannelSendEvent",
+                    id=event.id,
+                    val_bytes=event.value,
+                )
+            )
+
+        elif isinstance(event, ChannelRecvEvent):
+            result.append(
+                EventUnion(
+                    type="ChannelRecvEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, WaitGroupCreateEvent):
+            result.append(
+                EventUnion(
+                    type="WaitGroupCreateEvent",
+                    id=event.id,
+                    value=event.value,
+                )
+            )
+
+        elif isinstance(event, WaitGroupAddEvent):
+            result.append(
+                EventUnion(
+                    type="WaitGroupAddEvent",
+                    id=event.id,
+                    value=event.value,
+                )
+            )
+
+        elif isinstance(event, WaitGroupDoneEvent):
+            result.append(
+                EventUnion(
+                    type="WaitGroupDoneEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, WaitGroupWaitEvent):
+            result.append(
+                EventUnion(
+                    type="WaitGroupWaitEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, MutexCreateEvent):
+            result.append(
+                EventUnion(
+                    type="MutexCreateEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, MutexAcquireEvent):
+            result.append(
+                EventUnion(
+                    type="MutexAcquireEvent",
+                    id=event.id,
+                )
+            )
+
+        elif isinstance(event, MutexReleaseEvent):
+            result.append(
+                EventUnion(
+                    type="MutexReleaseEvent",
+                    id=event.id,
+                )
+            )
+
     return result
 
 
@@ -290,6 +590,77 @@ def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
             err=u.err if u.err else None,
         )
 
+    if u.type == "ChannelCreateEventNotify":
+        return ChannelCreateEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "ChannelSendEventNotify":
+        return ChannelSendEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "ChannelRecvEventNotify":
+        return ChannelRecvEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            value=u.value,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "WaitGroupCreateEventNotify":
+        return WaitGroupCreateEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "WaitGroupAddEventNotify":
+        return WaitGroupAddEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "WaitGroupDoneEventNotify":
+        return WaitGroupDoneEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "WaitGroupWaitEventNotify":
+        return WaitGroupWaitEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "MutexCreateEventNotify":
+        return MutexCreateEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "MutexAcquireEventNotify":
+        return MutexAcquireEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "MutexReleaseEventNotify":
+        return MutexReleaseEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
     return None
 
 
@@ -337,6 +708,10 @@ def ser_events(events: list[Event]) -> bytes:
             d["name"] = u.name
         if u.args:
             d["args"] = u.args
+        if u.value:
+            d["value"] = u.value
+        if u.val_bytes:
+            d["val_bytes"] = u.val_bytes
 
         data.append(d)
 
@@ -426,6 +801,7 @@ def deser_notification(
             id=notify_raw.get("id", ""),
             response=notify_raw.get("response", b""),
             err=notify_raw.get("err", ""),
+            value=notify_raw.get("value", b""),
         )
 
     ctx_bytes = raw.get("ctx", b"")

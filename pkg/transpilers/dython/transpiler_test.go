@@ -486,6 +486,50 @@ def void_return() -> ds.ProgramBlock:
         ds.ret(4, lambda ctx: None)), <input>, "void_return")
 `,
 		},
+		{
+			name: "task group",
+			input: `async def task_group_test() -> None:
+    async with dpslio.TaskGroup() as tg:
+        tg.create_task(child_a())
+        tg.create_task(child_b())
+    x: int = 1
+`,
+			want: `from deepslate import blocks as ds
+def task_group_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.wait_group(2, lambda ctx: 2, lambda ctx, id: ctx.set_var("tg", id)),
+        ds.sub_program(3, "child_a", lambda ctx: {}),
+        ds.sub_program(4, "child_b", lambda ctx: {}),
+        ds.wait(2, lambda ctx: ctx.get_var("tg", ds.WgRef)),
+        ds.sync(5, lambda ctx: ctx.set_var("x", (1)))), <input>, "task_group_test")
+`,
+		},
+		{
+			name: "queue and lock primitives",
+			input: `async def sync_primitives() -> None:
+    q: dpslio.Queue[int] = dpslio.Queue[int]()
+    await q.put(42)
+    x: int
+    x = await q.get()
+    _ = x
+    mu: dpslio.Lock = dpslio.Lock()
+    await mu.acquire()
+    await mu.release()
+`,
+			want: `from deepslate import blocks as ds
+def sync_primitives() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.chan(2, lambda ctx, id: ctx.set_var("q", id)),
+        ds.send(3, lambda ctx: ctx.get_var("q", ds.ChanRef[int]), lambda ctx: 42),
+        ds.sync(4, lambda ctx: ctx.set_var("x", (0))),
+        ds.recv(5, lambda ctx: ctx.get_var("q", ds.ChanRef[int]), lambda ctx, v: ctx.set_var("__return_43_0__", v), int),
+        ds.sync(5, lambda ctx: ctx.set_var("x", (ctx.get_var("__return_43_0__", int)))),
+        ds.sync(6, lambda ctx: ctx.set_var("_", (ctx.get_var("x", int)))),
+        ds.mutex(7, lambda ctx, id: ctx.set_var("mu", id)),
+        ds.acquire(8, lambda ctx: ctx.get_var("mu", ds.MutexRef)),
+        ds.release(9, lambda ctx: ctx.get_var("mu", ds.MutexRef))), <input>, "sync_primitives")
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)

@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, get_origin
 from dataclasses import dataclass, field
 import uuid
 import time
@@ -22,7 +22,9 @@ class Context:
         if data is None:
             raise NameError(f"variable '{name}' is not defined")
 
-        value: Any = msgspec.msgpack.decode(data, type=tparam)
+        origin = get_origin(tparam)
+        value: Any = msgspec.msgpack.decode(data, type=origin if origin else tparam)
+
         self.vars[name] = value
 
         return value

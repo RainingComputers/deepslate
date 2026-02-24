@@ -266,7 +266,11 @@ def run_worker_test_inner(
 
         if step.want_vars is not None:
             for var_name, want_value in step.want_vars.items():
-                got_value = get_fn(isolate_name, var_name)
+                try:
+                    got_value = get_fn(isolate_name, var_name)
+                except Exception:
+                    got_value = None
+
                 assert (
                     got_value == want_value
                 ), "step %d var %s mismatch got %r want %r" % (

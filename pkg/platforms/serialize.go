@@ -19,16 +19,18 @@ type NormContext struct {
 }
 
 type EventUnion struct {
-	Type    string            `msgpack:"type,omitempty"    json:"type,omitempty"`
-	Method  string            `msgpack:"method,omitempty"  json:"method,omitempty"`
-	Url     string            `msgpack:"url,omitempty"     json:"url,omitempty"`
-	Headers map[string]string `msgpack:"headers,omitempty" json:"headers,omitempty"`
-	Data    []byte            `msgpack:"data,omitempty"    json:"data,omitempty"`
-	Id      string            `msgpack:"id,omitempty"      json:"id,omitempty"`
-	Expire  uint64            `msgpack:"expire,omitempty"  json:"expire,omitempty"`
-	Program string            `msgpack:"program,omitempty" json:"program,omitempty"`
-	Name    string            `msgpack:"name,omitempty"    json:"name,omitempty"`
-	Args    []byte            `msgpack:"args,omitempty"    json:"args,omitempty"`
+	Type     string            `msgpack:"type,omitempty"      json:"type,omitempty"`
+	Method   string            `msgpack:"method,omitempty"    json:"method,omitempty"`
+	Url      string            `msgpack:"url,omitempty"       json:"url,omitempty"`
+	Headers  map[string]string `msgpack:"headers,omitempty"   json:"headers,omitempty"`
+	Data     []byte            `msgpack:"data,omitempty"      json:"data,omitempty"`
+	Id       string            `msgpack:"id,omitempty"        json:"id,omitempty"`
+	Expire   uint64            `msgpack:"expire,omitempty"    json:"expire,omitempty"`
+	Program  string            `msgpack:"program,omitempty"   json:"program,omitempty"`
+	Name     string            `msgpack:"name,omitempty"      json:"name,omitempty"`
+	Args     []byte            `msgpack:"args,omitempty"      json:"args,omitempty"`
+	Value    int               `msgpack:"value,omitempty"     json:"value,omitempty"`
+	ValBytes []byte            `msgpack:"val_bytes,omitempty" json:"val_bytes,omitempty"`
 }
 
 type EventNotifyUnion struct {
@@ -39,6 +41,7 @@ type EventNotifyUnion struct {
 	Id       string `msgpack:"id,omitempty"`
 	Response []byte `msgpack:"response,omitempty"`
 	Err      string `msgpack:"err,omitempty"`
+	Value    []byte `msgpack:"value,omitempty"`
 }
 
 type PlatformNotificationUnion struct {
@@ -149,27 +152,23 @@ func interEvents(events []Event) []EventUnion {
 				Headers: e.Headers,
 				Data:    e.Data,
 			}
-
 		case HttpListenEvent:
 			result[i] = EventUnion{
 				Type:   "HttpListenEvent",
 				Method: e.Method,
 				Url:    e.Url,
 			}
-
 		case TimerEvent:
 			result[i] = EventUnion{
 				Type:   "TimerEvent",
 				Id:     e.Id,
 				Expire: e.Expire,
 			}
-
 		case CheckpointEvent:
 			result[i] = EventUnion{
 				Type: "CheckpointEvent",
 				Id:   e.Id,
 			}
-
 		case SpawnEvent:
 			result[i] = EventUnion{
 				Type:    "SpawnEvent",
@@ -177,6 +176,59 @@ func interEvents(events []Event) []EventUnion {
 				Program: e.Program,
 				Name:    e.Name,
 				Args:    e.Args,
+			}
+		case ChannelCreateEvent:
+			result[i] = EventUnion{
+				Type: "ChannelCreateEvent",
+				Id:   e.Id,
+			}
+		case ChannelSendEvent:
+			result[i] = EventUnion{
+				Type:     "ChannelSendEvent",
+				Id:       e.Id,
+				ValBytes: e.Value,
+			}
+		case ChannelRecvEvent:
+			result[i] = EventUnion{
+				Type: "ChannelRecvEvent",
+				Id:   e.Id,
+			}
+		case WaitGroupCreateEvent:
+			result[i] = EventUnion{
+				Type:  "WaitGroupCreateEvent",
+				Id:    e.Id,
+				Value: e.Value,
+			}
+		case WaitGroupAddEvent:
+			result[i] = EventUnion{
+				Type:  "WaitGroupAddEvent",
+				Id:    e.Id,
+				Value: e.Value,
+			}
+		case WaitGroupDoneEvent:
+			result[i] = EventUnion{
+				Type: "WaitGroupDoneEvent",
+				Id:   e.Id,
+			}
+		case WaitGroupWaitEvent:
+			result[i] = EventUnion{
+				Type: "WaitGroupWaitEvent",
+				Id:   e.Id,
+			}
+		case MutexCreateEvent:
+			result[i] = EventUnion{
+				Type: "MutexCreateEvent",
+				Id:   e.Id,
+			}
+		case MutexAcquireEvent:
+			result[i] = EventUnion{
+				Type: "MutexAcquireEvent",
+				Id:   e.Id,
+			}
+		case MutexReleaseEvent:
+			result[i] = EventUnion{
+				Type: "MutexReleaseEvent",
+				Id:   e.Id,
 			}
 		}
 	}
@@ -196,24 +248,20 @@ func uninterEvents(unions []EventUnion) []Event {
 				Headers: u.Headers,
 				Data:    u.Data,
 			}
-
 		case "HttpListenEvent":
 			result[i] = HttpListenEvent{
 				Method: u.Method,
 				Url:    u.Url,
 			}
-
 		case "TimerEvent":
 			result[i] = TimerEvent{
 				Id:     u.Id,
 				Expire: u.Expire,
 			}
-
 		case "CheckpointEvent":
 			result[i] = CheckpointEvent{
 				Id: u.Id,
 			}
-
 		case "SpawnEvent":
 			result[i] = SpawnEvent{
 				Id:      u.Id,
@@ -221,6 +269,26 @@ func uninterEvents(unions []EventUnion) []Event {
 				Name:    u.Name,
 				Args:    u.Args,
 			}
+		case "ChannelCreateEvent":
+			result[i] = ChannelCreateEvent{Id: u.Id}
+		case "ChannelSendEvent":
+			result[i] = ChannelSendEvent{Id: u.Id, Value: u.ValBytes}
+		case "ChannelRecvEvent":
+			result[i] = ChannelRecvEvent{Id: u.Id}
+		case "WaitGroupCreateEvent":
+			result[i] = WaitGroupCreateEvent{Id: u.Id, Value: u.Value}
+		case "WaitGroupAddEvent":
+			result[i] = WaitGroupAddEvent{Id: u.Id, Value: u.Value}
+		case "WaitGroupDoneEvent":
+			result[i] = WaitGroupDoneEvent{Id: u.Id}
+		case "WaitGroupWaitEvent":
+			result[i] = WaitGroupWaitEvent{Id: u.Id}
+		case "MutexCreateEvent":
+			result[i] = MutexCreateEvent{Id: u.Id}
+		case "MutexAcquireEvent":
+			result[i] = MutexAcquireEvent{Id: u.Id}
+		case "MutexReleaseEvent":
+			result[i] = MutexReleaseEvent{Id: u.Id}
 		}
 	}
 
@@ -242,7 +310,6 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Response: n.Response,
 			Err:      n.Err,
 		}
-
 	case TimerEventNotify:
 		return &EventNotifyUnion{
 			Type: "TimerEventNotify",
@@ -251,7 +318,6 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Id:   n.Id,
 			Err:  n.Err,
 		}
-
 	case CheckpointEventNotify:
 		return &EventNotifyUnion{
 			Type: "CheckpointEventNotify",
@@ -260,7 +326,6 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Id:   n.Id,
 			Err:  n.Err,
 		}
-
 	case SpawnEventNotify:
 		return &EventNotifyUnion{
 			Type: "SpawnEventNotify",
@@ -268,6 +333,56 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Idx:  n.Idx,
 			Id:   n.Id,
 			Err:  n.Err,
+		}
+	case ChannelCreateEventNotify:
+		return &EventNotifyUnion{
+			Type: "ChannelCreateEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case ChannelSendEventNotify:
+		return &EventNotifyUnion{
+			Type: "ChannelSendEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case ChannelRecvEventNotify:
+		return &EventNotifyUnion{
+			Type: "ChannelRecvEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Value: n.Value, Err: n.Err,
+		}
+	case WaitGroupCreateEventNotify:
+		return &EventNotifyUnion{
+			Type: "WaitGroupCreateEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case WaitGroupAddEventNotify:
+		return &EventNotifyUnion{
+			Type: "WaitGroupAddEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case WaitGroupDoneEventNotify:
+		return &EventNotifyUnion{
+			Type: "WaitGroupDoneEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case WaitGroupWaitEventNotify:
+		return &EventNotifyUnion{
+			Type: "WaitGroupWaitEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case MutexCreateEventNotify:
+		return &EventNotifyUnion{
+			Type: "MutexCreateEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case MutexAcquireEventNotify:
+		return &EventNotifyUnion{
+			Type: "MutexAcquireEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}
+	case MutexReleaseEventNotify:
+		return &EventNotifyUnion{
+			Type: "MutexReleaseEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
 		}
 	}
 
@@ -288,7 +403,6 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 			Response: u.Response,
 			Err:      u.Err,
 		}
-
 	case "TimerEventNotify":
 		return TimerEventNotify{
 			Targ: u.Targ,
@@ -296,7 +410,6 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 			Id:   u.Id,
 			Err:  u.Err,
 		}
-
 	case "CheckpointEventNotify":
 		return CheckpointEventNotify{
 			Targ: u.Targ,
@@ -304,7 +417,6 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 			Id:   u.Id,
 			Err:  u.Err,
 		}
-
 	case "SpawnEventNotify":
 		return SpawnEventNotify{
 			Targ: u.Targ,
@@ -312,6 +424,29 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 			Id:   u.Id,
 			Err:  u.Err,
 		}
+	case "ChannelCreateEventNotify":
+		return ChannelCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "ChannelSendEventNotify":
+		return ChannelSendEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "ChannelRecvEventNotify":
+		return ChannelRecvEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Value: u.Value, Err: u.Err,
+		}
+	case "WaitGroupCreateEventNotify":
+		return WaitGroupCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "WaitGroupAddEventNotify":
+		return WaitGroupAddEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "WaitGroupDoneEventNotify":
+		return WaitGroupDoneEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "WaitGroupWaitEventNotify":
+		return WaitGroupWaitEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "MutexCreateEventNotify":
+		return MutexCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "MutexAcquireEventNotify":
+		return MutexAcquireEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+	case "MutexReleaseEventNotify":
+		return MutexReleaseEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
 	}
 
 	return nil
