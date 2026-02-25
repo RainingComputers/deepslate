@@ -442,31 +442,16 @@ async def chan_parent_flow() -> None:
             name="mutex",
             flow_name="mutex_parent_flow",
             source={
-                "child_mutex_flow_a.py": """\
+                "child_mutex_flow.py": """\
 from deepslate import dpslio
 from deepslate import flow, http_listen, DSError
 
 
 @flow
-async def child_mutex_flow_a(mu: dpslio.Lock, ch: dpslio.Queue[int]):
+async def child_mutex_flow(mu: dpslio.Lock, ch: dpslio.Queue[int]):
     await mu.acquire()
     request_data: bytes | DSError
-    request_data = http_listen("POST", "/mutex_child_a")
-    if not isinstance(request_data, bytes):
-        return request_data
-    await ch.put(1)
-    await mu.release()
-""",
-                "child_mutex_flow_b.py": """\
-from deepslate import dpslio
-from deepslate import flow, http_listen, DSError
-
-
-@flow
-async def child_mutex_flow_b(mu: dpslio.Lock, ch: dpslio.Queue[int]):
-    await mu.acquire()
-    request_data: bytes | DSError
-    request_data = http_listen("POST", "/mutex_child_b")
+    request_data = http_listen("POST", "/mutex_child")
     if not isinstance(request_data, bytes):
         return request_data
     await ch.put(1)
@@ -475,16 +460,15 @@ async def child_mutex_flow_b(mu: dpslio.Lock, ch: dpslio.Queue[int]):
                 "mutex_parent_flow.py": """\
 from deepslate import dpslio
 from deepslate import flow
-from .child_mutex_flow_a import child_mutex_flow_a
-from .child_mutex_flow_b import child_mutex_flow_b
+from .child_mutex_flow import child_mutex_flow
 
 
 @flow
 async def mutex_parent_flow() -> None:
     mu: dpslio.Lock = dpslio.Lock()
     ch: dpslio.Queue[int] = dpslio.Queue[int]()
-    dpslio.create_task(child_mutex_flow_a(mu, ch))
-    dpslio.create_task(child_mutex_flow_b(mu, ch))
+    dpslio.create_task(child_mutex_flow(mu, ch))
+    dpslio.create_task(child_mutex_flow(mu, ch))
     r1: int = await ch.get()
     r2: int = await ch.get()
 """,
@@ -495,7 +479,7 @@ async def mutex_parent_flow() -> None:
                 ),
                 WorkerTestStep(
                     request=HttpRequest(
-                        method="POST", path="/mutex_child_a", body="{}", want_status=200
+                        method="POST", path="/mutex_child", body="{}", want_status=200
                     ),
                 ),
                 WorkerTestStep(
@@ -503,7 +487,7 @@ async def mutex_parent_flow() -> None:
                 ),
                 WorkerTestStep(
                     request=HttpRequest(
-                        method="POST", path="/mutex_child_b", body="{}", want_status=200
+                        method="POST", path="/mutex_child", body="{}", want_status=200
                     ),
                 ),
                 WorkerTestStep(

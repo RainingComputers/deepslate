@@ -490,32 +490,16 @@ func ChanParentFlowSpec() {
 			name:     "mutex",
 			flowName: "MutexParentFlow",
 			source: map[string]string{
-				"childmutexa.ds.go": `package main
+				"childmutex.ds.go": `package main
 
 import (
 	"github.com/RainingComputers/deepslate/prelude"
 	"sync"
 )
 
-func ChildMutexFlowASpec(mu sync.Mutex, ch chan int) {
+func ChildMutexFlowSpec(mu sync.Mutex, ch chan int) {
 	mu.Lock()
-	requestData, err := prelude.HttpListen("POST", "/mutex_child_a")
-	_ = err
-	_ = requestData
-	ch <- 1
-	mu.Unlock()
-}
-`,
-				"childmutexb.ds.go": `package main
-
-import (
-	"github.com/RainingComputers/deepslate/prelude"
-	"sync"
-)
-
-func ChildMutexFlowBSpec(mu sync.Mutex, ch chan int) {
-	mu.Lock()
-	requestData, err := prelude.HttpListen("POST", "/mutex_child_b")
+	requestData, err := prelude.HttpListen("POST", "/mutex_child")
 	_ = err
 	_ = requestData
 	ch <- 1
@@ -529,8 +513,8 @@ import "sync"
 func MutexParentFlowSpec() {
 	var mu sync.Mutex
 	ch := make(chan int)
-	go ChildMutexFlowASpec(mu, ch)
-	go ChildMutexFlowBSpec(mu, ch)
+	go ChildMutexFlowSpec(mu, ch)
+	go ChildMutexFlowSpec(mu, ch)
 	r1 := (<-ch)
 	r2 := (<-ch)
 	_ = r1
@@ -543,7 +527,7 @@ func MutexParentFlowSpec() {
 				{
 					request: &httpRequest{
 						method:     "POST",
-						path:       "/mutex_child_a",
+						path:       "/mutex_child",
 						body:       "{}",
 						wantStatus: 200,
 					},
@@ -552,7 +536,7 @@ func MutexParentFlowSpec() {
 				{
 					request: &httpRequest{
 						method:     "POST",
-						path:       "/mutex_child_b",
+						path:       "/mutex_child",
 						body:       "{}",
 						wantStatus: 200,
 					},
