@@ -1363,26 +1363,6 @@ func (p *Parser) parseChannelOp() (ChanOpNode, error) {
 		}, nil
 	}
 
-	if p.peek() == IDENT && p.peekAhead(1) == RECV {
-		name := p.token.Text
-		namePos, nameLine, nameCol := p.loc()
-		p.next()
-		p.next()
-
-		value, err := p.parseExpr()
-		if err != nil {
-			return nil, err
-		}
-
-		return &ChanSendOpNode{
-			Chan:     name,
-			Value:    value,
-			Position: namePos,
-			Line:     nameLine,
-			Col:      nameCol,
-		}, nil
-	}
-
 	expr, err := p.parseExpr()
 	if err != nil {
 		return nil, err

@@ -36,7 +36,7 @@ type BodyLabeledBlock struct {
 }
 type AwaitBlock struct {
 	line int
-	fut  Future
+	futs []Future
 }
 type SyncBlock struct {
 	line int
@@ -84,7 +84,7 @@ func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {
 }
 
 func Await(line int, start StartFunc, trigger TriggerFunc) AwaitBlock {
-	return AwaitBlock{line: line, fut: Future{start: start, trigger: trigger}}
+	return AwaitBlock{line: line, futs: []Future{{start: start, trigger: trigger}}}
 }
 
 func Sync(line int, stmt func(Context)) SyncBlock {
@@ -292,6 +292,37 @@ func Release(line int, id func(Context) string) AwaitBlock {
 			return nil
 		},
 	)
+}
+
+func RecvAny(
+	line int,
+	ids []func(Context) string,
+	ref func(Context, []byte, int),
+) AwaitBlock {
+	futs := make([]Future, len(ids))
+	for idx, id := range ids {
+		futs[idx] = Future{
+			start: func(ctx Context) (platforms.Event, error) {
+				return platforms.ChannelRecvEvent{Id: id(ctx)}, nil
+			},
+			trigger: func(ctx Context, notify platforms.EventNotify) error {
+				recvNotify, ok := notify.(platforms.ChannelRecvEventNotify)
+				if ok {
+					ref(ctx, recvNotify.Value, idx)
+				}
+				return nil
+			},
+		}
+	}
+	return AwaitBlock{line: line, futs: futs}
+}
+
+func Deser[T any](line int, data func(Context) []byte, ret func(Context, T)) SyncBlock {
+	return Sync(line, func(ctx Context) {
+		var v T
+		msgpack.Unmarshal(data(ctx), &v)
+		ret(ctx, v)
+	})
 }
 
 func Program(body Block, source string, name string) ProgramBlock {

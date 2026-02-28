@@ -635,7 +635,6 @@ default:
 			name: "select statement",
 			input: `select {
 case <-ch:
-case ch <- 42:
 case x := <-ch2:
 default:
 }`,
@@ -644,16 +643,6 @@ default:
 					Cases: []dupher.SelectCaseNode{
 						{
 							Op:   &dupher.ChanRecvOpNode{Chan: "ch"},
-							Body: []dupher.StmtNode{},
-						},
-						{
-							Op: &dupher.ChanSendOpNode{
-								Chan: "ch",
-								Value: &dupher.BasicLitNode{
-									Kind:  dupher.LIT_INT,
-									Value: "42",
-								},
-							},
 							Body: []dupher.StmtNode{},
 						},
 						{

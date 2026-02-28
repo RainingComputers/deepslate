@@ -489,19 +489,22 @@ def void_return() -> ds.ProgramBlock:
 		{
 			name: "task group",
 			input: `async def task_group_test() -> None:
-    async with dpslio.TaskGroup() as tg:
-        tg.create_task(child_a())
-        tg.create_task(child_b())
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(2)
+    dpslio.create_task(child_a())
+    dpslio.create_task(child_b())
+    await wg.wait()
     x: int = 1
 `,
 			want: `from deepslate import blocks as ds
 def task_group_test() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
-        ds.wait_group(2, lambda ctx: 2, lambda ctx, id: ctx.set_var("tg", id)),
-        ds.sub_program(3, "child_a", lambda ctx: {}),
-        ds.sub_program(4, "child_b", lambda ctx: {}),
-        ds.wait(2, lambda ctx: ctx.get_var("tg", ds.WgRef)),
-        ds.sync(5, lambda ctx: ctx.set_var("x", (1)))), <input>, "task_group_test")
+        ds.wait_group(2, lambda ctx: 0, lambda ctx, id: ctx.set_var("wg", id)),
+        ds.wait_group_add(3, lambda ctx: ctx.get_var("wg", ds.WgRef), lambda ctx: 2),
+        ds.sub_program(4, "child_a", lambda ctx: {}),
+        ds.sub_program(5, "child_b", lambda ctx: {}),
+        ds.wait(6, lambda ctx: ctx.get_var("wg", ds.WgRef)),
+        ds.sync(7, lambda ctx: ctx.set_var("x", (1)))), <input>, "task_group_test")
 `,
 		},
 		{

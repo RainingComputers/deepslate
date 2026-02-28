@@ -103,10 +103,13 @@ def _compile_block(ctx: _CompileContext, blk: Block) -> None:
             _compile_block(ctx, stmt)
 
     elif isinstance(blk, AwaitBlock):
+        starts = [f.start for f in blk.futs]
+        triggers = [f.trigger for f in blk.futs]
+
         ctx.instructions.append(
             Select(
-                start=[blk.fut.start],
-                trigger=[blk.fut.trigger],
+                start=starts,
+                trigger=triggers,
                 line=blk.line,
             )
         )

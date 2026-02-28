@@ -481,63 +481,59 @@ func TestAsyncAwait(t *testing.T) {
 	})
 }
 
-func TestTaskGroup(t *testing.T) {
+func TestWaitGroup(t *testing.T) {
+	wrapStmt := func(input string) string {
+		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")
+	}
+
+	unwrapStmt := func(prog *dython.ProgramNode) interface{} {
+		return prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+	}
+
 	tests := []parseTestCase{
 		{
-			name: "task group statement",
-			input: `async def test():
-    async with dpslio.TaskGroup() as tg:
-        x = 1`,
-			want: &dython.ProgramNode{
-				Decls: []dython.DeclNode{
-					&dython.FuncDeclNode{
-						Name: "test",
-						Body: dython.BlockNode{
-							Stmts: []dython.StmtNode{
-								&dython.TaskGroupStmtNode{
-									Name: "tg",
-									Body: dython.BlockNode{
-										Stmts: []dython.StmtNode{
-											&dython.AssignStmtNode{
-												Lhs: "x",
-												Rhs: &dython.BasicLitNode{
-													Kind:  dython.LIT_INT,
-													Value: "1",
-												},
-											},
-										},
-									},
-								},
-							},
-						},
-					},
+			name:  "wait group var decl",
+			input: "wg: dpslio.WaitGroup = dpslio.WaitGroup()",
+			want: []dython.StmtNode{
+				&dython.VarDeclNode{
+					Name: "wg",
+					Type: &dython.WaitGroupTypeNode{},
+					Init: &dython.WaitGroupExprNode{},
 				},
 			},
 		},
 		{
-			name: "add task group statement",
-			input: `async def test():
-    tg.create_task(worker())`,
-			want: &dython.ProgramNode{
-				Decls: []dython.DeclNode{
-					&dython.FuncDeclNode{
-						Name: "test",
-						Body: dython.BlockNode{
-							Stmts: []dython.StmtNode{
-								&dython.AddTaskGroupStmtNode{
-									Group: "tg",
-									Call:  dython.CallExprNode{Fun: "worker", Args: nil},
-								},
-							},
-						},
-					},
+			name:  "add wait group statement",
+			input: "wg.add(2)",
+			want: []dython.StmtNode{
+				&dython.AddTaskGroupStmtNode{
+					Group: "wg",
+					Value: &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
+				},
+			},
+		},
+		{
+			name:  "wait statement",
+			input: "await wg.wait()",
+			want: []dython.StmtNode{
+				&dython.WaitTaskGroupStmtNode{
+					Group: "wg",
+				},
+			},
+		},
+		{
+			name:  "done statement",
+			input: "await wg.done()",
+			want: []dython.StmtNode{
+				&dython.DoneTaskGroupStmtNode{
+					Group: "wg",
 				},
 			},
 		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
-		runParserTest(t, tt, nil, nil)
+		runParserTest(t, tt, wrapStmt, unwrapStmt)
 	})
 }
 
@@ -1137,6 +1133,73 @@ func TestMatch(t *testing.T) {
 	})
 }
 
+func TestSelect(t *testing.T) {
+	tests := []parseTestCase{
+		{
+			name: "select statement",
+			input: `async def test():
+    match dpslio.select:
+        case _ if await b.get():
+            pass
+        case _ if x := await a.get():
+            bar(x)
+        case _:
+            pass`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "test",
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.SelectStmtNode{
+									Cases: []dython.SelectCaseNode{
+										{
+											Op: &dython.QueueGetOpNode{Queue: "b"},
+											Body: []dython.StmtNode{
+												&dython.ExprStmtNode{
+													X: &dython.IdentNode{Name: "pass"},
+												},
+											},
+										},
+										{
+											Op: &dython.QueueGetAssignOpNode{
+												Name:  "x",
+												Queue: "a",
+											},
+											Body: []dython.StmtNode{
+												&dython.ExprStmtNode{
+													X: &dython.CallExprNode{
+														Fun: "bar",
+														Args: []dython.ExprNode{
+															&dython.IdentNode{Name: "x"},
+														},
+													},
+												},
+											},
+										},
+										{
+											Default: true,
+											Body: []dython.StmtNode{
+												&dython.ExprStmtNode{
+													X: &dython.IdentNode{Name: "pass"},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+}
+
 func TestParseErrors(t *testing.T) {
 	tests := []parseErrorTestCase{
 		{
@@ -1278,12 +1341,6 @@ func TestParseErrors(t *testing.T) {
 			expectedError: "expected '['",
 		},
 		{
-			name:  "unexpected async in body",
-			input: "async def foo():\n    async foo()",
-
-			expectedError: "unexpected async",
-		},
-		{
 			name:          "lock missing open paren",
 			input:         "async def foo():\n    x = dpslio.Lock)",
 			expectedError: "expected '('",
@@ -1294,56 +1351,26 @@ func TestParseErrors(t *testing.T) {
 			expectedError: "expected ')'",
 		},
 		{
-			name:  "task group missing dpslio",
-			input: "async def foo():\n    async with () as tg:\n        x = 1",
-
-			expectedError: "unexpected async",
-		},
-		{
-			name: "task group missing open paren",
-			input: "async def foo():\n" +
-				"    async with dpslio.TaskGroup) as tg:\n" +
-				"        x = 1",
+			name:          "wait group missing open paren",
+			input:         "async def foo():\n    x = dpslio.WaitGroup)",
 			expectedError: "expected '('",
 		},
 		{
-			name: "task group missing close paren",
-			input: "async def foo():\n" +
-				"    async with dpslio.TaskGroup( as tg:\n" +
-				"        x = 1",
+			name:          "wait group missing close paren",
+			input:         "async def foo():\n    x = dpslio.WaitGroup(",
 			expectedError: "expected ')'",
 		},
 		{
-			name: "task group missing as",
-			input: "async def foo():\n" +
-				"    async with dpslio.TaskGroup() tg:\n" +
-				"        x = 1",
-			expectedError: "expected 'as'",
-		},
-		{
-			name: "task group missing identifier",
-			input: "async def foo():\n" +
-				"    async with dpslio.TaskGroup() as :\n" +
-				"        x = 1",
-			expectedError: "expected identifier",
-		},
-		{
-			name:  "add task group missing open paren",
-			input: "async def foo():\n    tg.create_task worker())",
+			name:  "add wait group missing open paren",
+			input: "async def foo():\n    wg.add 2)",
 
 			expectedError: "expected '('",
 		},
 		{
-			name:  "add task group missing close paren",
-			input: "async def foo():\n    tg.create_task(worker()",
+			name:  "add wait group missing close paren",
+			input: "async def foo():\n    wg.add(2",
 
 			expectedError: "expected ')'",
-		},
-		{
-			name:  "add task group missing call expression",
-			input: "async def foo():\n    tg.create_task(123)",
-
-			expectedError: "expected 'IDENT'",
 		},
 		{
 			name:  "await requires call expression",

@@ -67,7 +67,7 @@ class BodyLabeledBlock:
 
 @dataclass
 class AwaitBlock:
-    fut: Future
+    futs: list[Future]
     line: int
 
     def is_block(self) -> None:
@@ -139,7 +139,7 @@ def body_labeled(line: int, label: str, *stmts: Block) -> BodyLabeledBlock:
 
 
 def await_block(line: int, start: StartFunc, trigger: TriggerFunc) -> AwaitBlock:
-    return AwaitBlock(fut=Future(start=start, trigger=trigger), line=line)
+    return AwaitBlock(futs=[Future(start=start, trigger=trigger)], line=line)
 
 
 def sync(line: int, stmt: Callable[[Context], None]) -> SyncBlock:
@@ -226,6 +226,39 @@ def send(
         pass
 
     return await_block(line, _start, _trigger)
+
+
+def recv_any(
+    line: int,
+    count: int,
+    ids: Callable[[Context], list[str]],
+    ref: Callable[[Context, bytes, int], None],
+) -> AwaitBlock:
+    def _make_future(idx: int) -> Future:
+        def _start(ctx: Context) -> Event:
+            return ChannelRecvEvent(id=ids(ctx)[idx])
+
+        def _trigger(ctx: Context, notify: EventNotify) -> None:
+            if hasattr(notify, "value"):
+                ref(ctx, notify.value, idx)
+
+        return Future(start=_start, trigger=_trigger)
+
+    return AwaitBlock(futs=[_make_future(i) for i in range(count)], line=line)
+
+
+def deser(
+    line: int,
+    data: Callable[[Context], bytes],
+    type_: type,
+    ret: Callable[[Context, Any], None],
+) -> SyncBlock:
+    def _stmt(ctx: Context) -> None:
+        origin = get_origin(type_)
+        value = msgspec.msgpack.decode(data(ctx), type=origin if origin else type_)
+        ret(ctx, value)
+
+    return sync(line, _stmt)
 
 
 def recv(

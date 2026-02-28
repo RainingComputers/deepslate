@@ -98,16 +98,16 @@ func (l LockTypeNode) Loc() (int, int, int) {
 }
 func (l LockTypeNode) typeNode() {}
 
-type TaskGroupTypeNode struct {
+type WaitGroupTypeNode struct {
 	Position int
 	Line     int
 	Col      int
 }
 
-func (t TaskGroupTypeNode) Loc() (int, int, int) {
+func (t WaitGroupTypeNode) Loc() (int, int, int) {
 	return t.Position, t.Line, t.Col
 }
-func (t TaskGroupTypeNode) typeNode() {}
+func (t WaitGroupTypeNode) typeNode() {}
 
 type UserTypeNode struct {
 	Name     string
@@ -293,22 +293,9 @@ func (r ReturnStmtNode) Loc() (int, int, int) {
 }
 func (r ReturnStmtNode) stmtNode() {}
 
-type TaskGroupStmtNode struct {
-	Name     string
-	Body     BlockNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (t TaskGroupStmtNode) Loc() (int, int, int) {
-	return t.Position, t.Line, t.Col
-}
-func (t TaskGroupStmtNode) stmtNode() {}
-
 type AddTaskGroupStmtNode struct {
 	Group    string
-	Call     CallExprNode
+	Value    ExprNode
 	Position int
 	Line     int
 	Col      int
@@ -318,6 +305,18 @@ func (a AddTaskGroupStmtNode) Loc() (int, int, int) {
 	return a.Position, a.Line, a.Col
 }
 func (a AddTaskGroupStmtNode) stmtNode() {}
+
+type WaitTaskGroupStmtNode struct {
+	Group    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (w WaitTaskGroupStmtNode) Loc() (int, int, int) {
+	return w.Position, w.Line, w.Col
+}
+func (w WaitTaskGroupStmtNode) stmtNode() {}
 
 type DoneTaskGroupStmtNode struct {
 	Group    string
@@ -354,6 +353,61 @@ func (u UnlockStmtNode) Loc() (int, int, int) {
 	return u.Position, u.Line, u.Col
 }
 func (u UnlockStmtNode) stmtNode() {}
+
+type SelectStmtNode struct {
+	Cases    []SelectCaseNode
+	Position int
+	Line     int
+	Col      int
+}
+
+func (s SelectStmtNode) Loc() (int, int, int) {
+	return s.Position, s.Line, s.Col
+}
+func (s SelectStmtNode) stmtNode() {}
+
+type SelectCaseNode struct {
+	Op       QueueOpNode
+	Body     []StmtNode
+	Default  bool
+	Position int
+	Line     int
+	Col      int
+}
+
+func (s SelectCaseNode) Loc() (int, int, int) {
+	return s.Position, s.Line, s.Col
+}
+
+type QueueOpNode interface {
+	transpilers.Node
+	queueOpNode()
+}
+
+type QueueGetOpNode struct {
+	Queue    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueueGetOpNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueueGetOpNode) queueOpNode() {}
+
+type QueueGetAssignOpNode struct {
+	Name     string
+	Queue    string
+	Position int
+	Line     int
+	Col      int
+}
+
+func (q QueueGetAssignOpNode) Loc() (int, int, int) {
+	return q.Position, q.Line, q.Col
+}
+func (q QueueGetAssignOpNode) queueOpNode() {}
 
 type CaseClauseNode struct {
 	Pattern  ExprNode
@@ -494,6 +548,17 @@ func (l LockExprNode) Loc() (int, int, int) {
 	return l.Position, l.Line, l.Col
 }
 func (l LockExprNode) exprNode() {}
+
+type WaitGroupExprNode struct {
+	Position int
+	Line     int
+	Col      int
+}
+
+func (w WaitGroupExprNode) Loc() (int, int, int) {
+	return w.Position, w.Line, w.Col
+}
+func (w WaitGroupExprNode) exprNode() {}
 
 type IsInstanceNode struct {
 	Value    ExprNode

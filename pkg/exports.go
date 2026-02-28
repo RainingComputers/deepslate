@@ -73,6 +73,16 @@ func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock
 func Recv[T any](line int, id func(Context) string, ret func(Context, T)) AwaitBlock {
 	return runtime.Recv[T](line, id, ret)
 }
+func RecvAny(
+	line int,
+	ids []func(Context) string,
+	ref func(Context, []byte, int),
+) AwaitBlock {
+	return runtime.RecvAny(line, ids, ref)
+}
+func Deser[T any](line int, data func(Context) []byte, ret func(Context, T)) SyncBlock {
+	return runtime.Deser(line, data, ret)
+}
 func WaitGroup(
 	line int, value func(Context) int,
 	ret func(Context, string),

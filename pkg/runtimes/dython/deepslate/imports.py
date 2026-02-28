@@ -355,7 +355,7 @@ def _dython_type(
         if annotation is dpslio.Lock:
             return "ds.MutexRef", ""
 
-        if annotation is dpslio.TaskGroup:
+        if annotation is dpslio.WaitGroup:
             return "ds.WgRef", ""
 
     if inspect.isclass(annotation) and dataclasses.is_dataclass(annotation):

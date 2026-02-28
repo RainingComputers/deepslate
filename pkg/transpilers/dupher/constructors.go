@@ -374,3 +374,51 @@ func releaseWrap(identVar string, line int) string {
 		identVar,
 	)
 }
+
+func recvAnyWrap(
+	chanVars []string, chanTypes []string,
+	dataVar string, idxVar string, line int,
+) string {
+	var idFuncs []string
+	for i, chanVar := range chanVars {
+		idFuncs = append(idFuncs, fmt.Sprintf(
+			"func(ctx ds.Context) string { return ds.GetVar[%s](ctx, \"%s\") }",
+			chanTypes[i],
+			chanVar,
+		))
+	}
+
+	return fmt.Sprintf(
+		"ds.RecvAny(%d, []func(ds.Context) string{%s}, "+
+			"func(ctx ds.Context, data []byte, idx int) "+
+			"{ ctx.SetVar(\"%s\", data); "+
+			"ctx.SetVar(\"%s\", idx) })",
+		line,
+		strings.Join(idFuncs, ", "),
+		dataVar,
+		idxVar,
+	)
+}
+
+func deserWrap(dataVar string, elemType string, targetVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.Deser[%s](%d, "+
+			"func(ctx ds.Context) []byte "+
+			"{ return ds.GetVar[[]byte](ctx, \"%s\") }, "+
+			"func(ctx ds.Context, v %s) "+
+			"{ ctx.SetVar(\"%s\", v) })",
+		elemType,
+		line,
+		dataVar,
+		elemType,
+		targetVar,
+	)
+}
+
+func selectIdxCheck(idxVar string, idx int) string {
+	return fmt.Sprintf(
+		"(ds.GetVar[int](ctx, \"%s\") == %d)",
+		idxVar,
+		idx,
+	)
+}

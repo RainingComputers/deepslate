@@ -67,9 +67,16 @@ func compileBlock(ctx *compileContext, blk Block) {
 		}
 
 	case AwaitBlock:
+		starts := make([]StartFunc, len(b.futs))
+		triggers := make([]TriggerFunc, len(b.futs))
+		for i, f := range b.futs {
+			starts[i] = f.start
+			triggers[i] = f.trigger
+		}
+
 		ctx.instructions = append(ctx.instructions, Select{
-			Start:   []StartFunc{b.fut.start},
-			Trigger: []TriggerFunc{b.fut.trigger},
+			Start:   starts,
+			Trigger: triggers,
 			Line:    b.line,
 		})
 

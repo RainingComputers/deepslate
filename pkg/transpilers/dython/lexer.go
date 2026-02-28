@@ -314,7 +314,8 @@ func isTwoCharOperator(runes []rune) bool {
 
 	return (runes[0] == '=' && runes[1] == '=') ||
 		(runes[0] == '!' && runes[1] == '=') ||
-		(runes[0] == '-' && runes[1] == '>')
+		(runes[0] == '-' && runes[1] == '>') ||
+		(runes[0] == ':' && runes[1] == '=')
 }
 
 func twoCharTokenKind(text string) TokenKind {
@@ -325,6 +326,8 @@ func twoCharTokenKind(text string) TokenKind {
 		return NOT_EQUAL
 	case "->":
 		return ARROW
+	case ":=":
+		return WALRUS
 	default:
 		return INVALID
 	}

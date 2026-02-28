@@ -544,6 +544,66 @@ func MutexParentFlowSpec() {
 				{sleep: 3 * time.Second, wantVars: map[string]any{"r1": 1, "r2": 1}},
 			},
 		},
+		{
+			name:     "select_channel",
+			flowName: "SelectParentFlow",
+			source: map[string]string{
+				"selectchildfast.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+	"time"
+)
+
+func SelectChildFastSpec(ch chan int, wg sync.WaitGroup) {
+	prelude.Sleep(1 * time.Second)
+	ch <- 1
+	wg.Done()
+}
+`,
+				"selectchildslow.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+	"time"
+)
+
+func SelectChildSlowSpec(ch chan int, wg sync.WaitGroup) {
+	prelude.Sleep(5 * time.Second)
+	ch <- 2
+	wg.Done()
+}
+`,
+				"selectparent.ds.go": `package main
+
+import "sync"
+
+func SelectParentFlowSpec() {
+	ch1 := make(chan int)
+	ch2 := make(chan int)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go SelectChildFastSpec(ch1, wg)
+	go SelectChildSlowSpec(ch2, wg)
+	var result int = 0
+	select {
+	case x := <-ch1:
+		result = x
+	case y := <-ch2:
+		result = y
+	}
+	_ = result
+	wg.Wait()
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 3 * time.Second, wantVars: map[string]any{"result": 1}},
+				{sleep: 5 * time.Second},
+			},
+		},
 	}
 
 	httpAddr, controlAddr, shutdown, err := spawnBinary(tests)

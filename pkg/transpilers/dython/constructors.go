@@ -315,3 +315,46 @@ func releaseWrapBlock(identVar string, line int) string {
 		identVar,
 	)
 }
+
+func recvAnyWrap(
+	chanVars []string, chanTypes []string,
+	dataVar string, idxVar string, line int,
+) string {
+	var idExprs []string
+	for i, chanVar := range chanVars {
+		idExprs = append(idExprs, fmt.Sprintf(
+			"ctx.get_var(\"%s\", %s)",
+			chanVar,
+			chanTypes[i],
+		))
+	}
+
+	return fmt.Sprintf(
+		"ds.recv_any(%d, %d, lambda ctx: [%s], "+
+			"lambda ctx, data, idx: (%s, %s))",
+		line,
+		len(chanVars),
+		strings.Join(idExprs, ", "),
+		setVar(dataVar, "data"),
+		setVar(idxVar, "idx"),
+	)
+}
+
+func deserWrap(dataVar string, elemType string, targetVar string, line int) string {
+	return fmt.Sprintf(
+		"ds.deser(%d, lambda ctx: ctx.get_var(\"%s\", bytes), %s, "+
+			"lambda ctx, v: %s)",
+		line,
+		dataVar,
+		elemType,
+		setVar(targetVar, "v"),
+	)
+}
+
+func selectIdxCheck(idxVar string, idx int) string {
+	return fmt.Sprintf(
+		"(ctx.get_var(\"%s\", int) == %d)",
+		idxVar,
+		idx,
+	)
+}

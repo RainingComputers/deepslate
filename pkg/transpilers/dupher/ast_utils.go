@@ -196,10 +196,6 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ChanRecvOpNode)
 		return ok && isChanRecvOpNodeEqual(n1, n2)
 
-	case *ChanSendOpNode:
-		n2, ok := b.(*ChanSendOpNode)
-		return ok && isChanSendOpNodeEqual(n1, n2)
-
 	case *ChanRecvAssignOpNode:
 		n2, ok := b.(*ChanRecvAssignOpNode)
 		return ok && isChanRecvAssignOpNodeEqual(n1, n2)
@@ -547,10 +543,6 @@ func isMapLiteralNodeEqual(a, b *MapLiteralNode) bool {
 
 func isChanRecvOpNodeEqual(a, b *ChanRecvOpNode) bool {
 	return a.Chan == b.Chan
-}
-
-func isChanSendOpNodeEqual(a, b *ChanSendOpNode) bool {
-	return a.Chan == b.Chan && IsEqualNode(a.Value, b.Value)
 }
 
 func isChanRecvAssignOpNodeEqual(a, b *ChanRecvAssignOpNode) bool {

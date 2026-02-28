@@ -303,7 +303,7 @@ from deepslate import flow, http_listen, DSError
 
 
 @flow
-async def child_wg_flow_a(wg: dpslio.TaskGroup):
+async def child_wg_flow_a(wg: dpslio.WaitGroup):
     request_data: bytes | DSError
     request_data = http_listen("POST", "/child_wg_a")
     if not isinstance(request_data, bytes):
@@ -316,7 +316,7 @@ from deepslate import flow, http_listen, DSError
 
 
 @flow
-async def child_wg_flow_b(wg: dpslio.TaskGroup):
+async def child_wg_flow_b(wg: dpslio.WaitGroup):
     request_data: bytes | DSError
     request_data = http_listen("POST", "/child_wg_b")
     if not isinstance(request_data, bytes):
@@ -332,9 +332,11 @@ from .child_wg_flow_b import child_wg_flow_b
 
 @flow
 async def wg_parent_flow() -> None:
-    async with dpslio.TaskGroup() as tg:
-        tg.create_task(child_wg_flow_a(tg))
-        tg.create_task(child_wg_flow_b(tg))
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(2)
+    dpslio.create_task(child_wg_flow_a(wg))
+    dpslio.create_task(child_wg_flow_b(wg))
+    await wg.wait()
     completed: int = 1
 """,
             },
@@ -385,7 +387,7 @@ from .helpers import format_route
 
 
 @flow
-async def child_chan_flow(ch: dpslio.Queue[int], wg: dpslio.TaskGroup):
+async def child_chan_flow(ch: dpslio.Queue[int], wg: dpslio.WaitGroup):
     value: int = await ch.get()
     route: str = format_route(value)
     request_data: bytes | DSError
@@ -405,9 +407,11 @@ async def chan_parent_flow() -> None:
     ch: dpslio.Queue[int] = dpslio.Queue[int]()
     await ch.put(1)
     await ch.put(2)
-    async with dpslio.TaskGroup() as tg:
-        tg.create_task(child_chan_flow(ch, tg))
-        tg.create_task(child_chan_flow(ch, tg))
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(2)
+    dpslio.create_task(child_chan_flow(ch, wg))
+    dpslio.create_task(child_chan_flow(ch, wg))
+    await wg.wait()
     completed: int = 1
 """,
             },
@@ -434,6 +438,54 @@ async def chan_parent_flow() -> None:
                 WorkerTestStep(
                     sleep=3.0,
                     want_vars={"completed": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="select",
+            flow_name="select_parent_flow",
+            source={
+                "sel_child_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow, sleep
+
+
+@flow
+async def sel_child_flow(ch: dpslio.Queue[int], v: int, d: float, wg: dpslio.WaitGroup):
+    sleep(d)
+    await ch.put(v)
+    await wg.done()
+""",
+                "select_parent_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+from .sel_child_flow import sel_child_flow
+
+
+@flow
+async def select_parent_flow() -> None:
+    ch1: dpslio.Queue[int] = dpslio.Queue[int]()
+    ch2: dpslio.Queue[int] = dpslio.Queue[int]()
+    result: int = 0
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(2)
+    dpslio.create_task(sel_child_flow(ch1, 1, 0.5, wg))
+    dpslio.create_task(sel_child_flow(ch2, 2, 5.0, wg))
+    match dpslio.select:
+        case _ if v := await ch1.get():
+            result = v
+        case _ if v := await ch2.get():
+            result = v
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"result": 1},
+                ),
+                WorkerTestStep(
+                    sleep=5.0,
                 ),
             ],
             want_traces=[],

@@ -742,6 +742,78 @@ func WaitGroupMutexOps() ds.ProgramBlock {
 }
 `,
 		},
+		{
+			name: "select statement with assignment",
+			input: `package main
+
+func SelectStmt() {
+	ch1 := make(chan int)
+	ch2 := make(chan int)
+	var result int = 0
+	select {
+	case x := <-ch1:
+		result = x
+	case y := <-ch2:
+		result = y
+	}
+	_ = result
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func SelectStmt() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Chan(4, func(ctx ds.Context, id string) { ctx.SetVar("ch1", id) }),
+		ds.Chan(5, func(ctx ds.Context, id string) { ctx.SetVar("ch2", id) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("result", (0)) }),
+		ds.RecvAny(7, []func(ds.Context) string{func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch1") }, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch2") }}, func(ctx ds.Context, data []byte, idx int) { ctx.SetVar("__select_27_data__", data); ctx.SetVar("__select_27_idx__", idx) }),
+		ds.If(8, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "__select_27_idx__") == 0) }, ds.Body(8,
+			ds.Deser[int](8, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "__select_27_data__") }, func(ctx ds.Context, v int) { ctx.SetVar("x", v) }),
+			ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("result", (ds.GetVar[int](ctx, "x"))) }),
+		), ds.Body(10,
+			ds.If(10, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "__select_27_idx__") == 1) }, ds.Body(10,
+				ds.Deser[int](10, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "__select_27_data__") }, func(ctx ds.Context, v int) { ctx.SetVar("y", v) }),
+				ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("result", (ds.GetVar[int](ctx, "y"))) }),
+			), ds.Body(7, ds.Pass(7))),
+		)),
+		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "result"))) }),
+	), <input>, "SelectStmt")
+}
+`,
+		},
+		{
+			name: "select statement without assignment",
+			input: `package main
+
+func SelectNoAssign() {
+	var ch chan int
+	var result int = 0
+	select {
+	case <-ch:
+		result = 1
+	}
+	_ = result
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+)
+func SelectNoAssign() ds.ProgramBlock {
+	return ds.Program(ds.Body(3,
+		ds.Chan(4, func(ctx ds.Context, id string) { ctx.SetVar("ch", id) }),
+		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("result", (0)) }),
+		ds.RecvAny(6, []func(ds.Context) string{func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }}, func(ctx ds.Context, data []byte, idx int) { ctx.SetVar("__select_17_data__", data); ctx.SetVar("__select_17_idx__", idx) }),
+		ds.If(7, func(ctx ds.Context) bool { return (ds.GetVar[int](ctx, "__select_17_idx__") == 0) }, ds.Body(7,
+			ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("result", (1)) }),
+		), ds.Body(6, ds.Pass(6))),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "result"))) }),
+	), <input>, "SelectNoAssign")
+}
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)
@@ -749,18 +821,6 @@ func WaitGroupMutexOps() ds.ProgramBlock {
 
 func TestTranspileErrors(t *testing.T) {
 	tests := []transpileErrorTestCase{
-		{
-			name: "channels not implemented - SelectStmtNode",
-			input: `package main
-func ChanSelect() {
-	var ch chan int
-	select {
-	case <-ch:
-	}
-}
-`,
-			expectedError: "channels not implemented",
-		},
 		{
 			name: "type mismatch on var decl",
 			input: `package main

@@ -30,6 +30,7 @@
     "Fcomplex",
     "flowargs",
     "fsyntax",
+    "futs",
     "GOARCH",
     "gofmt",
     "goimports",
@@ -105,6 +106,7 @@
     "varsser",
     "venv",
     "vmihailenco",
+    "WAITGROUP",
     "XDECREF"
   ],
   "python.defaultInterpreterPath": "./.venv/bin/python",

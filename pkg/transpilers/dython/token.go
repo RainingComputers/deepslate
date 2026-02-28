@@ -64,15 +64,15 @@ const (
 	CREATE_TASK
 	PUT
 	GET
-	TASKGROUP
-	WITH
-	AS
+	WAITGROUP
 	LOCK
 	DONE
 	ACQUIRE
 	RELEASE
+	SELECT
 	OPEN_CURLY
 	CLOSE_CURLY
+	WALRUS
 )
 
 type Token struct {
@@ -206,12 +206,8 @@ func tokenKindString(kind TokenKind) string {
 		return "put"
 	case GET:
 		return "get"
-	case TASKGROUP:
-		return "TaskGroup"
-	case WITH:
-		return "with"
-	case AS:
-		return "as"
+	case WAITGROUP:
+		return "WaitGroup"
 	case LOCK:
 		return "Lock"
 	case DONE:
@@ -220,10 +216,14 @@ func tokenKindString(kind TokenKind) string {
 		return "acquire"
 	case RELEASE:
 		return "release"
+	case SELECT:
+		return "select"
 	case OPEN_CURLY:
 		return "{"
 	case CLOSE_CURLY:
 		return "}"
+	case WALRUS:
+		return ":="
 	default:
 		return "UNKNOWN"
 	}
@@ -295,12 +295,8 @@ func keywordTokenKind(word string) TokenKind {
 		return PUT
 	case "get":
 		return GET
-	case "TaskGroup":
-		return TASKGROUP
-	case "with":
-		return WITH
-	case "as":
-		return AS
+	case "WaitGroup":
+		return WAITGROUP
 	case "Lock":
 		return LOCK
 	case "done":
@@ -309,6 +305,8 @@ func keywordTokenKind(word string) TokenKind {
 		return ACQUIRE
 	case "release":
 		return RELEASE
+	case "select":
+		return SELECT
 	default:
 		return IDENT
 	}

@@ -471,19 +471,6 @@ func (c ChanRecvOpNode) Loc() (int, int, int) {
 }
 func (c ChanRecvOpNode) chanOpNode() {}
 
-type ChanSendOpNode struct {
-	Chan     string
-	Value    ExprNode
-	Position int
-	Line     int
-	Col      int
-}
-
-func (c ChanSendOpNode) Loc() (int, int, int) {
-	return c.Position, c.Line, c.Col
-}
-func (c ChanSendOpNode) chanOpNode() {}
-
 type ChanRecvAssignOpNode struct {
 	Name     string
 	Chan     string

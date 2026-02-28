@@ -54,7 +54,7 @@ case ::= "case" expr ":" stmts | "default" ":" stmts
 
 select_cases ::= select_case select_cases | empty
 select_case ::= "case" channel_op ":" stmts | "default" ":" stmts
-channel_op ::= chan_recv | send_stmt | ident ":=" chan_recv
+channel_op ::= chan_recv | ident ":=" chan_recv
 chan_recv ::= "<-" ident
 
 expr ::= or_expr

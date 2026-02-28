@@ -265,10 +265,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 	case *SwitchStmtNode:
 		return switchStmt(ctx, *stmtNode, depth)
 	case *SelectStmtNode:
-		return &transpilers.TranspileError{
-			Message: "channels not implemented",
-			Node:    node,
-		}
+		return selectStmt(ctx, *stmtNode, depth)
 	case *ReturnStmtNode:
 		return return_(ctx, *stmtNode)
 	case *ReturnTupleStmtNode:
@@ -691,6 +688,158 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 
 	ctx.stmts = append(ctx.stmts, result)
 	return nil
+}
+
+func selectStmt(ctx *transpileContext, node SelectStmtNode, depth int) error {
+	var defaultNode *BlockNode
+	var caseNodes []SelectCaseNode
+	for _, caseNode := range node.Cases {
+		if caseNode.Default {
+			defaultNode = &BlockNode{
+				Stmts:    caseNode.Body,
+				Position: caseNode.Position,
+				Line:     caseNode.Line,
+			}
+		} else {
+			caseNodes = append(caseNodes, caseNode)
+		}
+	}
+
+	chanVars, chanTypes, elemTypes, assignVars, err :=
+		selectCaseChannelTypes(ctx, caseNodes)
+	if err != nil {
+		return err
+	}
+
+	dataVar := fmt.Sprintf("__select_%d_data__", node.Position)
+	idxVar := fmt.Sprintf("__select_%d_idx__", node.Position)
+	recvAnyStr := recvAnyWrap(chanVars, chanTypes, dataVar, idxVar, node.Line)
+
+	var defaultNodeStr string
+	if defaultNode != nil {
+		defaultNodeStr, err = block(ctx, *defaultNode, depth+len(caseNodes))
+		if err != nil {
+			return err
+		}
+	} else {
+		defaultNodeStr = emptyBody(node.Line)
+	}
+
+	result, err := selectIfChain(
+		ctx, caseNodes, elemTypes, assignVars,
+		dataVar, idxVar, defaultNodeStr, depth,
+	)
+	if err != nil {
+		return err
+	}
+
+	ctx.stmts = append(ctx.stmts, recvAnyStr)
+	ctx.stmts = append(ctx.stmts, result)
+	return nil
+}
+
+func selectCaseChannelTypes(
+	ctx *transpileContext,
+	caseNodes []SelectCaseNode,
+) ([]string, []string, []string, []string, error) {
+	var chanVars []string
+	var chanTypes []string
+	var elemTypes []string
+	var assignVars []string
+
+	for _, caseNode := range caseNodes {
+		switch op := caseNode.Op.(type) {
+		case *ChanRecvOpNode:
+			chanType := ctx.varTypes[op.Chan]
+			elemType, err := chanElemType(chanType)
+			if err != nil {
+				return nil, nil, nil, nil, err
+			}
+
+			chanVars = append(chanVars, op.Chan)
+			chanTypes = append(chanTypes, chanType)
+			elemTypes = append(elemTypes, elemType)
+			assignVars = append(assignVars, "")
+
+		case *ChanRecvAssignOpNode:
+			chanType := ctx.varTypes[op.Chan]
+			elemType, err := chanElemType(chanType)
+			if err != nil {
+				return nil, nil, nil, nil, err
+			}
+
+			ctx.varTypes[op.Name] = elemType
+			chanVars = append(chanVars, op.Chan)
+			chanTypes = append(chanTypes, chanType)
+			elemTypes = append(elemTypes, elemType)
+			assignVars = append(assignVars, op.Name)
+
+		default:
+			return nil, nil, nil, nil, &transpilers.TranspileError{
+				Message: "unexpected channel operation in select case",
+				Node:    caseNode.Op,
+			}
+		}
+	}
+
+	return chanVars, chanTypes, elemTypes, assignVars, nil
+}
+
+func selectIfChain(
+	ctx *transpileContext,
+	caseNodes []SelectCaseNode,
+	elemTypes []string,
+	assignVars []string,
+	dataVar string,
+	idxVar string,
+	defaultNodeStr string,
+	depth int,
+) (string, error) {
+	result := ""
+
+	for i := len(caseNodes) - 1; i >= 0; i-- {
+		caseNode := caseNodes[i]
+		condStr := selectIdxCheck(idxVar, i)
+
+		var beforeStmts []string
+		if assignVars[i] != "" {
+			beforeStmts = append(
+				beforeStmts,
+				deserWrap(dataVar, elemTypes[i], assignVars[i], caseNode.Line),
+			)
+		}
+
+		yesBodyStr, err := blockWrap(
+			ctx,
+			BlockNode{
+				Stmts:    caseNode.Body,
+				Position: caseNode.Position,
+				Line:     caseNode.Line,
+			},
+			depth+i+1,
+			beforeStmts,
+			nil,
+			"",
+			caseNode.Line,
+		)
+		if err != nil {
+			return "", err
+		}
+
+		var noBodyStr string
+		if i == len(caseNodes)-1 {
+			noBodyStr = defaultNodeStr
+		} else {
+			nextCaseLine := caseNodes[i+1].Line
+			noBodyStr = bodyWrap(
+				[]string{indentStmt(depth+1, result)}, depth+1, "", nextCaseLine,
+			)
+		}
+
+		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
+	}
+
+	return result, nil
 }
 
 func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
@@ -1406,9 +1555,9 @@ func chanExpr(ctx *transpileContext, node ChanExprNode) (string, string, error) 
 
 func chanRecvExpr(ctx *transpileContext, node ChanRecvNode) (string, string, error) {
 	chanType := ctx.varTypes[node.Chan]
-	elemType := chanElemType(chanType)
-	if elemType == "" {
-		elemType = "any"
+	elemType, err := chanElemType(chanType)
+	if err != nil {
+		return "", "", err
 	}
 
 	retVarName := retVar(node.Position, 0)
@@ -1428,9 +1577,12 @@ func sendStmt(ctx *transpileContext, node SendStmtNode) error {
 	}
 
 	chanType := ctx.varTypes[node.Chan]
-	elemType := chanElemType(chanType)
+	elemType, err := chanElemType(chanType)
+	if err != nil {
+		return err
+	}
 
-	if elemType != "" && notSameType(valueType, elemType) {
+	if notSameType(valueType, elemType) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"send type %s does not match channel element type %s",
@@ -1587,12 +1739,12 @@ func isChanRef(typ string) bool {
 	return strings.HasPrefix(typ, "ds.ChanRef[")
 }
 
-func chanElemType(typ string) string {
+func chanElemType(typ string) (string, error) {
 	if isChanRef(typ) {
-		return typ[len("ds.ChanRef[") : len(typ)-1]
+		return typ[len("ds.ChanRef[") : len(typ)-1], nil
 	}
 
-	return ""
+	return "", fmt.Errorf("type %s is not a channel type", typ)
 }
 
 func notSameType(lhs, rhs string) bool {

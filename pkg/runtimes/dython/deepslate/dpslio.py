@@ -1,5 +1,3 @@
-from typing import Any
-
 from deepslate.constants import _STUB_MSG
 
 
@@ -19,19 +17,19 @@ class Lock:
         raise NotImplementedError(_STUB_MSG)
 
 
-class TaskGroup:
-    def create_task(self, coro: object) -> None:
+class WaitGroup:
+    def add(self, n: int) -> None:
         raise NotImplementedError(_STUB_MSG)
 
     async def done(self) -> None:
         raise NotImplementedError(_STUB_MSG)
 
-    async def __aenter__(self) -> "TaskGroup":
-        raise NotImplementedError(_STUB_MSG)
-
-    async def __aexit__(self, *args: Any) -> None:
+    async def wait(self) -> None:
         raise NotImplementedError(_STUB_MSG)
 
 
 def create_task(coro: object) -> None:
     raise NotImplementedError(_STUB_MSG)
+
+
+select = object()

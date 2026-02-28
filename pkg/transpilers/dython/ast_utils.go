@@ -44,8 +44,8 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*LockTypeNode)
 		return ok && isLockTypeNodeEqual(n1, n2)
 
-	case *TaskGroupTypeNode:
-		_, ok := b.(*TaskGroupTypeNode)
+	case *WaitGroupTypeNode:
+		_, ok := b.(*WaitGroupTypeNode)
 		return ok
 
 	case *UserTypeNode:
@@ -112,13 +112,13 @@ func IsEqualNode(a, b transpilers.Node) bool {
 		n2, ok := b.(*ReturnStmtNode)
 		return ok && isReturnStmtNodeEqual(n1, n2)
 
-	case *TaskGroupStmtNode:
-		n2, ok := b.(*TaskGroupStmtNode)
-		return ok && isTaskGroupStmtNodeEqual(n1, n2)
-
 	case *AddTaskGroupStmtNode:
 		n2, ok := b.(*AddTaskGroupStmtNode)
 		return ok && isAddTaskGroupStmtNodeEqual(n1, n2)
+
+	case *WaitTaskGroupStmtNode:
+		n2, ok := b.(*WaitTaskGroupStmtNode)
+		return ok && isWaitTaskGroupStmtNodeEqual(n1, n2)
 
 	case *DoneTaskGroupStmtNode:
 		n2, ok := b.(*DoneTaskGroupStmtNode)
@@ -131,6 +131,22 @@ func IsEqualNode(a, b transpilers.Node) bool {
 	case *UnlockStmtNode:
 		n2, ok := b.(*UnlockStmtNode)
 		return ok && isUnlockStmtNodeEqual(n1, n2)
+
+	case *SelectStmtNode:
+		n2, ok := b.(*SelectStmtNode)
+		return ok && isSelectStmtNodeEqual(n1, n2)
+
+	case SelectCaseNode:
+		n2, ok := b.(SelectCaseNode)
+		return ok && isSelectCaseNodeEqual(n1, n2)
+
+	case *QueueGetOpNode:
+		n2, ok := b.(*QueueGetOpNode)
+		return ok && n1.Queue == n2.Queue
+
+	case *QueueGetAssignOpNode:
+		n2, ok := b.(*QueueGetAssignOpNode)
+		return ok && n1.Name == n2.Name && n1.Queue == n2.Queue
 
 	case *IdentNode:
 		n2, ok := b.(*IdentNode)
@@ -167,6 +183,10 @@ func IsEqualNode(a, b transpilers.Node) bool {
 	case *LockExprNode:
 		n2, ok := b.(*LockExprNode)
 		return ok && isLockExprNodeEqual(n1, n2)
+
+	case *WaitGroupExprNode:
+		_, ok := b.(*WaitGroupExprNode)
+		return ok
 
 	case *IsInstanceNode:
 		n2, ok := b.(*IsInstanceNode)
@@ -474,12 +494,12 @@ func isDictLiteralNodeEqual(a, b *DictLiteralNode) bool {
 	return true
 }
 
-func isTaskGroupStmtNodeEqual(a, b *TaskGroupStmtNode) bool {
-	return a.Name == b.Name && IsEqualNode(a.Body, b.Body)
+func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
+	return a.Group == b.Group && IsEqualNode(a.Value, b.Value)
 }
 
-func isAddTaskGroupStmtNodeEqual(a, b *AddTaskGroupStmtNode) bool {
-	return a.Group == b.Group && IsEqualNode(a.Call, b.Call)
+func isWaitTaskGroupStmtNodeEqual(a, b *WaitTaskGroupStmtNode) bool {
+	return a.Group == b.Group
 }
 
 func isDoneTaskGroupStmtNodeEqual(a, b *DoneTaskGroupStmtNode) bool {
@@ -492,4 +512,40 @@ func isLockStmtNodeEqual(a, b *LockStmtNode) bool {
 
 func isUnlockStmtNodeEqual(a, b *UnlockStmtNode) bool {
 	return a.Ident == b.Ident
+}
+
+func isSelectStmtNodeEqual(a, b *SelectStmtNode) bool {
+	if len(a.Cases) != len(b.Cases) {
+		return false
+	}
+
+	for i := range a.Cases {
+		if !IsEqualNode(a.Cases[i], b.Cases[i]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isSelectCaseNodeEqual(a, b SelectCaseNode) bool {
+	if a.Default != b.Default {
+		return false
+	}
+
+	if !IsEqualNode(a.Op, b.Op) {
+		return false
+	}
+
+	if len(a.Body) != len(b.Body) {
+		return false
+	}
+
+	for i := range a.Body {
+		if !IsEqualNode(a.Body[i], b.Body[i]) {
+			return false
+		}
+	}
+
+	return true
 }
