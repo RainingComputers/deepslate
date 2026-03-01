@@ -63,8 +63,11 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 .grid-a2212 {
-  grid-template-columns: auto 1fr 1fr 0.5fr 0.5fr 1fr;
+  grid-template-columns:
+    1rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.5fr)
+    minmax(0, 0.5fr) minmax(0, 1fr);
   gap: 1rem;
+  align-items: center;
 }
 .col-full {
   grid-column: 1 / -1;
@@ -260,6 +263,11 @@ tr.clickable:hover {
   font-size: 0.875rem;
   list-style: none;
 }
+.accordion summary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .accordion summary::before {
   content: "▶";
   font-size: 0.625rem;
@@ -331,6 +339,12 @@ tr.clickable:hover {
 }
 .theme-toggle:hover {
   color: var(--fg);
+}
+
+/* -=[Inspect Link]=- */
+.inspect-link {
+  display: block;
+  font-size: 0.75rem;
 }
 
 /* -=[Animations]=- */

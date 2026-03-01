@@ -169,11 +169,12 @@ def impure_block(
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         stmt(ctx)
 
-    return await_block(
-        line,
-        lambda ctx: CheckpointEvent(id=ctx.gen_key()),
-        _trigger,
-    )
+    def _start(ctx: Context) -> Event:
+        key = "impure-" + ctx.gen_key()
+
+        return CheckpointEvent(id=key)
+
+    return await_block(line, _start, _trigger)
 
 
 def sub_program(
@@ -186,12 +187,12 @@ def sub_program(
         child_ctx = Context(vars=args)
         ser_args = ser_ctx(child_ctx)
 
-        id_ = ctx.gen_key()
+        key = "spawn-" + program_name + "-" + ctx.gen_key()
 
         return SpawnEvent(
-            id=id_,
+            id=key,
             program=program_name,
-            name=program_name + "-" + id_,
+            name=key,
             args=ser_args,
         )
 
@@ -203,10 +204,11 @@ def sub_program(
 
 def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
-        id_ = ctx.gen_key()
-        ret(ctx, id_)
+        key = "chan-" + ctx.gen_key()
 
-        return ChannelCreateEvent(id=id_)
+        ret(ctx, key)
+
+        return ChannelCreateEvent(id=key)
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass
@@ -220,7 +222,10 @@ def send(
     value: Callable[[Context], Any],
 ) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
-        return ChannelSendEvent(id=id(ctx), value=msgspec.msgpack.encode(value(ctx)))
+        return ChannelSendEvent(
+            id=id(ctx),
+            value=msgspec.msgpack.encode(value(ctx)),
+        )
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass
@@ -287,10 +292,11 @@ def wait_group(
     ret: Callable[[Context, str], None],
 ) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
-        id_ = ctx.gen_key()
-        ret(ctx, id_)
+        key = "wg-" + ctx.gen_key()
 
-        return WaitGroupCreateEvent(id=id_, value=value(ctx))
+        ret(ctx, key)
+
+        return WaitGroupCreateEvent(id=key, value=value(ctx))
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass
@@ -334,9 +340,11 @@ def wait(line: int, id: Callable[[Context], str]) -> AwaitBlock:
 
 def mutex(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
-        id_ = ctx.gen_key()
-        ret(ctx, id_)
-        return MutexCreateEvent(id=id_)
+        key = "mutex-" + ctx.gen_key()
+
+        ret(ctx, key)
+
+        return MutexCreateEvent(id=key)
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass

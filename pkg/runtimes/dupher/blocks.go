@@ -110,7 +110,9 @@ func Goto(line int, name string) GotoBlock {
 func Impure(line int, stmt func(Context)) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
-			return platforms.CheckpointEvent{Id: ctx.GenKey()}, nil
+			key := "impure-" + ctx.GenKey()
+
+			return platforms.CheckpointEvent{Id: key}, nil
 		},
 		func(ctx Context, _ platforms.EventNotify) error {
 			stmt(ctx)
@@ -131,12 +133,12 @@ func SubProgram(
 				return nil, err
 			}
 
-			id := ctx.GenKey()
+			key := "spawn-" + program + "-" + ctx.GenKey()
 
 			return platforms.SpawnEvent{
-				Id:      id,
+				Id:      key,
 				Program: program,
-				Name:    program + "-" + id,
+				Name:    key,
 				Args:    serArgs,
 			}, nil
 		},
@@ -149,10 +151,11 @@ func SubProgram(
 func Chan(line int, ret func(Context, string)) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
-			id := ctx.GenKey()
-			ret(ctx, id)
+			key := "chan-" + ctx.GenKey()
 
-			return platforms.ChannelCreateEvent{Id: id}, nil
+			ret(ctx, key)
+
+			return platforms.ChannelCreateEvent{Id: key}, nil
 		},
 		func(ctx Context, _ platforms.EventNotify) error {
 			return nil
@@ -168,8 +171,10 @@ func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock
 				return nil, err
 			}
 
+			key := "chansend-" + ctx.GenKey()
+
 			return platforms.ChannelSendEvent{
-				Id:    id(ctx),
+				Id:    key,
 				Value: data,
 			}, nil
 		},
@@ -205,11 +210,12 @@ func WaitGroup(
 ) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
-			id := ctx.GenKey()
-			ret(ctx, id)
+			key := "wg-" + ctx.GenKey()
+
+			ret(ctx, key)
 
 			return platforms.WaitGroupCreateEvent{
-				Id:    id,
+				Id:    key,
 				Value: value(ctx),
 			}, nil
 		},
@@ -261,10 +267,11 @@ func Wait(line int, id func(Context) string) AwaitBlock {
 func Mutex(line int, ret func(Context, string)) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
-			id := ctx.GenKey()
-			ret(ctx, id)
+			key := "mutex-" + ctx.GenKey()
 
-			return platforms.MutexCreateEvent{Id: id}, nil
+			ret(ctx, key)
+
+			return platforms.MutexCreateEvent{Id: key}, nil
 		},
 		func(ctx Context, _ platforms.EventNotify) error {
 			return nil
@@ -314,6 +321,7 @@ func RecvAny(
 			},
 		}
 	}
+
 	return AwaitBlock{line: line, futs: futs}
 }
 

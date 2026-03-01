@@ -401,6 +401,7 @@ type Platform interface {
 	InspectorVersion() (string, string)
 	InspectorSummary() (WorkersSummary, error)
 	InspectorGet(id uint) (IsolateState, error)
+	InspectorGetByName(name string) (IsolateState, error)
 	InspectorTraces(id uint) ([]Trace, error)
 	InspectorList(before uint, after uint, limit uint) (IsolateListResult, error)
 }

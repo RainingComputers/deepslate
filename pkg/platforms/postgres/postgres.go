@@ -183,6 +183,29 @@ func (p Postgres) InspectorGet(id uint) (platforms.IsolateState, error) {
 	return row, nil
 }
 
+func (p Postgres) InspectorGetByName(name string) (platforms.IsolateState, error) {
+	row, err := fetchOne(p.pool, `
+		SELECT id, name, program, source, lang, line, tick, events, status, error,
+			context, created_at
+		FROM isolates
+		WHERE name = $1
+	`, pgx.RowToStructByName[platforms.IsolateState], name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return platforms.IsolateState{}, &platforms.PlatformIsolateDoesNotExistError{
+				Name: name,
+			}
+		}
+
+		return platforms.IsolateState{}, &platforms.PlatformError{
+			Message: "unable to get isolate " + name,
+			Err:     err,
+		}
+	}
+
+	return row, nil
+}
+
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	traces, err := fetchMany(p.pool, `
 		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after,

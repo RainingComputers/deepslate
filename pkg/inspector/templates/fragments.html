@@ -149,7 +149,14 @@
             <details class="accordion" id="trace-{{ $id }}">
                 <summary class="grid-a2212" id="trace-{{ $id }}-summary">
                     <span id="trace-{{ $id }}-arrival">{{ .ArrivalUTC }}</span>
-                    <span id="trace-{{ $id }}-key">{{ .Key }}</span>
+                    <span id="trace-{{ $id }}-key">
+                        {{ .Key }}
+                        {{ if isSpawn .Key }}
+                            <a class="inspect-link" href="/isolate/name/{{ .Key }}"
+                                >Inspect &rarr;</a
+                            >
+                        {{ end }}
+                    </span>
                     <span id="trace-{{ $id }}-before-line">
                         {{ fmtLine .BeforeLine }}
                     </span>

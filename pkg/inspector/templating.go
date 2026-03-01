@@ -113,6 +113,10 @@ func fmtLine(line int) string {
 	return strconv.Itoa(line)
 }
 
+func isSpawn(key string) bool {
+	return strings.HasPrefix(key, "spawn-")
+}
+
 func formatContext(ctxBytes []byte) map[string]string {
 	if len(ctxBytes) == 0 {
 		return nil

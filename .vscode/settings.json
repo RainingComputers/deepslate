@@ -5,6 +5,8 @@
     "amacneil",
     "buildmode",
     "BYTEA",
+    "chancreate",
+    "chansend",
     "checkcgogensync",
     "cloc",
     "clocincludetests",

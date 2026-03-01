@@ -22,6 +22,9 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 	mux.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
 		handleStatic(w, r)
 	})
+	mux.HandleFunc("/isolate/name/", func(w http.ResponseWriter, r *http.Request) {
+		handleInspectPageByName(tmpl, platform, platformName, version, w, r)
+	})
 	mux.HandleFunc("/isolate/", func(w http.ResponseWriter, r *http.Request) {
 		handleInspectPage(tmpl, platform, platformName, version, w, r)
 	})
@@ -77,6 +80,7 @@ func loadTemplates() *template.Template {
 			"hash":        hash,
 			"fmtLine":     fmtLine,
 			"formatAwait": formatAwait,
+			"isSpawn":     isSpawn,
 		}).ParseFS(content, "templates/*.html"),
 	)
 }
@@ -300,6 +304,83 @@ func handleInspectPage(
 	data := inspectPageData{
 		navData: navData{
 			Title:    "Inspect #" + path,
+			Version:  version,
+			Platform: platformName,
+		},
+		Isolate:    isolate,
+		Variables:  formatContext(isolate.Context),
+		Traces:     formatTraces(traces, isolate.Lang, dark),
+		SourceHTML: sourceHTML,
+		HasSource:  hasSource,
+	}
+
+	writeHTML(tmpl, w, "inspect", data)
+}
+
+func handleInspectPageByName(
+	tmpl *template.Template,
+	platform platforms.Platform,
+	platformName string,
+	version string,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	name := strings.TrimPrefix(r.URL.Path, "/isolate/name/")
+
+	if name == "" {
+		writeHTMLError(
+			tmpl,
+			w,
+			platformName,
+			version,
+			http.StatusBadRequest,
+			"invalid isolate name",
+		)
+		return
+	}
+
+	isolate, err := platform.InspectorGetByName(name)
+	if err != nil {
+		status := http.StatusInternalServerError
+
+		var notExistErr *platforms.PlatformIsolateDoesNotExistError
+		if errors.As(err, &notExistErr) {
+			status = http.StatusNotFound
+		}
+
+		writeHTMLError(tmpl, w, platformName, version, status, err.Error())
+		return
+	}
+
+	traces, err := platform.InspectorTraces(isolate.ID)
+	if err != nil {
+		writeHTMLError(
+			tmpl,
+			w,
+			platformName,
+			version,
+			http.StatusInternalServerError,
+			err.Error(),
+		)
+		return
+	}
+
+	dark := dark(r)
+	hasSource := isolate.Source != ""
+
+	var sourceHTML template.HTML
+	if hasSource {
+		sourceHTML = syntaxHighlightCodeHTML(
+			isolate.Source,
+			isolate.Lang,
+			isolate.Line,
+			dark,
+		)
+	}
+
+	data := inspectPageData{
+		navData: navData{
+			Title:    "Inspect #" + strconv.FormatUint(uint64(isolate.ID), 10),
 			Version:  version,
 			Platform: platformName,
 		},
