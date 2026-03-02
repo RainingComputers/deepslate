@@ -632,6 +632,41 @@ func CallerFlowSpec() {
 				},
 			},
 		},
+		{
+			name:     "flow_function_call_no_return",
+			flowName: "VoidCallerFlow",
+			source: map[string]string{
+				"voidchild.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func VoidChildSpec(a int, b int) {
+	result := a + b
+	prelude.Sleep(1 * time.Second)
+	_ = result
+}
+`,
+				"voidcaller.ds.go": `package main
+
+func VoidCallerFlowSpec() {
+	VoidChildSpec(3, 5)
+	var done int = 1
+	_ = done
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 3 * time.Second,
+					wantVars: map[string]any{
+						"done": 1,
+					},
+				},
+			},
+		},
 	}
 
 	httpAddr, controlAddr, shutdown, err := spawnBinary(tests)

@@ -580,6 +580,39 @@ async def caller_flow():
             ],
             want_traces=[],
         ),
+        WorkerTestCase(
+            name="flow_function_call_no_return",
+            flow_name="caller_flow",
+            source={
+                "noop.py": """\
+from deepslate import flow, sleep
+
+
+@flow
+async def noop(a: int, b: int) -> None:
+    result: int = a + b
+    sleep(1.0)
+""",
+                "caller_flow.py": """\
+from deepslate import flow
+from .noop import noop
+
+
+@flow
+async def caller_flow():
+    finished: int = 0
+    noop(3, 5)
+    finished = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"finished": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )

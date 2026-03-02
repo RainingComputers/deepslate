@@ -1802,10 +1802,19 @@ func joins(
 			UPDATE isolates
 			SET lock = $1
 			WHERE id IN (
-				SELECT id FROM isolates
-				WHERE status = 'awaiting'
-					AND lock = -1
-					AND events @> '[{"type":"JoinEvent"}]'
+				SELECT parent.id FROM isolates parent
+				WHERE parent.status = 'awaiting'
+					AND parent.lock = -1
+					AND parent.events @> '[{"type":"JoinEvent"}]'
+					AND EXISTS (
+						SELECT 1
+						FROM jsonb_array_elements(parent.events)
+							WITH ORDINALITY AS e(elem, idx)
+						JOIN isolates child
+							ON child.name = e.elem->>'id'
+							AND child.status = 'done'
+						WHERE e.elem->>'type' = 'JoinEvent'
+					)
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
