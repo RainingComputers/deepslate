@@ -535,7 +535,7 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return__", retNodeStr), node.Line))
+	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return_0__", retNodeStr), node.Line))
 	return nil
 }
 
@@ -1196,9 +1196,12 @@ func callExprMaybeTuple(
 
 	funcMeta, ok := pkgMeta.Funcs[node.Fun]
 	if !ok {
-		return nil, nil, &transpilers.TranspileError{
-			Message: "symbol not found",
-			Node:    &node,
+		funcMeta, ok = pkgMeta.Funcs[trimSpecSuffix(node.Fun)]
+		if !ok {
+			return nil, nil, &transpilers.TranspileError{
+				Message: "symbol not found",
+				Node:    &node,
+			}
 		}
 	}
 
@@ -1227,13 +1230,7 @@ func callExprMaybeTuple(
 		return callExprImpure(ctx, node, retTypes, funcNameStr, funcMeta)
 
 	case transpilers.FuncTypeProgram:
-		return nil, nil, &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"cannot call flow function %s directly, use the go keyword to spawn it",
-				node.Fun,
-			),
-			Node: &node,
-		}
+		return callExprProgram(ctx, node, retTypes, funcMeta)
 
 	default:
 		return nil, nil, &transpilers.TranspileError{
@@ -1337,6 +1334,44 @@ func callExprImpure(
 	for i, varName := range retVarNames {
 		getVarExprs = append(getVarExprs, getVar(varName, retTypes[i]))
 	}
+
+	return getVarExprs, retTypes, nil
+}
+
+func callExprProgram(
+	ctx *transpileContext,
+	node CallExprNode,
+	retTypes []string,
+	funcMeta transpilers.FuncMetadata,
+) ([]string, []string, error) {
+	funcName := funcMeta.ImplName
+
+	entries, err := argsListProgram(
+		ctx, node.Args, funcMeta.Args, funcMeta.ArgNames, funcName, node,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	spawnIdVar := retVar(node.Position, 0)
+	ctx.stmts = append(
+		ctx.stmts,
+		funcCallProgram(funcName, entries, spawnIdVar, node.Line),
+	)
+
+	var retEntries []string
+	var getVarExprs []string
+	for i, retType := range retTypes {
+		retVarName := retVar(node.Position, i+1)
+		retEntries = append(
+			retEntries, joinRetEntry(retVarName, retType, i),
+		)
+		getVarExprs = append(getVarExprs, getVar(retVarName, retType))
+	}
+
+	ctx.stmts = append(
+		ctx.stmts, joinWrap(spawnIdVar, retEntries, node.Line),
+	)
 
 	return getVarExprs, retTypes, nil
 }
@@ -1470,6 +1505,48 @@ func argsListPure(
 	return args, nil
 }
 
+func argsListProgram(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	argNames []string,
+	funcName string,
+	node CallExprNode,
+) ([]string, error) {
+	if len(argNodes) != len(argTypes) {
+		return nil, &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s requires %d argument(s)", funcName, len(argTypes)),
+			Node:    &node,
+		}
+	}
+
+	var entries []string
+	for i, argNode := range argNodes {
+		argNodeStr, argType, err := expr(ctx, argNode)
+		if err != nil {
+			return nil, err
+		}
+
+		if notSameType(argType, argTypes[i]) {
+			return nil, &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"%s argument %d expects type %s but got %s",
+					funcName, i+1, argTypes[i], argType,
+				),
+				Node: &node,
+			}
+		}
+
+		entries = append(entries, fmt.Sprintf(
+			"%s: %s",
+			strconv.Quote(argNames[i]),
+			argNodeStr,
+		))
+	}
+
+	return entries, nil
+}
+
 func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	call := node.Call
 	funcName := trimSpecSuffix(call.Fun)
@@ -1500,41 +1577,18 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 		}
 	}
 
-	if len(call.Args) != len(funcMeta.Args) {
-		return &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"%s requires %d argument(s)", funcName, len(funcMeta.Args),
-			),
-			Node: &node,
-		}
+	entries, err := argsListProgram(
+		ctx, call.Args, funcMeta.Args, funcMeta.ArgNames, funcName, call,
+	)
+	if err != nil {
+		return err
 	}
 
-	var entries []string
-	for i, argNode := range call.Args {
-		argNodeStr, argType, err := expr(ctx, argNode)
-		if err != nil {
-			return err
-		}
-
-		if notSameType(argType, funcMeta.Args[i]) {
-			return &transpilers.TranspileError{
-				Message: fmt.Sprintf(
-					"%s argument %d expects type %s but got %s",
-					funcName, i+1, funcMeta.Args[i], argType,
-				),
-				Node: &node,
-			}
-		}
-
-		entries = append(entries, fmt.Sprintf(
-			"%s: %s",
-			strconv.Quote(funcMeta.ArgNames[i]),
-			argNodeStr,
-		))
-	}
-
-	argsStr := strings.Join(entries, ", ")
-	ctx.stmts = append(ctx.stmts, subProgramWrap(funcName, argsStr, node.Line))
+	tempVar := retVar(node.Line, 0)
+	ctx.stmts = append(
+		ctx.stmts,
+		funcCallProgram(funcName, entries, tempVar, node.Line),
+	)
 
 	return nil
 }

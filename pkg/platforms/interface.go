@@ -151,6 +151,10 @@ type MutexReleaseEvent struct {
 	Id string `json:"id"`
 }
 
+type JoinEvent struct {
+	Id string `json:"id"`
+}
+
 func (e HttpRequestEvent) Key() string { return e.Url }
 func (e HttpListenEvent) Key() string  { return e.Url }
 func (e TimerEvent) Key() string       { return e.Id }
@@ -167,6 +171,7 @@ func (e WaitGroupWaitEvent) Key() string   { return e.Id }
 func (e MutexCreateEvent) Key() string     { return e.Id }
 func (e MutexAcquireEvent) Key() string    { return e.Id }
 func (e MutexReleaseEvent) Key() string    { return e.Id }
+func (e JoinEvent) Key() string            { return e.Id }
 
 type EventNotify interface {
 	Target() uint
@@ -260,6 +265,13 @@ type MutexReleaseEventNotify struct {
 	Id   string
 	Err  string
 }
+type JoinEventNotify struct {
+	Targ uint
+	Idx  uint
+	Id   string
+	Ctx  Context
+	Err  string
+}
 
 func (e HttpListenEventNotify) Target() uint      { return e.Targ }
 func (e TimerEventNotify) Target() uint           { return e.Targ }
@@ -275,6 +287,7 @@ func (e WaitGroupWaitEventNotify) Target() uint   { return e.Targ }
 func (e MutexCreateEventNotify) Target() uint     { return e.Targ }
 func (e MutexAcquireEventNotify) Target() uint    { return e.Targ }
 func (e MutexReleaseEventNotify) Target() uint    { return e.Targ }
+func (e JoinEventNotify) Target() uint            { return e.Targ }
 func (e HttpListenEventNotify) Index() uint       { return e.Idx }
 func (e TimerEventNotify) Index() uint            { return e.Idx }
 func (e CheckpointEventNotify) Index() uint       { return e.Idx }
@@ -289,6 +302,7 @@ func (e WaitGroupWaitEventNotify) Index() uint    { return e.Idx }
 func (e MutexCreateEventNotify) Index() uint      { return e.Idx }
 func (e MutexAcquireEventNotify) Index() uint     { return e.Idx }
 func (e MutexReleaseEventNotify) Index() uint     { return e.Idx }
+func (e JoinEventNotify) Index() uint             { return e.Idx }
 func (e HttpListenEventNotify) Key() string       { return e.Url }
 func (e TimerEventNotify) Key() string            { return e.Id }
 func (e CheckpointEventNotify) Key() string       { return e.Id }
@@ -303,6 +317,7 @@ func (e WaitGroupWaitEventNotify) Key() string    { return e.Id }
 func (e MutexCreateEventNotify) Key() string      { return e.Id }
 func (e MutexAcquireEventNotify) Key() string     { return e.Id }
 func (e MutexReleaseEventNotify) Key() string     { return e.Id }
+func (e JoinEventNotify) Key() string             { return e.Id }
 
 type Trace struct {
 	ID           uint   `db:"id"`

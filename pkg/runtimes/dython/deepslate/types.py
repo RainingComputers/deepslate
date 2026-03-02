@@ -146,6 +146,14 @@ class MutexReleaseEvent:
         return self.id
 
 
+@dataclass
+class JoinEvent:
+    id: str
+
+    def key(self) -> str:
+        return self.id
+
+
 class EventNotify(Protocol):
     def target(self) -> int: ...
 
@@ -337,6 +345,20 @@ class MutexReleaseEventNotify:
 
 
 @dataclass
+class JoinEventNotify:
+    targ: int
+    idx: int
+    ctx: "Context"
+    err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
 class NormContext:
     ints: dict[str, int] = field(default_factory=dict)
     bools: dict[str, bool] = field(default_factory=dict)
@@ -373,6 +395,7 @@ class EventNotifyUnion:
     response: bytes
     err: str
     value: bytes = b""
+    ctx: bytes = b""
 
 
 def _inter_context(vars_: dict[str, Any]) -> NormContext:
@@ -535,6 +558,14 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
+        elif isinstance(event, JoinEvent):
+            result.append(
+                EventUnion(
+                    type="JoinEvent",
+                    id=event.id,
+                )
+            )
+
     return result
 
 
@@ -658,6 +689,14 @@ def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
         return MutexReleaseEventNotify(
             targ=u.targ,
             idx=u.idx,
+            err=u.err if u.err else None,
+        )
+
+    if u.type == "JoinEventNotify":
+        return JoinEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            ctx=deser_ctx(u.ctx) if u.ctx else Context(),
             err=u.err if u.err else None,
         )
 
@@ -802,6 +841,7 @@ def deser_notification(
             response=notify_raw.get("response", b""),
             err=notify_raw.get("err", ""),
             value=notify_raw.get("value", b""),
+            ctx=notify_raw.get("ctx", b""),
         )
 
     ctx_bytes = raw.get("ctx", b"")

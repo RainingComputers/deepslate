@@ -28,9 +28,21 @@ func Signatures(
 			argNames = append(argNames, p.Name)
 		}
 
+		var ret []string
+
+		if funcNode.Result != nil {
+			retType, err := type_(funcNode.Result)
+			if err != nil {
+				return nil, err
+			}
+
+			ret = []string{retType}
+		}
+
 		result = append(result, transpilers.FuncMetadata{
 			Args:     args,
 			ArgNames: argNames,
+			Ret:      ret,
 			FuncType: transpilers.FuncTypeProgram,
 			ImplName: funcName,
 		})

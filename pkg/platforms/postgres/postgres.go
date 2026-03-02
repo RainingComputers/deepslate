@@ -470,6 +470,7 @@ func (p *Postgres) Listen(
 		go mutexCreates(p, platformCh, shutdownCtx)
 		go mutexAcquires(p, platformCh, shutdownCtx)
 		go mutexReleases(p, platformCh, shutdownCtx)
+		go joins(p, platformCh, shutdownCtx)
 		go tracer(p, shutdownCtx)
 	}
 
@@ -1777,6 +1778,76 @@ func mutexReleases(
 				return fmt.Errorf("unable to release mutex: %w", err)
 			}
 
+			return pgTxn.Commit(context.Background())
+		},
+	)
+}
+
+func joins(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	shutdownCtx context.Context,
+) {
+	type joinRow struct {
+		isolate
+		JoinID   string `db:"join_id"`
+		ChildCtx []byte `db:"child_context"`
+	}
+
+	pollLoop(
+		p, platformCh, shutdownCtx, p.interval,
+
+		"joins", `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $1
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> '[{"type":"JoinEvent"}]'
+				FOR UPDATE SKIP LOCKED
+				LIMIT $2
+			)
+			RETURNING id, events, pc, line, tick, program,
+				context
+		)
+		SELECT locked.id, event_match.idx,
+			event_match.join_id,
+			child.context AS child_context,
+			locked.pc, locked.line, locked.tick, locked.program,
+			locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx,
+				e.elem->>'id' AS join_id
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'JoinEvent'
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+		JOIN isolates child
+			ON child.name = event_match.join_id
+			AND child.status = 'done'
+	`, func() []any { return []any{p.id, p.limit} },
+
+		func(row joinRow, m notifyMatch) platforms.EventNotify {
+			ctx, err := platforms.DeserCtxJSON(row.ChildCtx)
+			if err != nil {
+				log.Printf("platform: joins: unable to convert child context: %v", err)
+				return nil
+			}
+
+			return platforms.JoinEventNotify{
+				Targ: m.target,
+				Idx:  m.index,
+				Id:   row.JoinID,
+				Ctx:  ctx,
+			}
+		},
+
+		func(_ joinRow, pgTxn pgx.Tx) error {
 			return pgTxn.Commit(context.Background())
 		},
 	)

@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"fmt"
+
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 	"github.com/vmihailenco/msgpack/v5"
 )
@@ -11,6 +13,10 @@ type WgRef = string
 type MutexRef = string
 
 func GetVar[T any](c Context, name string) T {
+	return platforms.GetVar[T](c, name)
+}
+func GetReturn[T any](c Context, idx int) T {
+	name := fmt.Sprintf("__return_%d__", idx)
 	return platforms.GetVar[T](c, name)
 }
 func GetError(c Context, name string) *string {
@@ -110,7 +116,7 @@ func Goto(line int, name string) GotoBlock {
 func Impure(line int, stmt func(Context)) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
-			key := "impure-" + ctx.GenKey()
+			key := "checkpoint-" + ctx.GenKey()
 
 			return platforms.CheckpointEvent{Id: key}, nil
 		},
@@ -123,6 +129,7 @@ func Impure(line int, stmt func(Context)) AwaitBlock {
 
 func SubProgram(
 	line int, program string, argsFn func(Context) map[string]any,
+	ret func(Context, string),
 ) AwaitBlock {
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
@@ -134,6 +141,8 @@ func SubProgram(
 			}
 
 			key := "spawn-" + program + "-" + ctx.GenKey()
+
+			ret(ctx, key)
 
 			return platforms.SpawnEvent{
 				Id:      key,
@@ -171,10 +180,8 @@ func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock
 				return nil, err
 			}
 
-			key := "chansend-" + ctx.GenKey()
-
 			return platforms.ChannelSendEvent{
-				Id:    key,
+				Id:    id(ctx),
 				Value: data,
 			}, nil
 		},
@@ -296,6 +303,26 @@ func Release(line int, id func(Context) string) AwaitBlock {
 			return platforms.MutexReleaseEvent{Id: id(ctx)}, nil
 		},
 		func(ctx Context, _ platforms.EventNotify) error {
+			return nil
+		},
+	)
+}
+
+func Join(line int, id func(Context) string, rets []func(Context, Context)) AwaitBlock {
+	return Await(line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.JoinEvent{Id: id(ctx)}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			joinNotify, ok := notify.(platforms.JoinEventNotify)
+			if !ok {
+				return nil
+			}
+
+			for _, ret := range rets {
+				ret(ctx, joinNotify.Ctx)
+			}
+
 			return nil
 		},
 	)

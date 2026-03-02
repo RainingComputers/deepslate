@@ -35,7 +35,7 @@ func BasicStatements() ds.ProgramBlock {
 		ds.Sync(5, func(ctx ds.Context) { ctx.SetVar("y", (10)) }),
 		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (5)) }),
 		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
-		ds.Ret(8, func(ctx ds.Context) { ctx.SetVar("__return__", (ds.GetVar[int](ctx, "y"))) }),
+		ds.Ret(8, func(ctx ds.Context) { ctx.SetVar("__return_0__", (ds.GetVar[int](ctx, "y"))) }),
 	), <input>, "BasicStatements")
 }
 `,
@@ -143,12 +143,12 @@ func EffectFunctions() ds.ProgramBlock {
 	return ds.Program(ds.Body(8,
 		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
 		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		prelude.HttpListenImpl(11, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_29_0__", (value0)); ctx.SetVar("__return_29_1__", (value1)) }),
-		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_29_0__"))) }),
-		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_29_1__"))) }),
-		prelude.HttpRequestImpl(12, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_45_0__", (value0)); ctx.SetVar("__return_45_1__", (value1)) }),
-		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_45_0__"))) }),
-		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_45_1__"))) }),
+		prelude.HttpListenImpl(11, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_29_0__", (value0)); ctx.SetVar("__temp_29_1__", (value1)) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_29_0__"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_29_1__"))) }),
+		prelude.HttpRequestImpl(12, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_45_0__", (value0)); ctx.SetVar("__temp_45_1__", (value1)) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_45_0__"))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_45_1__"))) }),
 		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
 		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
 		prelude.SleepImpl(15, func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }),
@@ -180,12 +180,12 @@ func JsonFunctions() ds.ProgramBlock {
 	return ds.Program(ds.Body(5,
 		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
 		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		prelude.JsonMarshalImpl(8, func(ctx ds.Context) any { return 42 }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__return_24_0__", (value0)); ctx.SetVar("__return_24_1__", (value1)) }),
-		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__return_24_0__"))) }),
-		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_24_1__"))) }),
-		prelude.JsonUnmarshalImpl[[]int](9, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__return_34_0__", (value0)); ctx.SetVar("__return_34_1__", (value1)) }),
-		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("result", (ds.GetVar[[]int](ctx, "__return_34_0__"))) }),
-		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__return_34_1__"))) }),
+		prelude.JsonMarshalImpl(8, func(ctx ds.Context) any { return 42 }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_24_0__", (value0)); ctx.SetVar("__temp_24_1__", (value1)) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_24_0__"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_24_1__"))) }),
+		prelude.JsonUnmarshalImpl[[]int](9, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []int, value1 *string) { ctx.SetVar("__temp_34_0__", (value0)); ctx.SetVar("__temp_34_1__", (value1)) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("result", (ds.GetVar[[]int](ctx, "__temp_34_0__"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_34_1__"))) }),
 		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]int](ctx, "result"))) }),
 		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
 	), <input>, "JsonFunctions")
@@ -652,7 +652,7 @@ func foo() ds.ProgramBlock {
 }
 func bar() ds.ProgramBlock {
 	return ds.Program(ds.Body(6,
-		ds.Ret(7, func(ctx ds.Context) { ctx.SetVar("__return__", (42)) }),
+		ds.Ret(7, func(ctx ds.Context) { ctx.SetVar("__return_0__", (42)) }),
 	), <input>, "bar")
 }
 func baz() ds.ProgramBlock {
@@ -702,8 +702,8 @@ func ChanOps() ds.ProgramBlock {
 	return ds.Program(ds.Body(3,
 		ds.Chan(4, func(ctx ds.Context, id string) { ctx.SetVar("ch", id) }),
 		ds.Send(5, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }, func(ctx ds.Context) any { return 42 }),
-		ds.Recv[int](6, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }, func(ctx ds.Context, v int) { ctx.SetVar("__return_21_0__", v) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (ds.GetVar[int](ctx, "__return_21_0__"))) }),
+		ds.Recv[int](6, func(ctx ds.Context) string { return ds.GetVar[ds.ChanRef[int]](ctx, "ch") }, func(ctx ds.Context, v int) { ctx.SetVar("__temp_21_0__", v) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("x", (ds.GetVar[int](ctx, "__temp_21_0__"))) }),
 		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[int](ctx, "x"))) }),
 	), <input>, "ChanOps")
 }

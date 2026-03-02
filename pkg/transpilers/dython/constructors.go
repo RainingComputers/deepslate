@@ -35,7 +35,7 @@ func label(position int) string {
 }
 
 func retVar(position int, idx int) string {
-	return fmt.Sprintf("__return_%d_%d__", position, idx)
+	return fmt.Sprintf("__temp_%d_%d__", position, idx)
 }
 
 func listType(elemType string) string {
@@ -210,12 +210,39 @@ func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.goto(%d, \"%s\")", line, name)
 }
 
-func subProgramWrap(programName, args string, line int) string {
+func funcCallProgram(
+	funcName string, entries []string, retVarName string, line int,
+) string {
+	argsStr := strings.Join(entries, ", ")
+	return subProgramWrap(funcName, argsStr, retVarName, line)
+}
+
+func subProgramWrap(programName, args string, retVarName string, line int) string {
 	return fmt.Sprintf(
-		"ds.sub_program(%d, %s, lambda ctx: {%s})",
+		"ds.sub_program(%d, %s, lambda ctx: {%s},\n"+
+			"        lambda ctx, id: ctx.set_var(\"%s\", id))",
 		line,
 		strconv.Quote(programName),
 		args,
+		retVarName,
+	)
+}
+
+func joinWrap(idVar string, retEntries []string, line int) string {
+	return fmt.Sprintf(
+		"ds.join(%d, lambda ctx: ctx.get_var(\"%s\", str), [%s])",
+		line,
+		idVar,
+		strings.Join(retEntries, ", "),
+	)
+}
+
+func joinRetEntry(retVarName string, retType string, retIdx int) string {
+	return fmt.Sprintf(
+		"lambda ctx, child_ctx: ctx.set_var(\"%s\", ds.get_return(child_ctx, %d, %s))",
+		retVarName,
+		retIdx,
+		retType,
 	)
 }
 

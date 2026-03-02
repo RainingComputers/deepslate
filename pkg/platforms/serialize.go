@@ -42,6 +42,7 @@ type EventNotifyUnion struct {
 	Response []byte `msgpack:"response,omitempty"`
 	Err      string `msgpack:"err,omitempty"`
 	Value    []byte `msgpack:"value,omitempty"`
+	Ctx      []byte `msgpack:"ctx,omitempty"`
 }
 
 type PlatformNotificationUnion struct {
@@ -230,6 +231,11 @@ func interEvents(events []Event) []EventUnion {
 				Type: "MutexReleaseEvent",
 				Id:   e.Id,
 			}
+		case JoinEvent:
+			result[i] = EventUnion{
+				Type: "JoinEvent",
+				Id:   e.Id,
+			}
 		}
 	}
 
@@ -289,15 +295,17 @@ func uninterEvents(unions []EventUnion) []Event {
 			result[i] = MutexAcquireEvent{Id: u.Id}
 		case "MutexReleaseEvent":
 			result[i] = MutexReleaseEvent{Id: u.Id}
+		case "JoinEvent":
+			result[i] = JoinEvent{Id: u.Id}
 		}
 	}
 
 	return result
 }
 
-func interEventNotify(notify EventNotify) *EventNotifyUnion {
+func interEventNotify(notify EventNotify) (*EventNotifyUnion, error) {
 	if notify == nil {
-		return nil
+		return nil, nil
 	}
 
 	switch n := notify.(type) {
@@ -309,7 +317,7 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Url:      n.Url,
 			Response: n.Response,
 			Err:      n.Err,
-		}
+		}, nil
 	case TimerEventNotify:
 		return &EventNotifyUnion{
 			Type: "TimerEventNotify",
@@ -317,7 +325,7 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Idx:  n.Idx,
 			Id:   n.Id,
 			Err:  n.Err,
-		}
+		}, nil
 	case CheckpointEventNotify:
 		return &EventNotifyUnion{
 			Type: "CheckpointEventNotify",
@@ -325,7 +333,7 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Idx:  n.Idx,
 			Id:   n.Id,
 			Err:  n.Err,
-		}
+		}, nil
 	case SpawnEventNotify:
 		return &EventNotifyUnion{
 			Type: "SpawnEventNotify",
@@ -333,65 +341,74 @@ func interEventNotify(notify EventNotify) *EventNotifyUnion {
 			Idx:  n.Idx,
 			Id:   n.Id,
 			Err:  n.Err,
-		}
+		}, nil
 	case ChannelCreateEventNotify:
 		return &EventNotifyUnion{
 			Type: "ChannelCreateEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case ChannelSendEventNotify:
 		return &EventNotifyUnion{
 			Type: "ChannelSendEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case ChannelRecvEventNotify:
 		return &EventNotifyUnion{
 			Type: "ChannelRecvEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Value: n.Value, Err: n.Err,
-		}
+		}, nil
 	case WaitGroupCreateEventNotify:
 		return &EventNotifyUnion{
 			Type: "WaitGroupCreateEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case WaitGroupAddEventNotify:
 		return &EventNotifyUnion{
 			Type: "WaitGroupAddEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case WaitGroupDoneEventNotify:
 		return &EventNotifyUnion{
 			Type: "WaitGroupDoneEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case WaitGroupWaitEventNotify:
 		return &EventNotifyUnion{
 			Type: "WaitGroupWaitEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case MutexCreateEventNotify:
 		return &EventNotifyUnion{
 			Type: "MutexCreateEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case MutexAcquireEventNotify:
 		return &EventNotifyUnion{
 			Type: "MutexAcquireEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
-		}
+		}, nil
 	case MutexReleaseEventNotify:
 		return &EventNotifyUnion{
 			Type: "MutexReleaseEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
+		}, nil
+	case JoinEventNotify:
+		ctxBytes, err := SerCtx(n.Ctx)
+		if err != nil {
+			return nil, err
 		}
+		return &EventNotifyUnion{
+			Type: "JoinEventNotify",
+			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Ctx: ctxBytes, Err: n.Err,
+		}, nil
 	}
 
-	return nil
+	return nil, nil
 }
 
-func uninterEventNotify(u *EventNotifyUnion) EventNotify {
+func uninterEventNotify(u *EventNotifyUnion) (EventNotify, error) {
 	if u == nil {
-		return nil
+		return nil, nil
 	}
 
 	switch u.Type {
@@ -402,54 +419,90 @@ func uninterEventNotify(u *EventNotifyUnion) EventNotify {
 			Url:      u.Url,
 			Response: u.Response,
 			Err:      u.Err,
-		}
+		}, nil
 	case "TimerEventNotify":
 		return TimerEventNotify{
 			Targ: u.Targ,
 			Idx:  u.Idx,
 			Id:   u.Id,
 			Err:  u.Err,
-		}
+		}, nil
 	case "CheckpointEventNotify":
 		return CheckpointEventNotify{
 			Targ: u.Targ,
 			Idx:  u.Idx,
 			Id:   u.Id,
 			Err:  u.Err,
-		}
+		}, nil
 	case "SpawnEventNotify":
 		return SpawnEventNotify{
 			Targ: u.Targ,
 			Idx:  u.Idx,
 			Id:   u.Id,
 			Err:  u.Err,
-		}
+		}, nil
 	case "ChannelCreateEventNotify":
-		return ChannelCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return ChannelCreateEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "ChannelSendEventNotify":
-		return ChannelSendEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return ChannelSendEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "ChannelRecvEventNotify":
 		return ChannelRecvEventNotify{
 			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
 			Value: u.Value, Err: u.Err,
-		}
+		}, nil
 	case "WaitGroupCreateEventNotify":
-		return WaitGroupCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return WaitGroupCreateEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "WaitGroupAddEventNotify":
-		return WaitGroupAddEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return WaitGroupAddEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "WaitGroupDoneEventNotify":
-		return WaitGroupDoneEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return WaitGroupDoneEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "WaitGroupWaitEventNotify":
-		return WaitGroupWaitEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return WaitGroupWaitEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "MutexCreateEventNotify":
-		return MutexCreateEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return MutexCreateEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "MutexAcquireEventNotify":
-		return MutexAcquireEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return MutexAcquireEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
 	case "MutexReleaseEventNotify":
-		return MutexReleaseEventNotify{Targ: u.Targ, Idx: u.Idx, Id: u.Id, Err: u.Err}
+		return MutexReleaseEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Err: u.Err,
+		}, nil
+	case "JoinEventNotify":
+		ctx, err := DeserCtx(u.Ctx)
+		if err != nil {
+			return nil, err
+		}
+		return JoinEventNotify{
+			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
+			Ctx: ctx, Err: u.Err,
+		}, nil
 	}
 
-	return nil
+	return nil, nil
 }
 
 func interNotification(
@@ -457,6 +510,11 @@ func interNotification(
 	notification PlatformNotification,
 ) (PlatformNotificationUnion, error) {
 	ctxBytes, err := SerCtx(notification.Ctx)
+	if err != nil {
+		return PlatformNotificationUnion{}, err
+	}
+
+	notify, err := interEventNotify(notification.Notify)
 	if err != nil {
 		return PlatformNotificationUnion{}, err
 	}
@@ -470,11 +528,16 @@ func interNotification(
 		Program: notification.Program,
 		Arrival: notification.Arrival,
 		Ctx:     ctxBytes,
-		Notify:  interEventNotify(notification.Notify),
+		Notify:  notify,
 	}, nil
 }
 
-func uninterNotification(u PlatformNotificationUnion) PlatformNotification {
+func uninterNotification(u PlatformNotificationUnion) (PlatformNotification, error) {
+	notify, err := uninterEventNotify(u.Notify)
+	if err != nil {
+		return PlatformNotification{}, err
+	}
+
 	return PlatformNotification{
 		ID:      u.ID,
 		PC:      u.PC,
@@ -482,8 +545,8 @@ func uninterNotification(u PlatformNotificationUnion) PlatformNotification {
 		Tick:    u.Tick,
 		Program: u.Program,
 		Arrival: u.Arrival,
-		Notify:  uninterEventNotify(u.Notify),
-	}
+		Notify:  notify,
+	}, nil
 }
 
 func GetStatus(await []Event, isolateErr error) (string, bool) {
@@ -697,5 +760,5 @@ func DeserNotification(data []byte) (PlatformNotification, error) {
 		}
 	}
 
-	return uninterNotification(u), nil
+	return uninterNotification(u)
 }

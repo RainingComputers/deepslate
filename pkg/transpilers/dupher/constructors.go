@@ -27,7 +27,7 @@ func label(position int) string {
 }
 
 func retVar(position int, idx int) string {
-	return fmt.Sprintf("__return_%d_%d__", position, idx)
+	return fmt.Sprintf("__temp_%d_%d__", position, idx)
 }
 
 func sliceType(elemType string) string {
@@ -252,14 +252,50 @@ func gotoWrap(name string, line int) string {
 	return fmt.Sprintf("ds.Goto(%d, \"%s\")", line, name)
 }
 
-func subProgramWrap(programName, args string, line int) string {
+func funcCallProgram(
+	funcName string, entries []string, retVarName string, line int,
+) string {
+	argsStr := strings.Join(entries, ", ")
+	return subProgramWrap(funcName, argsStr, retVarName, line)
+}
+
+func subProgramWrap(programName, args string, retVarName string, line int) string {
 	return fmt.Sprintf(
 		"ds.SubProgram(%d, %s,\n"+
 			"\t\tfunc(ctx ds.Context) map[string]any "+
-			"{ return map[string]any{%s} })",
+			"{ return map[string]any{%s} },\n"+
+			"\t\tfunc(ctx ds.Context, id string) { ctx.SetVar(\"%s\", id) })",
 		line,
 		strconv.Quote(programName),
 		args,
+		retVarName,
+	)
+}
+
+func joinWrap(
+	idVar string, retEntries []string, line int,
+) string {
+	return fmt.Sprintf(
+		"ds.Join(%d, "+
+			"func(ctx ds.Context) string "+
+			"{ return ds.GetVar[string](ctx, \"%s\") }, "+
+			"[]func(ds.Context, ds.Context){%s})",
+		line,
+		idVar,
+		strings.Join(retEntries, ", "),
+	)
+}
+
+func joinRetEntry(
+	retVarName string, retType string, retIdx int,
+) string {
+	return fmt.Sprintf(
+		"func(ctx ds.Context, childCtx ds.Context) "+
+			"{ ctx.SetVar(\"%s\", "+
+			"ds.GetReturn[%s](childCtx, %d)) }",
+		retVarName,
+		retType,
+		retIdx,
 	)
 }
 

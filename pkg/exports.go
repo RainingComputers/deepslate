@@ -15,6 +15,7 @@ type Context = runtime.Context
 
 func GetVar[T any](c Context, name string) T  { return runtime.GetVar[T](c, name) }
 func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
+func GetReturn[T any](c Context, idx int) T   { return runtime.GetReturn[T](c, idx) }
 
 /* -=[ Async Primitives ]=- */
 
@@ -58,8 +59,9 @@ func Impure(line int, stmt func(Context)) AwaitBlock {
 }
 func SubProgram(
 	line int, program string, argsFn func(Context) map[string]any,
+	ret func(Context, string),
 ) AwaitBlock {
-	return runtime.SubProgram(line, program, argsFn)
+	return runtime.SubProgram(line, program, argsFn, ret)
 }
 func Program(body Block, source string, name string) ProgramBlock {
 	return runtime.Program(body, source, name)
@@ -72,6 +74,9 @@ func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock
 }
 func Recv[T any](line int, id func(Context) string, ret func(Context, T)) AwaitBlock {
 	return runtime.Recv[T](line, id, ret)
+}
+func Join(line int, id func(Context) string, rets []func(Context, Context)) AwaitBlock {
+	return runtime.Join(line, id, rets)
 }
 func RecvAny(
 	line int,

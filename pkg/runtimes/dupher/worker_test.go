@@ -604,6 +604,34 @@ func SelectParentFlowSpec() {
 				{sleep: 5 * time.Second},
 			},
 		},
+		{
+			name:     "flow_function_call",
+			flowName: "CallerFlow",
+			source: map[string]string{
+				"adder.ds.go": `package main
+
+func AdderSpec(a int, b int) int {
+	result := a + b
+	return result
+}
+`,
+				"caller.ds.go": `package main
+
+func CallerFlowSpec() {
+	sum := AdderSpec(3, 5)
+	_ = sum
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 3 * time.Second,
+					wantVars: map[string]any{
+						"sum": 8,
+					},
+				},
+			},
+		},
 	}
 
 	httpAddr, controlAddr, shutdown, err := spawnBinary(tests)

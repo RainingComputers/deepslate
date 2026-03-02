@@ -17,6 +17,8 @@ from deepslate.types import (
     MutexCreateEvent,
     MutexAcquireEvent,
     MutexReleaseEvent,
+    JoinEvent,
+    JoinEventNotify,
     Context,
     Event,
     EventNotify,
@@ -26,6 +28,10 @@ from deepslate.types import (
 
 StartFunc = Callable[[Context], Event | DSError]
 TriggerFunc = Callable[[Context, EventNotify], DSError | None]
+
+
+def get_return(ctx: Context, idx: int, tparam: type = object) -> Any:
+    return ctx.get_var(f"__return_{idx}__", tparam)
 
 
 class ChanRef[T](str):
@@ -181,6 +187,7 @@ def sub_program(
     line: int,
     program_name: str,
     args_fn: Callable[[Context], dict[str, object]],
+    ret: Callable[[Context, str], None] = lambda ctx, key: None,
 ) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
         args = args_fn(ctx)
@@ -188,6 +195,8 @@ def sub_program(
         ser_args = ser_ctx(child_ctx)
 
         key = "spawn-" + program_name + "-" + ctx.gen_key()
+
+        ret(ctx, key)
 
         return SpawnEvent(
             id=key,
@@ -229,6 +238,22 @@ def send(
 
     def _trigger(ctx: Context, notify: EventNotify) -> None:
         pass
+
+    return await_block(line, _start, _trigger)
+
+
+def join(
+    line: int,
+    id: Callable[[Context], str],
+    rets: list[Callable[[Context, Context], None]],
+) -> AwaitBlock:
+    def _start(ctx: Context) -> Event:
+        return JoinEvent(id=id(ctx))
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        if isinstance(notify, JoinEventNotify):
+            for ret_fn in rets:
+                ret_fn(ctx, notify.ctx)
 
     return await_block(line, _start, _trigger)
 

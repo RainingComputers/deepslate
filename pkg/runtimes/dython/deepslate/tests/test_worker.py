@@ -549,6 +549,37 @@ async def mutex_parent_flow() -> None:
             ],
             want_traces=[],
         ),
+        WorkerTestCase(
+            name="flow_function_call",
+            flow_name="caller_flow",
+            source={
+                "adder.py": """\
+from deepslate import flow
+
+
+@flow
+async def adder(a: int, b: int) -> int:
+    result: int = a + b
+    return result
+""",
+                "caller_flow.py": """\
+from deepslate import flow
+from .adder import adder
+
+
+@flow
+async def caller_flow():
+    sum_val: int = adder(3, 5)
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"sum_val": 8},
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )
