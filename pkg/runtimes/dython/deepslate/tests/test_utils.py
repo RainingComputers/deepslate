@@ -8,11 +8,11 @@ import sys
 import tempfile
 import threading
 import time
+from typing import Any, Optional, Callable
 from dataclasses import dataclass, field
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from typing import Any, Optional, Callable
 
-import requests as http_requests
+import requests
 from testcontainers.postgres import PostgresContainer
 
 from deepslate import new_postgres, spawn_workers
@@ -129,19 +129,19 @@ def run_compiler_test(test_case: CompilerTestCase) -> None:
 def run_isolate_test(test_case: IsolateTestCase) -> None:
     instrs = compile(test_case.prog)
     ctx = Context()
-    iso = new_isolate(ctx, instrs, 0, 0)
+    isolate = new_isolate(ctx, instrs, 0, 0)
 
     for i, step in enumerate(test_case.steps):
-        assert_isolate_step(iso, ctx, step, i)
+        assert_isolate_step(isolate, ctx, step, i)
 
 
 def assert_isolate_step(
-    iso: Isolate,
+    isolate: Isolate,
     ctx: Any,
     step: IsolateTestStep,
     step_num: int,
 ) -> None:
-    result = iso.run_step(step.notify)
+    result = isolate.run_step(step.notify)
 
     if step.want_err:
         assert isinstance(result[0], IsolateError), (
@@ -176,7 +176,7 @@ def assert_isolate_step(
         )
 
     if step.want_pc is not None:
-        actual_pc = iso.get_pc()
+        actual_pc = isolate.get_pc()
         assert actual_pc == step.want_pc, "step %d pc mismatch got %d want %d" % (
             step_num,
             actual_pc,
@@ -214,8 +214,8 @@ def run_worker_test(
 
     try:
         mypy_validate(tmp_dir, pkg_name, tc.name)
-        program_blocks = load_flows(tmp_dir, pkg_name, flow_names)
 
+        program_blocks = load_flows(tmp_dir, pkg_name, flow_names)
         spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(
             2, platform, program_blocks
         )
@@ -244,7 +244,7 @@ def run_worker_test_inner(
     for step_idx, step in enumerate(tc.steps):
         if step.request is not None:
             url = "http://localhost:18768%s" % step.request.path
-            resp = http_requests.post(
+            resp = requests.post(
                 url,
                 data=step.request.body,
                 headers={"Content-Type": "application/json"},
@@ -319,6 +319,17 @@ def run_worker_test_inner(
             )
 
 
+def load_flows(
+    tmp_dir: str,
+    pkg_name: str,
+    flow_names: list[str],
+) -> list[ProgramBlock]:
+    sys.path.insert(0, tmp_dir)
+    pkg = importlib.import_module(pkg_name)
+
+    return [getattr(pkg, name) for name in flow_names]
+
+
 def write_project(source: dict[str, str], name: str) -> tuple[str, str, list[str]]:
     tmp_dir = tempfile.mkdtemp(prefix="dython-worker-test-")
     pkg_name = "test_%s_%d" % (name, int(time.time() * 1000))
@@ -373,17 +384,6 @@ def init_source(flows: dict[str, list[str]]) -> tuple[str, list[str]]:
     return content, flow_names
 
 
-def load_flows(
-    tmp_dir: str,
-    pkg_name: str,
-    flow_names: list[str],
-) -> list[ProgramBlock]:
-    sys.path.insert(0, tmp_dir)
-    pkg = importlib.import_module(pkg_name)
-
-    return [getattr(pkg, name) for name in flow_names]
-
-
 def mypy_validate(tmp_dir: str, pkg_name: str, name: str) -> None:
     result = subprocess.run(
         ["uv", "run", "python3", "-m", "mypy", "-p", pkg_name],
@@ -399,7 +399,7 @@ def mypy_validate(tmp_dir: str, pkg_name: str, name: str) -> None:
     )
 
 
-def setup_platform() -> tuple[int, Callable[[], None], PostgresContainer]:
+def setup_platform() -> tuple[int, Callable[[], None]]:
     pg = PostgresContainer("postgres:18-alpine")
     pg.start()
     time.sleep(2)
@@ -414,14 +414,14 @@ def setup_platform() -> tuple[int, Callable[[], None], PostgresContainer]:
 
     platform, shutdown_platform = new_postgres(1, dburl, "localhost:18768", 100, 100, 5)
 
-    return platform, shutdown_platform, pg
+    def shutdown_fn() -> None:
+        shutdown_platform()
+        pg.stop()
+
+    return platform, shutdown_fn
 
 
-def teardown_platform(pg: PostgresContainer) -> None:
-    pg.stop()
-
-
-def spawn_http_server(port: int) -> tuple[HTTPServer, threading.Thread]:
+def spawn_http_server(port: int) -> tuple[HTTPServer, Callable[[], None]]:
     class HTTPHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             if self.path != "/health":
@@ -438,8 +438,7 @@ def spawn_http_server(port: int) -> tuple[HTTPServer, threading.Thread]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
-    return server, thread
+    def shutdown_fn() -> None:
+        server.shutdown()
 
-
-def shutdown_http_server(server: HTTPServer) -> None:
-    server.shutdown()
+    return server, shutdown_fn

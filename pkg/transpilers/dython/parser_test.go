@@ -80,6 +80,46 @@ func TestFuncDecl(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "two function declarations",
+			input: `async def foo() -> int:
+    return 1
+
+async def bar() -> int:
+    return 2`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name:   "foo",
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.ReturnStmtNode{
+									Result: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
+								},
+							},
+						},
+					},
+					&dython.FuncDeclNode{
+						Name:   "bar",
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.ReturnStmtNode{
+									Result: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "2",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
 	}
 
 	runTestTable(t, tests, func(t *testing.T, tt parseTestCase) {
@@ -852,6 +892,29 @@ func TestExpressions(t *testing.T) {
 			want:  &dython.DictLiteralNode{Keys: nil, Values: nil},
 		},
 		{
+			name:  "bytes literal",
+			input: `b"hello"`,
+			want:  &dython.BasicLitNode{Kind: dython.LIT_BYTES, Value: "hello"},
+		},
+		{
+			name:  "parenthesized expression",
+			input: "(1 + 2)",
+			want: &dython.BinaryExprNode{
+				X:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "1"},
+				Op: "+",
+				Y:  &dython.BasicLitNode{Kind: dython.LIT_INT, Value: "2"},
+			},
+		},
+		{
+			name:  "greater than",
+			input: "x > y",
+			want: &dython.BinaryExprNode{
+				X:  &dython.IdentNode{Name: "x"},
+				Op: ">",
+				Y:  &dython.IdentNode{Name: "y"},
+			},
+		},
+		{
 			name:  "dict literal with trailing comma",
 			input: `{"x": 1,}`,
 			want: &dython.DictLiteralNode{
@@ -941,6 +1004,30 @@ func TestTypes(t *testing.T) {
 					&dython.FuncDeclNode{
 						Name:   "foo",
 						Result: &dython.LockTypeNode{},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.AssignStmtNode{
+									Lhs: "x",
+									Rhs: &dython.BasicLitNode{
+										Kind:  dython.LIT_INT,
+										Value: "1",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "dpslio wait group type",
+			input: `async def foo() -> dpslio.WaitGroup:
+    x = 1`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name:   "foo",
+						Result: &dython.WaitGroupTypeNode{},
 						Body: dython.BlockNode{
 							Stmts: []dython.StmtNode{
 								&dython.AssignStmtNode{
@@ -1400,6 +1487,132 @@ func TestParseErrors(t *testing.T) {
 			name:          "dict literal missing close curly",
 			input:         "async def foo():\n    x = {\"a\": 1",
 			expectedError: "expected '}'",
+		},
+		{
+			name:          "dpslio type missing dot",
+			input:         "async def foo(x: dpslio Queue[int]):\n    x = 1",
+			expectedError: "expected '.'",
+		},
+		{
+			name:          "dpslio type invalid member",
+			input:         "async def foo(x: dpslio.Foo):\n    x = 1",
+			expectedError: "expected 'Queue', 'Lock' or 'WaitGroup'",
+		},
+		{
+			name:          "dpslio queue type missing close bracket",
+			input:         "async def foo(x: dpslio.Queue[int):\n    x = 1",
+			expectedError: "expected ']'",
+		},
+		{
+			name:          "dpslio expr invalid member",
+			input:         "async def foo():\n    x = dpslio.Foo",
+			expectedError: "expected 'Queue', 'Lock' or 'WaitGroup'",
+		},
+		{
+			name:          "result type missing DSError",
+			input:         "async def foo() -> int | Foo:\n    x = 1",
+			expectedError: "expected 'DSError'",
+		},
+		{
+			name:          "isinstance missing open paren",
+			input:         "async def foo():\n    x = isinstance value, str)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "isinstance missing comma",
+			input:         "async def foo():\n    x = isinstance(value str)",
+			expectedError: "expected ','",
+		},
+		{
+			name:          "isinstance missing close paren",
+			input:         "async def foo():\n    x = isinstance(value, str",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "queue expr missing close bracket",
+			input:         "async def foo():\n    x = dpslio.Queue[int()",
+			expectedError: "expected ']'",
+		},
+		{
+			name:          "queue expr missing open paren",
+			input:         "async def foo():\n    x = dpslio.Queue[int]",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "queue expr missing close paren",
+			input:         "async def foo():\n    x = dpslio.Queue[int](10",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "create task missing close paren",
+			input:         "async def foo():\n    dpslio.create_task(worker()",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "queue put missing close paren",
+			input:         "async def foo():\n    await q.put(5",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "wait task group missing open paren",
+			input:         "async def foo():\n    await wg.wait)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "wait task group missing close paren",
+			input:         "async def foo():\n    await wg.wait(",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "done task group missing open paren",
+			input:         "async def foo():\n    await wg.done)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "done task group missing close paren",
+			input:         "async def foo():\n    await wg.done(",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "lock stmt missing open paren",
+			input:         "async def foo():\n    await mu.acquire)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "lock stmt missing close paren",
+			input:         "async def foo():\n    await mu.acquire(",
+			expectedError: "expected ')'",
+		},
+		{
+			name:          "unlock stmt missing open paren",
+			input:         "async def foo():\n    await mu.release)",
+			expectedError: "expected '('",
+		},
+		{
+			name:          "unlock stmt missing close paren",
+			input:         "async def foo():\n    await mu.release(",
+			expectedError: "expected ')'",
+		},
+		{
+			name: "select case missing underscore",
+			input: `async def foo():
+    match dpslio.select:
+        case x if await q.get():
+            pass`,
+			expectedError: "expected '_'",
+		},
+		{
+			name: "select case missing colon",
+			input: `async def foo():
+    match dpslio.select:
+        case _ if await q.get()
+            pass`,
+			expectedError: "expected ':'",
+		},
+		{
+			name:          "dict literal missing colon in kv",
+			input:         "async def foo():\n    x = {\"a\" 1}",
+			expectedError: "expected ':'",
 		},
 	}
 

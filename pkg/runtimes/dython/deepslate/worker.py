@@ -117,7 +117,7 @@ def _spawn(
     alloc_id = libdpsl.platform_allocate(platform_handle)
 
     if isinstance(args, bytes):
-        ctx = deser_ctx(args) if args else Context()
+        ctx = deser_ctx(args)
     else:
         ctx = Context(vars=args)
 
@@ -182,15 +182,11 @@ def spawn_workers(
 ) -> tuple[SpawnFn, GetFn, TraceFn, ShutdownFn]:
     sources, programs = _compile(transpiled)
 
-    shutdown_event = threading.Event()
-
     def spawn_fn(name: str, program: str, flowargs: dict[str, Any]) -> tuple[int, bool]:
         return _spawn(name, program, flowargs, platform_handle, programs, sources)
 
     def spawn_child_fn(name: str, program: str, args_bytes: bytes, txn_id: int) -> None:
         _spawn(name, program, args_bytes, platform_handle, programs, sources, txn_id)
-
-    listen_handle = libdpsl.platform_listen(platform_handle, parallelism, spawn_child_fn)
 
     def get_fn(name: str, var_name: str) -> Any:
         result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
@@ -200,6 +196,9 @@ def spawn_workers(
         result_bytes = libdpsl.platform_get_trace(platform_handle, name)
         return msgspec.msgpack.decode(result_bytes)
 
+    listen_handle = libdpsl.platform_listen(platform_handle, parallelism, spawn_child_fn)
+
+    shutdown_event = threading.Event()
     threads: list[threading.Thread] = []
     for _ in range(parallelism):
         t = threading.Thread(

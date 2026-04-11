@@ -23,7 +23,7 @@ class DeepslateAnnotated[**P, R]:
     ) -> None:
         self._func = func
         self.metadata = metadata
-        self.impl: Callable[..., Any] = impl if impl is not None else func
+        self.impl = impl
 
         self.__name__ = func.__name__
         self.__type_params__ = getattr(func, "__type_params__", ())
@@ -61,10 +61,9 @@ def block[**P, R](
     return decorator
 
 
-def mark_program(func: Callable, impl: Callable | None = None) -> DeepslateAnnotated:
+def mark_program(func: Callable, impl: Callable) -> DeepslateAnnotated:
     meta = _non_block_func_metadata(func, FuncType.PROGRAM, allow_sync_primitives=True)
-    actual = impl if impl is not None else func
-    return DeepslateAnnotated(actual, meta, actual)
+    return DeepslateAnnotated(impl, meta, impl)
 
 
 def _mark_pure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
@@ -108,8 +107,8 @@ def _non_block_func_metadata(
 def _block_func_metadata(impl_func: Callable, stub_func: Callable) -> FuncMetadata:
     impl_name = impl_func.__name__
     stub_name = stub_func.__name__
-    stub_sig = inspect.signature(stub_func)
     impl_sig = inspect.signature(impl_func)
+    stub_sig = inspect.signature(stub_func)
 
     if _has_decorator(impl_func):
         return FuncMetadata(

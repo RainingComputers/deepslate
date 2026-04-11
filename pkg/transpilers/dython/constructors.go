@@ -14,7 +14,7 @@ func indent(depth int) string {
 func bodyWrap(stmts []string, depth int, label string, line int) string {
 	var result string
 	if label != "" {
-		result = bodyLabelStartWrap(label, line)
+		result = fmt.Sprintf("ds.body_labeled(%d, \"%s\",\n", line, label)
 	} else {
 		result = fmt.Sprintf("ds.body(%d,\n", line)
 	}
@@ -62,6 +62,10 @@ func isDict(typ string) bool {
 	return strings.HasPrefix(typ, "dict[")
 }
 
+func isChanRef(typ string) bool {
+	return strings.HasPrefix(typ, "ds.ChanRef[")
+}
+
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("(%s) %s (%s)", left, op, right)
 }
@@ -74,7 +78,7 @@ func subscript(array, index string) string {
 	return fmt.Sprintf("%s[%s]", array, index)
 }
 
-func addOp(operand string) string {
+func inc(operand string) string {
 	return fmt.Sprintf("(%s + 1)", operand)
 }
 
@@ -121,10 +125,6 @@ func flowFunc(name, body, source string) string {
 
 func indentStmt(depth int, stmt string) string {
 	return fmt.Sprintf("%s%s", indent(depth), stmt)
-}
-
-func bodyLabelStartWrap(label string, line int) string {
-	return fmt.Sprintf("ds.body_labeled(%d, \"%s\",\n", line, label)
 }
 
 func syncWrap(stmt string, line int) string {

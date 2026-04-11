@@ -430,12 +430,12 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 	}
 
 	var defaultNode *BlockNode
-	var caseNodes []*CaseClauseNode
+	var caseNodes []CaseClauseNode
 	for _, caseNode := range node.Cases {
 		if caseNode.Default {
 			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
 		} else {
-			caseNodes = append(caseNodes, &caseNode)
+			caseNodes = append(caseNodes, caseNode)
 		}
 	}
 
@@ -673,7 +673,7 @@ func forStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	}
 
 	after := []string{
-		syncWrap(setVar(node.Key, addOp(getVar(node.Key, "int"))), node.Line),
+		syncWrap(setVar(node.Key, inc(getVar(node.Key, "int"))), node.Line),
 		gotoWrap(labelName, node.Line),
 	}
 
@@ -790,7 +790,7 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 		return callExpr(ctx, *n)
 	case *AwaitCallExprNode:
 		return "", "", &transpilers.TranspileError{
-			Message: "await expressions not implemented",
+			Message: "await call expression not implemented",
 			Node:    node,
 		}
 	case *QueueExprNode:
@@ -838,10 +838,7 @@ func basicLiteral(node BasicLitNode) (string, string, error) {
 	case LIT_FLOAT:
 		return node.Value, "float", nil
 	case LIT_BOOL:
-		if node.Value == "True" {
-			return "True", "bool", nil
-		}
-		return "False", "bool", nil
+		return node.Value, "bool", nil
 	default:
 		return "", "", &transpilers.TranspileError{
 			Message: "unexpected BasicLitNode type",
@@ -963,17 +960,17 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	}
 
 	switch funcMeta.FuncType {
+	case transpilers.FuncTypeProgram:
+		return callExprProgram(ctx, node, retType, funcMeta)
+
 	case transpilers.FuncTypeBlock:
 		return callExprBlock(ctx, node, retType, funcMeta)
-
-	case transpilers.FuncTypePure:
-		return callExprPure(ctx, node, retType, funcMeta)
 
 	case transpilers.FuncTypeImpure:
 		return callExprImpure(ctx, node, retType, funcMeta)
 
-	case transpilers.FuncTypeProgram:
-		return callExprProgram(ctx, node, retType, funcMeta)
+	case transpilers.FuncTypePure:
+		return callExprPure(ctx, node, retType, funcMeta)
 
 	default:
 		return "", "", &transpilers.TranspileError{
@@ -1024,6 +1021,47 @@ func callExprRetType(
 
 	return funcMetaRetTypes[0], nil
 
+}
+
+func callExprProgram(
+	ctx *transpileContext,
+	node CallExprNode,
+	retType string,
+	funcMeta transpilers.FuncMetadata,
+) (string, string, error) {
+	funcName := funcMeta.ImplName
+
+	entries, err := argsListProgram(
+		ctx, node.Args, funcMeta.Args, funcMeta.ArgNames, funcName, node,
+	)
+	if err != nil {
+		return "", "", err
+	}
+
+	spawnIdVar := retVar(node.Position, 0)
+	ctx.stmts = append(
+		ctx.stmts,
+		funcCallProgram(funcName, entries, spawnIdVar, node.Line),
+	)
+
+	retVarName := retVar(node.Position, 1)
+
+	var retEntries []string
+	if retType != "" {
+		retEntries = append(
+			retEntries, joinRetEntry(retVarName, retType, 0),
+		)
+	}
+
+	ctx.stmts = append(
+		ctx.stmts, joinWrap(spawnIdVar, retEntries, node.Line),
+	)
+
+	if retType == "" {
+		return "", "", nil
+	}
+
+	return getVar(retVarName, retType), retType, nil
 }
 
 func callExprBlock(
@@ -1095,47 +1133,6 @@ func callExprPure(
 	return callStr, retType, nil
 }
 
-func callExprProgram(
-	ctx *transpileContext,
-	node CallExprNode,
-	retType string,
-	funcMeta transpilers.FuncMetadata,
-) (string, string, error) {
-	funcName := funcMeta.ImplName
-
-	entries, err := argsListProgram(
-		ctx, node.Args, funcMeta.Args, funcMeta.ArgNames, funcName, node,
-	)
-	if err != nil {
-		return "", "", err
-	}
-
-	spawnIdVar := retVar(node.Position, 0)
-	ctx.stmts = append(
-		ctx.stmts,
-		funcCallProgram(funcName, entries, spawnIdVar, node.Line),
-	)
-
-	var retEntries []string
-	if retType != "" {
-		retVarName := retVar(node.Position, 1)
-		retEntries = append(
-			retEntries, joinRetEntry(retVarName, retType, 0),
-		)
-	}
-
-	ctx.stmts = append(
-		ctx.stmts, joinWrap(spawnIdVar, retEntries, node.Line),
-	)
-
-	if retType == "" {
-		return "", "", nil
-	}
-
-	retVarName := retVar(node.Position, 1)
-	return getVar(retVarName, retType), retType, nil
-}
-
 func callExprTypeParam(funcMeta transpilers.FuncMetadata, retType string) string {
 	if funcMeta.TypeArg != "" {
 		return retType
@@ -1144,51 +1141,29 @@ func callExprTypeParam(funcMeta transpilers.FuncMetadata, retType string) string
 	return ""
 }
 
-func argsListImpure(
+func argsListProgram(
 	ctx *transpileContext,
 	argNodes []ExprNode,
 	argTypes []string,
+	argNames []string,
 	funcName string,
 	node CallExprNode,
-	retType string,
-) ([]string, string, error) {
-	if len(argNodes) != len(argTypes) {
-		return nil, "", &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"%s requires %d argument(s)",
-				funcName,
-				len(argTypes),
-			),
-			Node: &node,
-		}
+) ([]string, error) {
+	args, err := argsListPure(ctx, argNodes, argTypes, funcName, node)
+	if err != nil {
+		return nil, err
 	}
 
-	var args []string
-	for i, argNode := range argNodes {
-		argNodeStr, argType, err := expr(ctx, argNode)
-		if err != nil {
-			return nil, "", err
-		}
-
-		if notSameType(argType, argTypes[i]) {
-			return nil, "", &transpilers.TranspileError{
-				Message: fmt.Sprintf(
-					"%s argument %d expects type %s but got %s",
-					funcName, i+1, argTypes[i], argType,
-				),
-				Node: &node,
-			}
-		}
-
-		args = append(args, argNodeStr)
+	var entries []string
+	for i, arg := range args {
+		entries = append(entries, fmt.Sprintf(
+			"%s: %s",
+			strconv.Quote(argNames[i]),
+			arg,
+		))
 	}
 
-	var retVarName string
-	if retType != "" {
-		retVarName = retVar(node.Position, 0)
-	}
-
-	return args, retVarName, nil
+	return entries, nil
 }
 
 func argsListBlock(
@@ -1216,6 +1191,27 @@ func argsListBlock(
 	}
 
 	return funcLitArgs, retVarName, nil
+}
+
+func argsListImpure(
+	ctx *transpileContext,
+	argNodes []ExprNode,
+	argTypes []string,
+	funcName string,
+	node CallExprNode,
+	retType string,
+) ([]string, string, error) {
+	args, err := argsListPure(ctx, argNodes, argTypes, funcName, node)
+	if err != nil {
+		return nil, "", err
+	}
+
+	var retVarName string
+	if retType != "" {
+		retVarName = retVar(node.Position, 0)
+	}
+
+	return args, retVarName, nil
 }
 
 func argsListPure(
@@ -1257,52 +1253,6 @@ func argsListPure(
 	}
 
 	return args, nil
-}
-
-func argsListProgram(
-	ctx *transpileContext,
-	argNodes []ExprNode,
-	argTypes []string,
-	argNames []string,
-	funcName string,
-	node CallExprNode,
-) ([]string, error) {
-	if len(argNodes) != len(argTypes) {
-		return nil, &transpilers.TranspileError{
-			Message: fmt.Sprintf(
-				"%s requires %d argument(s)",
-				funcName,
-				len(argTypes),
-			),
-			Node: &node,
-		}
-	}
-
-	var entries []string
-	for i, argNode := range argNodes {
-		argNodeStr, argType, err := expr(ctx, argNode)
-		if err != nil {
-			return nil, err
-		}
-
-		if notSameType(argType, argTypes[i]) {
-			return nil, &transpilers.TranspileError{
-				Message: fmt.Sprintf(
-					"%s argument %d expects type %s but got %s",
-					funcName, i+1, argTypes[i], argType,
-				),
-				Node: &node,
-			}
-		}
-
-		entries = append(entries, fmt.Sprintf(
-			"%s: %s",
-			strconv.Quote(argNames[i]),
-			argNodeStr,
-		))
-	}
-
-	return entries, nil
 }
 
 func createTaskStmt(ctx *transpileContext, node CreateTaskStmtNode) error {
@@ -1619,10 +1569,6 @@ func dictLiteral(ctx *transpileContext, node DictLiteralNode) (string, string, e
 	}
 
 	return dict(entries), dictType(keyType, valType), nil
-}
-
-func isChanRef(typ string) bool {
-	return strings.HasPrefix(typ, "ds.ChanRef[")
 }
 
 func chanElemType(typ string) (string, error) {

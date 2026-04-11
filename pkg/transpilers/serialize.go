@@ -4,9 +4,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 )
 
-func DeserFuncMetadataOptional(
-	data []byte,
-) (FuncMetadataOptional, error) {
+func DeserFuncMetadataOptional(data []byte) (FuncMetadataOptional, error) {
 	var result FuncMetadataOptional
 
 	err := msgpack.Unmarshal(data, &result)

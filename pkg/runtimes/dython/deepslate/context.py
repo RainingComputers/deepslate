@@ -11,7 +11,7 @@ class Context:
     vars: dict[str, Any] = field(default_factory=dict)
     vars_ser: dict[str, bytes] = field(default_factory=dict)
 
-    def set_var(self, name: str, value: Any) -> None:
+    def set_var(self, name: str, value: Any) -> Any:
         self.vars[name] = value
 
     def get_var(self, name: str, tparam: type = object) -> Any:

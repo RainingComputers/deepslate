@@ -286,12 +286,9 @@ func (p *Parser) parseQueueType() (TypeNode, error) {
 }
 
 func (p *Parser) parseDpslioType() (TypeNode, error) {
-	err := p.expect(DPSLIO)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
-	err = p.expect(DOT)
+	err := p.expect(DOT)
 	if err != nil {
 		return nil, err
 	}
@@ -342,13 +339,9 @@ func (p *Parser) parseUserType() (TypeNode, error) {
 
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(ASYNC)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DEF)
+	err := p.expect(DEF)
 	if err != nil {
 		return nil, err
 	}
@@ -514,17 +507,15 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		if p.peekAhead(1) == DOT && p.peekAhead(2) == CREATE_TASK {
 			return p.parseCreateTaskStmt()
 		}
-
 		return nil, p.error("unexpected dpslio")
 	case AWAIT:
 		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == PUT {
 			return p.parseQueuePutStmt()
 		}
-
 		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == DONE {
 			return p.parseDoneTaskGroupStmt()
 		}
-		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == IDENT &&
+		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT &&
 			p.peekAheadText(3) == "wait" {
 			return p.parseWaitTaskGroupStmt()
 		}
@@ -534,7 +525,6 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 		if p.peekAhead(1) == IDENT && p.peekAhead(2) == DOT && p.peekAhead(3) == RELEASE {
 			return p.parseUnlockStmt()
 		}
-
 		return p.parseExprStmt()
 	case IDENT:
 		switch p.peekAhead(1) {
@@ -542,7 +532,6 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 			if p.peekAhead(2) == IDENT && p.peekAheadText(2) == "add" {
 				return p.parseAddTaskGroupStmt()
 			}
-
 			return p.parseExprStmt()
 		case COLON:
 			return p.parseVarDecl()
@@ -558,11 +547,7 @@ func (p *Parser) parseStmt() (StmtNode, error) {
 
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(IF)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	cond, err := p.parseExpr()
 	if err != nil {
@@ -637,11 +622,7 @@ func (p *Parser) parseElseClause() (*BlockNode, error) {
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(FOR)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	key, err := p.parseIdent()
 	if err != nil {
@@ -706,11 +687,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 
 func (p *Parser) parseWhileStmt() (*WhileStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(WHILE)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	cond, err := p.parseExpr()
 	if err != nil {
@@ -733,11 +710,7 @@ func (p *Parser) parseWhileStmt() (*WhileStmtNode, error) {
 
 func (p *Parser) parseMatchStmt() (*MatchStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(MATCH)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	expr, err := p.parseExpr()
 	if err != nil {
@@ -790,13 +763,10 @@ func (p *Parser) parseCases() ([]CaseClauseNode, error) {
 
 func (p *Parser) parseCase() (CaseClauseNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(CASE)
-	if err != nil {
-		return CaseClauseNode{}, err
-	}
+	p.next()
 
 	var pattern ExprNode
+	var err error
 	isDefault := false
 
 	if p.peek() == IDENT && p.token.Text == "_" {
@@ -841,28 +811,12 @@ func (p *Parser) parseCase() (CaseClauseNode, error) {
 
 func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
 	pos, line, col := p.loc()
+	p.next()
+	p.next()
+	p.next()
+	p.next()
 
-	err := p.expect(MATCH)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DPSLIO)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(SELECT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(COLON)
+	err := p.expect(COLON)
 	if err != nil {
 		return nil, err
 	}
@@ -906,12 +860,10 @@ func (p *Parser) parseSelectCases() ([]SelectCaseNode, error) {
 }
 
 func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
-	pos, line, col := p.loc()
+	var err error
 
-	err := p.expect(CASE)
-	if err != nil {
-		return SelectCaseNode{}, err
-	}
+	pos, line, col := p.loc()
+	p.next()
 
 	if p.peek() != IDENT || p.token.Text != "_" {
 		return SelectCaseNode{}, p.error("expected '_'")
@@ -965,13 +917,9 @@ func (p *Parser) parseQueueGetOp() (QueueOpNode, error) {
 	if p.peek() == IDENT && p.peekAhead(1) == WALRUS {
 		name := p.token.Text
 		p.next()
+		p.next()
 
-		err := p.expect(WALRUS)
-		if err != nil {
-			return nil, err
-		}
-
-		err = p.expect(AWAIT)
+		err := p.expect(AWAIT)
 		if err != nil {
 			return nil, err
 		}
@@ -1052,11 +1000,7 @@ func (p *Parser) parseQueueGetOp() (QueueOpNode, error) {
 
 func (p *Parser) parseReturnStmt() (StmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(RETURN)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	if p.peek() == DEDENT || p.peek() == EOF {
 		return &ReturnStmtNode{
@@ -1082,23 +1026,11 @@ func (p *Parser) parseReturnStmt() (StmtNode, error) {
 
 func (p *Parser) parseCreateTaskStmt() (*CreateTaskStmtNode, error) {
 	pos, line, col := p.loc()
+	p.next()
+	p.next()
+	p.next()
 
-	err := p.expect(DPSLIO)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CREATE_TASK)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1128,29 +1060,14 @@ func (p *Parser) parseCreateTaskStmt() (*CreateTaskStmtNode, error) {
 
 func (p *Parser) parseQueuePutStmt() (*QueuePutStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	queueName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
+	p.next()
+	p.next()
 
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(PUT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1178,22 +1095,11 @@ func (p *Parser) parseAddTaskGroupStmt() (*AddTaskGroupStmtNode, error) {
 	pos, line, col := p.loc()
 
 	groupName := p.token.Text
-	err := p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	if p.peek() != IDENT || p.token.Text != "add" {
-		return nil, p.error(fmt.Sprintf("expected 'add' got '%s'", p.token.Text))
-	}
+	p.next()
+	p.next()
 	p.next()
 
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1219,29 +1125,14 @@ func (p *Parser) parseAddTaskGroupStmt() (*AddTaskGroupStmtNode, error) {
 
 func (p *Parser) parseWaitTaskGroupStmt() (*WaitTaskGroupStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
-
-	groupName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	if p.peek() != IDENT || p.token.Text != "wait" {
-		return nil, p.error(fmt.Sprintf("expected 'wait' got '%s'", p.token.Text))
-	}
 	p.next()
 
-	err = p.expect(OPEN_PAREN)
+	groupName := p.token.Text
+	p.next()
+	p.next()
+	p.next()
+
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1261,29 +1152,14 @@ func (p *Parser) parseWaitTaskGroupStmt() (*WaitTaskGroupStmtNode, error) {
 
 func (p *Parser) parseDoneTaskGroupStmt() (*DoneTaskGroupStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	groupName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
+	p.next()
+	p.next()
 
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(DONE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1303,29 +1179,14 @@ func (p *Parser) parseDoneTaskGroupStmt() (*DoneTaskGroupStmtNode, error) {
 
 func (p *Parser) parseLockStmt() (*LockStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	identName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
+	p.next()
+	p.next()
 
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(ACQUIRE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1345,29 +1206,14 @@ func (p *Parser) parseLockStmt() (*LockStmtNode, error) {
 
 func (p *Parser) parseUnlockStmt() (*UnlockStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	identName := p.token.Text
-	err = p.expect(IDENT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
+	p.next()
+	p.next()
 
-	err = p.expect(DOT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(RELEASE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1678,11 +1524,7 @@ func (p *Parser) parseCallExpr() (ExprNode, error) {
 
 func (p *Parser) parseAwaitCallExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(AWAIT)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	if p.peek() == IDENT && p.peekAhead(1) == DOT && p.peekAhead(2) == GET {
 		queueName := p.token.Text
@@ -1719,12 +1561,9 @@ func (p *Parser) parseAwaitCallExpr() (ExprNode, error) {
 }
 
 func (p *Parser) parseDpslioExpr() (ExprNode, error) {
-	err := p.expect(DPSLIO)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
-	err = p.expect(DOT)
+	err := p.expect(DOT)
 	if err != nil {
 		return nil, err
 	}
@@ -1745,13 +1584,9 @@ func (p *Parser) parseDpslioExpr() (ExprNode, error) {
 
 func (p *Parser) parseQueueExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(QUEUE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_SQUARE)
+	err := p.expect(OPEN_SQUARE)
 	if err != nil {
 		return nil, err
 	}
@@ -1795,13 +1630,9 @@ func (p *Parser) parseQueueExpr() (ExprNode, error) {
 
 func (p *Parser) parseLockExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(LOCK)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1820,13 +1651,9 @@ func (p *Parser) parseLockExpr() (ExprNode, error) {
 
 func (p *Parser) parseWaitGroupExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(WAITGROUP)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1845,13 +1672,9 @@ func (p *Parser) parseWaitGroupExpr() (ExprNode, error) {
 
 func (p *Parser) parseIsInstance() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(ISINSTANCE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1887,13 +1710,10 @@ func (p *Parser) parseIsInstance() (ExprNode, error) {
 
 func (p *Parser) parseListLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(OPEN_SQUARE)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	var elems []ExprNode
+	var err error
 	if p.peek() != CLOSE_SQUARE {
 		elems, err = p.parseExprList()
 		if err != nil {
@@ -1916,14 +1736,11 @@ func (p *Parser) parseListLiteral() (ExprNode, error) {
 
 func (p *Parser) parseDictLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(OPEN_CURLY)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	var keys []ExprNode
 	var values []ExprNode
+	var err error
 
 	if p.peek() != CLOSE_CURLY {
 		keys, values, err = p.parseKVList()

@@ -30,16 +30,16 @@ StartFunc = Callable[[Context], Event | DSError]
 TriggerFunc = Callable[[Context, EventNotify], DSError | None]
 
 
-def get_return(ctx: Context, idx: int, tparam: type = object) -> Any:
-    return ctx.get_var(f"__return_{idx}__", tparam)
-
-
 class ChanRef[T](str):
     pass
 
 
-WgRef = str
-MutexRef = str
+class WgRef(str):
+    pass
+
+
+class MutexRef(str):
+    pass
 
 
 @dataclass
@@ -172,13 +172,13 @@ def impure_block(
     line: int,
     stmt: Callable[[Context], None],
 ) -> AwaitBlock:
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        stmt(ctx)
-
     def _start(ctx: Context) -> Event:
         key = "impure-" + ctx.gen_key()
 
         return CheckpointEvent(id=key)
+
+    def _trigger(ctx: Context, notify: EventNotify) -> None:
+        stmt(ctx)
 
     return await_block(line, _start, _trigger)
 
@@ -258,11 +258,15 @@ def join(
     return await_block(line, _start, _trigger)
 
 
+def get_return(ctx: Context, idx: int, tparam: type = object) -> Any:
+    return ctx.get_var(f"__return_{idx}__", tparam)
+
+
 def recv_any(
     line: int,
     count: int,
     ids: Callable[[Context], list[str]],
-    ref: Callable[[Context, bytes, int], None],
+    ret: Callable[[Context, bytes, int], tuple[None, None]],
 ) -> AwaitBlock:
     def _make_future(idx: int) -> Future:
         def _start(ctx: Context) -> Event:
@@ -270,7 +274,7 @@ def recv_any(
 
         def _trigger(ctx: Context, notify: EventNotify) -> None:
             if hasattr(notify, "value"):
-                ref(ctx, notify.value, idx)
+                ret(ctx, notify.value, idx)
 
         return Future(start=_start, trigger=_trigger)
 

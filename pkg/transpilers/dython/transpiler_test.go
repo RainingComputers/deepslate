@@ -535,6 +535,95 @@ def sync_primitives() -> ds.ProgramBlock:
         ds.release(9, lambda ctx: ctx.get_var("mu", ds.MutexRef))), <input>, "sync_primitives")
 `,
 		},
+		{
+			name: "pure function call",
+			input: `async def pure_call_test() -> int:
+    x: int = pure_add(1, 2)
+    return x
+`,
+			want: `from deepslate import blocks as ds
+def pure_call_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("x", (pure_add(1, 2)))),
+        ds.ret(3, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", int))))), <input>, "pure_call_test")
+`,
+		},
+		{
+			name: "impure function call",
+			input: `async def impure_call_test() -> str:
+    impure_log("hello")
+    x: str = impure_read("file.txt")
+    return x
+`,
+			want: `from deepslate import blocks as ds
+def impure_call_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.impure_block(2, lambda ctx: impure_log("hello")),
+        ds.impure_block(3, lambda ctx: ctx.set_var("__temp_20_0__", (impure_read("file.txt")))),
+        ds.sync(3, lambda ctx: ctx.set_var("x", (ctx.get_var("__temp_20_0__", str)))),
+        ds.ret(4, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", str))))), <input>, "impure_call_test")
+`,
+		},
+		{
+			name: "program function call as expression",
+			input: `async def program_call_test() -> int:
+    result: int = child_ret()
+    return result
+`,
+			want: `from deepslate import blocks as ds
+def program_call_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sub_program(2, "child_ret", lambda ctx: {},
+        lambda ctx, id: ctx.set_var("__temp_15_0__", id)),
+        ds.join(2, lambda ctx: ctx.get_var("__temp_15_0__", str), [lambda ctx, child_ctx: ctx.set_var("__temp_15_1__", ds.get_return(child_ctx, 0, int))]),
+        ds.sync(2, lambda ctx: ctx.set_var("result", (ctx.get_var("__temp_15_1__", int)))),
+        ds.ret(3, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("result", int))))), <input>, "program_call_test")
+`,
+		},
+		{
+			name: "done task group",
+			input: `async def done_test() -> None:
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(1)
+    await wg.done()
+`,
+			want: `from deepslate import blocks as ds
+def done_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.wait_group(2, lambda ctx: 0, lambda ctx, id: ctx.set_var("wg", id)),
+        ds.wait_group_add(3, lambda ctx: ctx.get_var("wg", ds.WgRef), lambda ctx: 1),
+        ds.done(4, lambda ctx: ctx.get_var("wg", ds.WgRef))), <input>, "done_test")
+`,
+		},
+		{
+			name: "select statement",
+			input: `async def select_test() -> None:
+    q1: dpslio.Queue[int] = dpslio.Queue[int]()
+    q2: dpslio.Queue[str] = dpslio.Queue[str]()
+    x: int = 0
+    match dpslio.select:
+        case _ if val := await q1.get():
+            x = val
+        case _ if await q2.get():
+            x = 1
+        case _:
+            x = 2
+`,
+			want: `from deepslate import blocks as ds
+def select_test() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.chan(2, lambda ctx, id: ctx.set_var("q1", id)),
+        ds.chan(3, lambda ctx, id: ctx.set_var("q2", id)),
+        ds.sync(4, lambda ctx: ctx.set_var("x", (0))),
+        ds.recv_any(5, 2, lambda ctx: [ctx.get_var("q1", ds.ChanRef[int]), ctx.get_var("q2", ds.ChanRef[str])], lambda ctx, data, idx: (ctx.set_var("__select_53_data__", (data)), ctx.set_var("__select_53_idx__", (idx)))),
+        ds.if_(6, lambda ctx: (ctx.get_var("__select_53_idx__", int) == 0), ds.body(6,
+            ds.deser(6, lambda ctx: ctx.get_var("__select_53_data__", bytes), int, lambda ctx, v: ctx.set_var("val", (v))),
+            ds.sync(7, lambda ctx: ctx.set_var("x", (ctx.get_var("val", int))))), ds.body(8,
+            ds.if_(8, lambda ctx: (ctx.get_var("__select_53_idx__", int) == 1), ds.body(8,
+                ds.sync(9, lambda ctx: ctx.set_var("x", (1)))), ds.body(96,
+                ds.sync(11, lambda ctx: ctx.set_var("x", (2)))))))), <input>, "select_test")
+`,
+		},
 	}
 
 	runTestTable(t, tests, runTranspilerTest)
@@ -660,6 +749,159 @@ func TestTranspileErrors(t *testing.T) {
     _ = x
 `,
 			expectedError: "type str on value does not match dict value type int",
+		},
+		{
+			name: "rhs has no value",
+			input: `async def test() -> None:
+    x: int = 0
+    x = sleep(1.0)
+`,
+			expectedError: "rhs has no value",
+		},
+		{
+			name: "return type mismatch",
+			input: `async def test() -> int:
+    return "hello"
+`,
+			expectedError: "type str on return expression does not match type int for return",
+		},
+		{
+			name: "operator and requires bool operands",
+			input: `async def test() -> bool:
+    return 1 and 2
+`,
+			expectedError: "operator and requires bool operands",
+		},
+		{
+			name: "operator + requires numeric operands",
+			input: `async def test() -> str:
+    x: str = "a" + "b"
+    return x
+`,
+			expectedError: "operator + requires numeric operands",
+		},
+		{
+			name: "function not defined",
+			input: `async def test() -> None:
+    x: int = not_a_func(1)
+    _ = x
+`,
+			expectedError: "not_a_func is not defined",
+		},
+		{
+			name: "function metadata error",
+			input: `async def test() -> None:
+    x: int = broken_func(1)
+    _ = x
+`,
+			expectedError: "broken_func is deprecated",
+		},
+		{
+			name: "multiple return values not supported",
+			input: `async def test() -> None:
+    x: int = multi_ret(1)
+    _ = x
+`,
+			expectedError: "multiple return values not supported",
+		},
+		{
+			name: "type parameter not supported",
+			input: `async def test() -> None:
+    x: int = no_type_param[int](1)
+    _ = x
+`,
+			expectedError: "type parameter not supported for no_type_param",
+		},
+		{
+			name: "requires a type parameter",
+			input: `async def test() -> None:
+    x: int = needs_type_param(b"hello")
+    _ = x
+`,
+			expectedError: "needs_type_param requires a type parameter",
+		},
+		{
+			name: "wrong number of arguments",
+			input: `async def test() -> None:
+    x: int = pure_add(1, 2, 3)
+    _ = x
+`,
+			expectedError: "pure_add requires 2 argument(s)",
+		},
+		{
+			name: "cannot spawn non-program function",
+			input: `async def test() -> None:
+    dpslio.create_task(sleep(1.0))
+`,
+			expectedError: "cannot spawn sleep, only flow functions can be spawned with create_task",
+		},
+		{
+			name: "create_task function not defined",
+			input: `async def test() -> None:
+    dpslio.create_task(not_a_func())
+`,
+			expectedError: "not_a_func is not defined",
+		},
+		{
+			name: "send type mismatch",
+			input: `async def test() -> None:
+    q: dpslio.Queue[int] = dpslio.Queue[int]()
+    await q.put("hello")
+`,
+			expectedError: "send type str does not match channel element type int",
+		},
+		{
+			name: "add on non-existent symbol",
+			input: `async def test() -> None:
+    unknown_wg.add(1)
+`,
+			expectedError: "symbol unknown_wg does not exist",
+		},
+		{
+			name: "add on non-waitgroup type",
+			input: `async def test() -> None:
+    x: int = 0
+    x.add(1)
+`,
+			expectedError: "expected ds.WgRef type for add() but got int",
+		},
+		{
+			name: "add argument not int",
+			input: `async def test() -> None:
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add("hello")
+`,
+			expectedError: "expected int type for add() argument but got str",
+		},
+		{
+			name: "wait on non-existent symbol",
+			input: `async def test() -> None:
+    await unknown_wg.wait()
+`,
+			expectedError: "symbol unknown_wg does not exist",
+		},
+		{
+			name: "wait on non-waitgroup type",
+			input: `async def test() -> None:
+    x: int = 0
+    await x.wait()
+`,
+			expectedError: "expected ds.WgRef type for wait() but got int",
+		},
+		{
+			name: "done on non-existent symbol",
+			input: `async def test() -> None:
+    await unknown_wg.done()
+`,
+			expectedError: "symbol unknown_wg does not exist",
+		},
+		{
+			name: "done on non-waitgroup type",
+			input: `async def test() -> None:
+    x: int = 0
+    await x.done()
+`,
+			expectedError: "expected ds.WgRef type for done() but got int",
 		},
 	}
 

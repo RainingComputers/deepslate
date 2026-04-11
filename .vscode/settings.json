@@ -3,6 +3,7 @@
     "alecthomas",
     "allocid",
     "amacneil",
+    "asyncio",
     "buildmode",
     "BYTEA",
     "chancreate",
@@ -11,6 +12,7 @@
     "cloc",
     "clocincludetests",
     "condn",
+    "coro",
     "dataclass",
     "dbconn",
     "dbmate",
@@ -112,6 +114,7 @@
     "XDECREF"
   ],
   "python.defaultInterpreterPath": "./.venv/bin/python",
+  "mypy-type-checker.interpreter": ["./.venv/bin/python"],
   "python.terminal.activateEnvironment": false,
   "[json]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"

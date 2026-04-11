@@ -9,9 +9,7 @@ from deepslate.tests.test_utils import (
     HttpRequest,
     run_worker_test,
     spawn_http_server,
-    shutdown_http_server,
     setup_platform,
-    teardown_platform,
 )
 
 
@@ -623,11 +621,10 @@ def test_worker(platform: int, test: WorkerTestCase) -> None:
 
 @pytest.fixture(scope="module")
 def platform() -> Generator[int, None, None]:
-    platform_handle, shutdown_platform, postgres = setup_platform()
-    http_server, _ = spawn_http_server(18769)
+    platform_handle, shutdown_platform = setup_platform()
+    http_server, shutdown_http_server = spawn_http_server(18769)
 
     yield platform_handle
 
     shutdown_platform()
-    shutdown_http_server(http_server)
-    teardown_platform(postgres)
+    shutdown_http_server()
