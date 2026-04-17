@@ -147,11 +147,7 @@ func (p *Parser) parseImports() ([]ImportDeclNode, error) {
 
 func (p *Parser) parseImportDecl() (ImportDeclNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(IMPORT)
-	if err != nil {
-		return ImportDeclNode{}, err
-	}
+	p.next()
 
 	specs, err := p.parseImportSpec()
 	if err != nil {
@@ -269,11 +265,7 @@ func (p *Parser) parseType() (TypeNode, error) {
 
 func (p *Parser) parseTupleType() (TypeNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(OPEN_PAREN)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	types, err := p.parseTypeList()
 	if err != nil {
@@ -430,11 +422,7 @@ func (p *Parser) parseIdentType() (TypeNode, error) {
 
 func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(FUNC)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	name, err := p.parseIdent()
 	if err != nil {
@@ -879,10 +867,7 @@ func (p *Parser) parseShortVarTupleDecl(
 	names []string,
 	pos, line, col int,
 ) (StmtNode, error) {
-	err := p.expect(WALRUS)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	rhs, err := p.parseExpr()
 	if err != nil {
@@ -900,11 +885,7 @@ func (p *Parser) parseShortVarTupleDecl(
 
 func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(VAR)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	name, err := p.parseIdent()
 	if err != nil {
@@ -936,11 +917,7 @@ func (p *Parser) parseVarDecl() (*VarDeclNode, error) {
 
 func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(GO)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	expr, err := p.parseExpr()
 	if err != nil {
@@ -957,11 +934,7 @@ func (p *Parser) parseGoStmt() (*GoStmtNode, error) {
 
 func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(IF)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	cond, err := p.parseExpr()
 	if err != nil {
@@ -1008,11 +981,7 @@ func (p *Parser) parseIfStmt() (*IfStmtNode, error) {
 
 func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(FOR)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	if p.peek() == OPEN_CURLY {
 		body, err := p.parseBlock()
@@ -1062,11 +1031,7 @@ func (p *Parser) parseForStmt() (*ForStmtNode, error) {
 
 func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(SWITCH)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	tag, err := p.parseExpr()
 	if err != nil {
@@ -1099,13 +1064,9 @@ func (p *Parser) parseSwitchStmt() (*SwitchStmtNode, error) {
 
 func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(SELECT)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_CURLY)
+	err := p.expect(OPEN_CURLY)
 	if err != nil {
 		return nil, err
 	}
@@ -1125,11 +1086,7 @@ func (p *Parser) parseSelectStmt() (*SelectStmtNode, error) {
 
 func (p *Parser) parseReturnStmt() (StmtNode, error) {
 	pos, line, col := p.loc()
-
-	err := p.expect(RETURN)
-	if err != nil {
-		return nil, err
-	}
+	p.next()
 
 	if p.peek() == CLOSE_CURLY || p.peek() == EOF {
 		return &ReturnStmtNode{Position: pos, Line: line, Col: col}, nil
@@ -1249,10 +1206,7 @@ func (p *Parser) parseCase() (CaseClauseNode, error) {
 		}, nil
 	}
 
-	err := p.expect(CASE)
-	if err != nil {
-		return CaseClauseNode{}, err
-	}
+	p.next()
 
 	x, err := p.parseExpr()
 	if err != nil {
@@ -1310,10 +1264,7 @@ func (p *Parser) parseSelectCase() (SelectCaseNode, error) {
 		}, nil
 	}
 
-	err := p.expect(CASE)
-	if err != nil {
-		return SelectCaseNode{}, err
-	}
+	p.next()
 
 	chanOp, err := p.parseChannelOp()
 	if err != nil {
@@ -1618,13 +1569,9 @@ func (p *Parser) parseTypeParamExpr() (TypeNode, error) {
 
 func (p *Parser) parseMakeExpr() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(MAKE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(OPEN_PAREN)
+	err := p.expect(OPEN_PAREN)
 	if err != nil {
 		return nil, err
 	}
@@ -1663,13 +1610,9 @@ func (p *Parser) parseMakeExpr() (ExprNode, error) {
 
 func (p *Parser) parseSliceLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
+	p.next()
 
-	err := p.expect(OPEN_SQUARE)
-	if err != nil {
-		return nil, err
-	}
-
-	err = p.expect(CLOSE_SQUARE)
+	err := p.expect(CLOSE_SQUARE)
 	if err != nil {
 		return nil, err
 	}

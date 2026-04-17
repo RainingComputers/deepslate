@@ -433,7 +433,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 	var caseNodes []CaseClauseNode
 	for _, caseNode := range node.Cases {
 		if caseNode.Default {
-			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position}
+			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line}
 		} else {
 			caseNodes = append(caseNodes, caseNode)
 		}
@@ -474,7 +474,7 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 
 		yesBodyStr, err := block(
 			ctx,
-			BlockNode{Stmts: caseNode.Body, Position: caseNode.Position},
+			BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line},
 			depth+i+1,
 		)
 		if err != nil {
@@ -485,8 +485,9 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
 		} else {
+			nextCaseLine := caseNodes[i+1].Line
 			noBodyStr = bodyWrap(
-				[]string{indentStmt(depth+1, result)}, depth+1, "", caseNode.Line)
+				[]string{indentStmt(depth+1, result)}, depth+1, "", nextCaseLine)
 		}
 
 		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
@@ -740,7 +741,7 @@ func whileStmt(ctx *transpileContext, node WhileStmtNode, depth int) error {
 	before := []string{ifStmt}
 	blockStr, err := blockWrap(
 		ctx,
-		BlockNode{},
+		BlockNode{Line: node.Line},
 		depth+1,
 		before,
 		nil,
