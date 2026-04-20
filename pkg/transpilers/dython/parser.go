@@ -1866,6 +1866,8 @@ func (p *Parser) isBinaryOp(op TokenKind) bool {
 		op == NOT_EQUAL ||
 		op == LESS_THAN ||
 		op == GREATER_THAN ||
+		op == LESS_EQUAL ||
+		op == GREATER_EQUAL ||
 		op == AND ||
 		op == OR
 }
@@ -1878,7 +1880,7 @@ func (p *Parser) precedence(op TokenKind) int {
 		return 2
 	case DOUBLE_EQUAL, NOT_EQUAL:
 		return 3
-	case LESS_THAN, GREATER_THAN:
+	case LESS_THAN, GREATER_THAN, LESS_EQUAL, GREATER_EQUAL:
 		return 4
 	case PLUS, MINUS:
 		return 5

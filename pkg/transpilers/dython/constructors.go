@@ -136,7 +136,7 @@ func retWrap(stmt string, line int) string {
 }
 
 func impureWrap(stmt string, line int) string {
-	return fmt.Sprintf("ds.impure_block(%d, lambda ctx: %s)", line, stmt)
+	return fmt.Sprintf("ds.impure(%d, lambda ctx: %s)", line, stmt)
 }
 
 func ifWrap(cond string, yes string, no string, line int) string {
@@ -203,7 +203,7 @@ func isinstanceCondn(value, typ string) string {
 }
 
 func emptyBody(line int) string {
-	return fmt.Sprintf("ds.body(%d, ds.pass_block(%d))", line, line)
+	return fmt.Sprintf("ds.body(%d, ds.pass_(%d))", line, line)
 }
 
 func gotoWrap(name string, line int) string {

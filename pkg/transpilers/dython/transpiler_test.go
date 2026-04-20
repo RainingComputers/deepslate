@@ -127,7 +127,7 @@ def json_operations() -> ds.ProgramBlock:
         ds.sync(6, lambda ctx: ctx.set_var("numbers", ([]))),
         ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data", bytes), bytes), ds.body(59,
             json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data", bytes), list[int], lambda ctx, value: (ctx.set_var("__temp_64_0__", (value)))),
-            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__temp_64_0__", list[int]))))), ds.body(7, ds.pass_block(7))),
+            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__temp_64_0__", list[int]))))), ds.body(7, ds.pass_(7))),
         ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers", list[int]))))), <input>, "json_operations")
 `,
 		},
@@ -163,7 +163,7 @@ def if_without_else() -> ds.ProgramBlock:
         ds.sync(2, lambda ctx: ctx.set_var("x", (10))),
         ds.sync(3, lambda ctx: ctx.set_var("flag", (True))),
         ds.if_(4, lambda ctx: ctx.get_var("flag", bool), ds.body(25,
-            ds.sync(5, lambda ctx: ctx.set_var("x", (20)))), ds.body(4, ds.pass_block(4))),
+            ds.sync(5, lambda ctx: ctx.set_var("x", (20)))), ds.body(4, ds.pass_(4))),
         ds.ret(6, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", int))))), <input>, "if_without_else")
 `,
 		},
@@ -239,7 +239,7 @@ def nested_if() -> ds.ProgramBlock:
         ds.if_(5, lambda ctx: ctx.get_var("a", bool), ds.body(31,
             ds.if_(6, lambda ctx: ctx.get_var("b", bool), ds.body(36,
                 ds.sync(7, lambda ctx: ctx.set_var("x", (20)))), ds.body(45,
-                ds.sync(9, lambda ctx: ctx.set_var("x", (30)))))), ds.body(5, ds.pass_block(5))),
+                ds.sync(9, lambda ctx: ctx.set_var("x", (30)))))), ds.body(5, ds.pass_(5))),
         ds.ret(10, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", int))))), <input>, "nested_if")
 `,
 		},
@@ -293,9 +293,9 @@ def nested_switch() -> ds.ProgramBlock:
             ds.if_(7, lambda ctx: (ctx.get_var("y", int)) == (10), ds.body(38,
                 ds.sync(8, lambda ctx: ctx.set_var("x", (100)))), ds.body(9,
                 ds.if_(9, lambda ctx: (ctx.get_var("y", int)) == (20), ds.body(48,
-                    ds.sync(10, lambda ctx: ctx.set_var("x", (200)))), ds.body(6, ds.pass_block(6)))))), ds.body(11,
+                    ds.sync(10, lambda ctx: ctx.set_var("x", (200)))), ds.body(6, ds.pass_(6)))))), ds.body(11,
             ds.if_(11, lambda ctx: (ctx.get_var("x", int)) == (2), ds.body(60,
-                ds.sync(12, lambda ctx: ctx.set_var("x", (30)))), ds.body(4, ds.pass_block(4))))),
+                ds.sync(12, lambda ctx: ctx.set_var("x", (30)))), ds.body(4, ds.pass_(4))))),
         ds.ret(13, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", int))))), <input>, "nested_switch")
 `,
 		},
@@ -314,7 +314,7 @@ def for_with_condition() -> ds.ProgramBlock:
         ds.body_labeled(3, "__label_17__",
             ds.if_(3, lambda ctx: (ctx.get_var("x", int)) < (3), ds.body(3,
                 ds.sync(4, lambda ctx: ctx.set_var("x", ((ctx.get_var("x", int)) + (1)))),
-                ds.goto(3, "__label_17__")), ds.body(3, ds.pass_block(3)))),
+                ds.goto(3, "__label_17__")), ds.body(3, ds.pass_(3)))),
         ds.ret(5, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", int))))), <input>, "for_with_condition")
 `,
 		},
@@ -338,7 +338,7 @@ def range_single_var() -> ds.ProgramBlock:
                 ds.if_(4, lambda ctx: (ctx.get_var("i", int) < len(ctx.get_var("nums", list[int]))), ds.body(4,
                     ds.sync(5, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("i", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
-                    ds.goto(4, "__label_32__")), ds.body(4, ds.pass_block(4))))),
+                    ds.goto(4, "__label_32__")), ds.body(4, ds.pass_(4))))),
         ds.ret(6, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("sum", int))))), <input>, "range_single_var")
 `,
 		},
@@ -365,7 +365,7 @@ def range_two_vars() -> ds.ProgramBlock:
                     ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("i", int)))),
                     ds.sync(6, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("v", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
-                    ds.goto(4, "__label_32__")), ds.body(4, ds.pass_block(4))))),
+                    ds.goto(4, "__label_32__")), ds.body(4, ds.pass_(4))))),
         ds.ret(7, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("sum", int))))), <input>, "range_two_vars")
 `,
 		},
@@ -400,9 +400,9 @@ def nested_range_loops() -> ds.ProgramBlock:
                                 ds.sync(7, lambda ctx: ctx.set_var("_", (ctx.get_var("j", int)))),
                                 ds.sync(8, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("val", int))))),
                                 ds.sync(5, lambda ctx: ctx.set_var("j", ((ctx.get_var("j", int) + 1)))),
-                                ds.goto(5, "__label_53__")), ds.body(5, ds.pass_block(5))))),
+                                ds.goto(5, "__label_53__")), ds.body(5, ds.pass_(5))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
-                    ds.goto(4, "__label_41__")), ds.body(4, ds.pass_block(4))))),
+                    ds.goto(4, "__label_41__")), ds.body(4, ds.pass_(4))))),
         ds.ret(9, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("sum", int))))), <input>, "nested_range_loops")
 `,
 		},
@@ -452,7 +452,7 @@ def for_over_dict() -> ds.ProgramBlock:
                 ds.if_(4, lambda ctx: (ctx.get_var("i", int) < len(ctx.get_var("d", dict[int, int]))), ds.body(4,
                     ds.sync(5, lambda ctx: ctx.set_var("sum", ((ctx.get_var("sum", int)) + (ctx.get_var("i", int))))),
                     ds.sync(4, lambda ctx: ctx.set_var("i", ((ctx.get_var("i", int) + 1)))),
-                    ds.goto(4, "__label_36__")), ds.body(4, ds.pass_block(4))))),
+                    ds.goto(4, "__label_36__")), ds.body(4, ds.pass_(4))))),
         ds.ret(6, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("sum", int))))), <input>, "for_over_dict")
 `,
 		},
@@ -558,8 +558,8 @@ def pure_call_test() -> ds.ProgramBlock:
 			want: `from deepslate import blocks as ds
 def impure_call_test() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
-        ds.impure_block(2, lambda ctx: impure_log("hello")),
-        ds.impure_block(3, lambda ctx: ctx.set_var("__temp_20_0__", (impure_read("file.txt")))),
+        ds.impure(2, lambda ctx: impure_log("hello")),
+        ds.impure(3, lambda ctx: ctx.set_var("__temp_20_0__", (impure_read("file.txt")))),
         ds.sync(3, lambda ctx: ctx.set_var("x", (ctx.get_var("__temp_20_0__", str)))),
         ds.ret(4, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", str))))), <input>, "impure_call_test")
 `,
@@ -663,7 +663,7 @@ func TestTranspileErrors(t *testing.T) {
     x: int = unknownVar
     return x
 `,
-			expectedError: "symbol does not exist",
+			expectedError: "symbol unknownVar does not exist",
 		},
 		{
 			name: "binary expr type mismatch",

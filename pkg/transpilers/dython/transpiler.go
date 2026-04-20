@@ -555,38 +555,50 @@ func selectCaseChannelTypes(
 	var assignVars []string
 
 	for _, caseNode := range caseNodes {
+		var queueName, assignName string
 		switch op := caseNode.Op.(type) {
 		case *QueueGetOpNode:
-			chanType := ctx.varTypes[op.Queue]
-			elemType, err := chanElemType(chanType)
-			if err != nil {
-				return nil, nil, nil, nil, err
-			}
-
-			chanVars = append(chanVars, op.Queue)
-			chanTypes = append(chanTypes, chanType)
-			elemTypes = append(elemTypes, elemType)
-			assignVars = append(assignVars, "")
-
+			queueName = op.Queue
 		case *QueueGetAssignOpNode:
-			chanType := ctx.varTypes[op.Queue]
-			elemType, err := chanElemType(chanType)
-			if err != nil {
-				return nil, nil, nil, nil, err
-			}
-
-			ctx.varTypes[op.Name] = elemType
-			chanVars = append(chanVars, op.Queue)
-			chanTypes = append(chanTypes, chanType)
-			elemTypes = append(elemTypes, elemType)
-			assignVars = append(assignVars, op.Name)
-
+			queueName = op.Queue
+			assignName = op.Name
 		default:
 			return nil, nil, nil, nil, &transpilers.TranspileError{
 				Message: "unexpected channel operation in select case",
 				Node:    caseNode.Op,
 			}
 		}
+
+		chanType, exists := ctx.varTypes[queueName]
+		if !exists {
+			return nil, nil, nil, nil, &transpilers.TranspileError{
+				Message: fmt.Sprintf("symbol %s does not exist", queueName),
+				Node:    caseNode.Op,
+			}
+		}
+
+		if !isChanRef(chanType) {
+			return nil, nil, nil, nil, &transpilers.TranspileError{
+				Message: fmt.Sprintf(
+					"expected ds.ChanRef type for select case but got %s", chanType,
+				),
+				Node: caseNode.Op,
+			}
+		}
+
+		elemType, err := chanElemType(chanType)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+
+		if assignName != "" {
+			ctx.varTypes[assignName] = elemType
+		}
+
+		chanVars = append(chanVars, queueName)
+		chanTypes = append(chanTypes, chanType)
+		elemTypes = append(elemTypes, elemType)
+		assignVars = append(assignVars, assignName)
 	}
 
 	return chanVars, chanTypes, elemTypes, assignVars, nil
@@ -820,7 +832,7 @@ func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
 	varType, exists := ctx.varTypes[node.Name]
 	if !exists {
 		return "", "", &transpilers.TranspileError{
-			Message: "symbol does not exist",
+			Message: fmt.Sprintf("symbol %s does not exist", node.Name),
 			Node:    &node,
 		}
 	}
@@ -1317,7 +1329,23 @@ func queueExpr(ctx *transpileContext, node QueueExprNode) (string, string, error
 }
 
 func queueGetExpr(ctx *transpileContext, node QueueGetNode) (string, string, error) {
-	chanType := ctx.varTypes[node.Queue]
+	chanType, exists := ctx.varTypes[node.Queue]
+	if !exists {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s does not exist", node.Queue),
+			Node:    &node,
+		}
+	}
+
+	if !isChanRef(chanType) {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"expected ds.ChanRef type for get() but got %s", chanType,
+			),
+			Node: &node,
+		}
+	}
+
 	elemType, err := chanElemType(chanType)
 	if err != nil {
 		return "", "", err
@@ -1342,12 +1370,28 @@ func lockExpr(ctx *transpileContext, node LockExprNode) (string, string, error) 
 }
 
 func queuePutStmt(ctx *transpileContext, node QueuePutStmtNode) error {
+	chanType, exists := ctx.varTypes[node.Queue]
+	if !exists {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s does not exist", node.Queue),
+			Node:    &node,
+		}
+	}
+
+	if !isChanRef(chanType) {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"expected ds.ChanRef type for put() but got %s", chanType,
+			),
+			Node: &node,
+		}
+	}
+
 	valueStr, valueType, err := expr(ctx, node.Value)
 	if err != nil {
 		return err
 	}
 
-	chanType := ctx.varTypes[node.Queue]
 	elemType, err := chanElemType(chanType)
 	if err != nil {
 		return err
@@ -1460,11 +1504,45 @@ func doneTaskGroupStmt(ctx *transpileContext, node DoneTaskGroupStmtNode) error 
 }
 
 func lockStmtDython(ctx *transpileContext, node LockStmtNode) error {
+	varType, exists := ctx.varTypes[node.Ident]
+	if !exists {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s does not exist", node.Ident),
+			Node:    &node,
+		}
+	}
+
+	if varType != "ds.MutexRef" {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"expected ds.MutexRef type for lock() but got %s", varType,
+			),
+			Node: &node,
+		}
+	}
+
 	ctx.stmts = append(ctx.stmts, acquireWrapBlock(node.Ident, node.Line))
 	return nil
 }
 
 func unlockStmtDython(ctx *transpileContext, node UnlockStmtNode) error {
+	varType, exists := ctx.varTypes[node.Ident]
+	if !exists {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf("symbol %s does not exist", node.Ident),
+			Node:    &node,
+		}
+	}
+
+	if varType != "ds.MutexRef" {
+		return &transpilers.TranspileError{
+			Message: fmt.Sprintf(
+				"expected ds.MutexRef type for unlock() but got %s", varType,
+			),
+			Node: &node,
+		}
+	}
+
 	ctx.stmts = append(ctx.stmts, releaseWrapBlock(node.Ident, node.Line))
 	return nil
 }

@@ -18,6 +18,18 @@ from deepslate.types import (
     MutexAcquireEvent,
     MutexReleaseEvent,
     JoinEvent,
+    CheckpointEventNotify,
+    SpawnEventNotify,
+    ChannelCreateEventNotify,
+    ChannelSendEventNotify,
+    ChannelRecvEventNotify,
+    WaitGroupCreateEventNotify,
+    WaitGroupAddEventNotify,
+    WaitGroupDoneEventNotify,
+    WaitGroupWaitEventNotify,
+    MutexCreateEventNotify,
+    MutexAcquireEventNotify,
+    MutexReleaseEventNotify,
     JoinEventNotify,
     Context,
     Event,
@@ -160,7 +172,7 @@ def if_(line: int, expr: Callable[[Context], bool], yes: Block, no: Block) -> If
     return IfBlock(expr=expr, yes=yes, no=no, line=line)
 
 
-def pass_block(line: int) -> PassBlock:
+def pass_(line: int) -> PassBlock:
     return PassBlock(line=line)
 
 
@@ -168,7 +180,7 @@ def goto(line: int, name: str) -> GotoBlock:
     return GotoBlock(name=name, line=line)
 
 
-def impure_block(
+def impure(
     line: int,
     stmt: Callable[[Context], None],
 ) -> AwaitBlock:
@@ -177,8 +189,12 @@ def impure_block(
 
         return CheckpointEvent(id=key)
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, CheckpointEventNotify):
+            return DSError("invalid event notify type for CheckpointEvent")
+
         stmt(ctx)
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -205,8 +221,10 @@ def sub_program(
             args=ser_args,
         )
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, SpawnEventNotify):
+            return DSError("invalid event notify type for SpawnEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -219,8 +237,10 @@ def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
 
         return ChannelCreateEvent(id=key)
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, ChannelCreateEventNotify):
+            return DSError("invalid event notify type for ChannelCreateEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -236,8 +256,10 @@ def send(
             value=msgspec.msgpack.encode(value(ctx)),
         )
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, ChannelSendEventNotify):
+            return DSError("invalid event notify type for ChannelSendEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -250,10 +272,13 @@ def join(
     def _start(ctx: Context) -> Event:
         return JoinEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        if isinstance(notify, JoinEventNotify):
-            for ret_fn in rets:
-                ret_fn(ctx, notify.ctx)
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, JoinEventNotify):
+            return DSError("invalid event notify type for JoinEvent")
+
+        for ret_fn in rets:
+            ret_fn(ctx, notify.ctx)
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -272,9 +297,12 @@ def recv_any(
         def _start(ctx: Context) -> Event:
             return ChannelRecvEvent(id=ids(ctx)[idx])
 
-        def _trigger(ctx: Context, notify: EventNotify) -> None:
-            if hasattr(notify, "value"):
-                ret(ctx, notify.value, idx)
+        def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+            if not isinstance(notify, ChannelRecvEventNotify):
+                return DSError("invalid event notify type for ChannelRecvEvent")
+
+            ret(ctx, notify.value, idx)
+            return None
 
         return Future(start=_start, trigger=_trigger)
 
@@ -304,13 +332,16 @@ def recv(
     def _start(ctx: Context) -> Event:
         return ChannelRecvEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        if hasattr(notify, "value"):
-            origin = get_origin(type_)
-            ret(
-                ctx,
-                msgspec.msgpack.decode(notify.value, type=origin if origin else type_),
-            )
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, ChannelRecvEventNotify):
+            return DSError("invalid event notify type for ChannelRecvEvent")
+
+        origin = get_origin(type_)
+        ret(
+            ctx,
+            msgspec.msgpack.decode(notify.value, type=origin if origin else type_),
+        )
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -327,8 +358,10 @@ def wait_group(
 
         return WaitGroupCreateEvent(id=key, value=value(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, WaitGroupCreateEventNotify):
+            return DSError("invalid event notify type for WaitGroupCreateEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -341,8 +374,10 @@ def wait_group_add(
     def _start(ctx: Context) -> Event:
         return WaitGroupAddEvent(id=id(ctx), value=value(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, WaitGroupAddEventNotify):
+            return DSError("invalid event notify type for WaitGroupAddEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -351,8 +386,10 @@ def done(line: int, id: Callable[[Context], str]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
         return WaitGroupDoneEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, WaitGroupDoneEventNotify):
+            return DSError("invalid event notify type for WaitGroupDoneEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -361,8 +398,10 @@ def wait(line: int, id: Callable[[Context], str]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
         return WaitGroupWaitEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, WaitGroupWaitEventNotify):
+            return DSError("invalid event notify type for WaitGroupWaitEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -375,8 +414,10 @@ def mutex(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
 
         return MutexCreateEvent(id=key)
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, MutexCreateEventNotify):
+            return DSError("invalid event notify type for MutexCreateEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -385,8 +426,10 @@ def acquire(line: int, id: Callable[[Context], str]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
         return MutexAcquireEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, MutexAcquireEventNotify):
+            return DSError("invalid event notify type for MutexAcquireEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 
@@ -395,8 +438,10 @@ def release(line: int, id: Callable[[Context], str]) -> AwaitBlock:
     def _start(ctx: Context) -> Event:
         return MutexReleaseEvent(id=id(ctx))
 
-    def _trigger(ctx: Context, notify: EventNotify) -> None:
-        pass
+    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, MutexReleaseEventNotify):
+            return DSError("invalid event notify type for MutexReleaseEvent")
+        return None
 
     return await_block(line, _start, _trigger)
 

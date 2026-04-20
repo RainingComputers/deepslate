@@ -39,6 +39,8 @@ const (
 	NOT_EQUAL
 	LESS_THAN
 	GREATER_THAN
+	LESS_EQUAL
+	GREATER_EQUAL
 	DOUBLE_AMPERSAND
 	DOUBLE_PIPE
 	EQUAL
@@ -137,6 +139,10 @@ func tokenKindString(kind TokenKind) string {
 		return "<"
 	case GREATER_THAN:
 		return ">"
+	case LESS_EQUAL:
+		return "<="
+	case GREATER_EQUAL:
+		return ">="
 	case DOUBLE_AMPERSAND:
 		return "&&"
 	case DOUBLE_PIPE:

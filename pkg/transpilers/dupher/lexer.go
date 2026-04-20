@@ -178,7 +178,9 @@ func isTwoCharOperator(runes []rune) bool {
 		(runes[0] == '&' && runes[1] == '&') ||
 		(runes[0] == '|' && runes[1] == '|') ||
 		(runes[0] == ':' && runes[1] == '=') ||
-		(runes[0] == '<' && runes[1] == '-')
+		(runes[0] == '<' && runes[1] == '-') ||
+		(runes[0] == '<' && runes[1] == '=') ||
+		(runes[0] == '>' && runes[1] == '=')
 }
 
 func keywordTokenKind(text string) TokenKind {
@@ -250,6 +252,10 @@ func twoCharTokenKind(text string) TokenKind {
 		return WALRUS
 	case "<-":
 		return RECV
+	case "<=":
+		return LESS_EQUAL
+	case ">=":
+		return GREATER_EQUAL
 	default:
 		return INVALID
 	}

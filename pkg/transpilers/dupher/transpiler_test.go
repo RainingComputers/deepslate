@@ -903,7 +903,7 @@ func SymbolNotExist() {
 	_ = unknownVar
 }
 `,
-			expectedError: "symbol does not exist",
+			expectedError: "symbol unknownVar does not exist",
 		},
 		{
 			name: "binary expr type mismatch",

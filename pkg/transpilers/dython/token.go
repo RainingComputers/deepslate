@@ -52,6 +52,8 @@ const (
 	NOT_EQUAL
 	LESS_THAN
 	GREATER_THAN
+	LESS_EQUAL
+	GREATER_EQUAL
 	PLUS
 	MINUS
 	ASTERISK
@@ -182,6 +184,10 @@ func tokenKindString(kind TokenKind) string {
 		return "<"
 	case GREATER_THAN:
 		return ">"
+	case LESS_EQUAL:
+		return "<="
+	case GREATER_EQUAL:
+		return ">="
 	case PLUS:
 		return "+"
 	case MINUS:

@@ -4,7 +4,7 @@ decls ::= decl decls | empty
 decl ::= func_decl
 
 type ::= base_type | base_type "|" "DSError"
-base_type ::= "int" | "bool" | "str" | "float" | "bytes" | "asyncio" "." "Queue" "[" type "]" | "asyncio" "." "Lock" | "asyncio" "." "WaitGroup" | "list" "[" type "]" | "dict" "[" type "," type "]" | ident
+base_type ::= "int" | "bool" | "str" | "float" | "bytes" | "dpslio" "." "Queue" "[" type "]" | "dpslio" "." "Lock" | "dpslio" "." "WaitGroup" | "list" "[" type "]" | "dict" "[" type "," type "]" | ident
 
 func_decl ::= "async" "def" ident "(" params ")" "->" type block | "async" "def" ident "(" params ")" block
 
@@ -15,13 +15,14 @@ param ::= ident ":" type
 block ::= ":" INDENT stmts DEDENT
 stmts ::= stmt stmts | empty
 
-stmt ::= var_decl | expr | create_task_stmt | queue_put_stmt | assign_stmt | if_stmt | for_stmt | while_stmt | match_stmt | select_stmt | return_stmt | add_wait_group_stmt | wait_stmt | done_task_group_stmt
+stmt ::= var_decl | expr | create_task_stmt | queue_put_stmt | assign_stmt | if_stmt | for_stmt | while_stmt | match_stmt | select_stmt | return_stmt | add_wait_group_stmt | wait_stmt | done_task_group_stmt | lock_stmt | unlock_stmt
 
 var_decl ::= ident ":" type | ident ":" type "=" expr
-create_task_stmt ::= "asyncio" "." "create_task" "(" call_expr ")"
+create_task_stmt ::= "dpslio" "." "create_task" "(" call_expr ")"
 queue_put_stmt ::= "await" ident "." "put" "(" expr ")"
 assign_stmt ::= ident "=" expr
-if_stmt ::= "if" expr block | "if" expr block "elif" if_stmt | "if" expr block "else" block
+if_stmt ::= "if" expr block else_clause
+else_clause ::= "elif" expr block else_clause | "else" block | empty
 for_stmt ::= "for" ident "in" expr block | "for" ident "," ident "in" "enumerate" "(" expr ")" block
 while_stmt ::= "while" expr block
 match_stmt ::= "match" expr ":" INDENT cases DEDENT
@@ -29,6 +30,8 @@ return_stmt ::= "return" | "return" expr
 add_wait_group_stmt ::= ident "." "add" "(" expr ")"
 wait_stmt ::= "await" ident "." "wait" "(" ")"
 done_task_group_stmt ::= "await" ident "." "done" "(" ")"
+lock_stmt ::= "await" ident "." "acquire" "(" ")"
+unlock_stmt ::= "await" ident "." "release" "(" ")"
 
 cases ::= case cases | empty
 case ::= "case" expr ":" INDENT stmts DEDENT | "case" "_" ":" INDENT stmts DEDENT
@@ -43,7 +46,7 @@ expr ::= or_expr
 or_expr ::= and_expr | or_expr "or" and_expr
 and_expr ::= eq_expr | and_expr "and" eq_expr
 eq_expr ::= rel_expr | eq_expr "==" rel_expr | eq_expr "!=" rel_expr
-rel_expr ::= add_expr | rel_expr "<" add_expr | rel_expr ">" add_expr
+rel_expr ::= add_expr | rel_expr "<" add_expr | rel_expr ">" add_expr | rel_expr "<=" add_expr | rel_expr ">=" add_expr
 add_expr ::= mul_expr | add_expr "+" mul_expr | add_expr "-" mul_expr
 mul_expr ::= unary_expr | mul_expr "*" unary_expr | mul_expr "/" unary_expr | mul_expr "%" unary_expr
 
@@ -55,11 +58,11 @@ await_call_expr ::= "await" call_expr
 args ::= arg_list | empty
 arg_list ::= expr | expr "," arg_list
 
-queue_expr ::= "asyncio" "." "Queue" "[" type "]" "(" ")" | "asyncio" "." "Queue" "[" type "]" "(" expr ")"
+queue_expr ::= "dpslio" "." "Queue" "[" type "]" "(" ")" | "dpslio" "." "Queue" "[" type "]" "(" expr ")"
 
-lock_expr ::= "asyncio" "." "Lock" "(" ")"
+lock_expr ::= "dpslio" "." "Lock" "(" ")"
 
-wait_group_expr ::= "asyncio" "." "WaitGroup" "(" ")"
+wait_group_expr ::= "dpslio" "." "WaitGroup" "(" ")"
 
 queue_get ::= "await" ident "." "get" "(" ")"
 
