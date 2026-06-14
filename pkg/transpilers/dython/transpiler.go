@@ -433,7 +433,11 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 	var caseNodes []CaseClauseNode
 	for _, caseNode := range node.Cases {
 		if caseNode.Default {
-			defaultNode = &BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line}
+			defaultNode = &BlockNode{
+				Stmts:    caseNode.Body,
+				Position: caseNode.Position,
+				Line:     caseNode.Line,
+			}
 		} else {
 			caseNodes = append(caseNodes, caseNode)
 		}
@@ -474,7 +478,11 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 
 		yesBodyStr, err := block(
 			ctx,
-			BlockNode{Stmts: caseNode.Body, Position: caseNode.Position, Line: caseNode.Line},
+			BlockNode{
+				Stmts:    caseNode.Body,
+				Position: caseNode.Position,
+				Line:     caseNode.Line,
+			},
 			depth+i+1,
 		)
 		if err != nil {
