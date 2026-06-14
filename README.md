@@ -64,7 +64,8 @@ This project is still being worked on and is not ready for public release.
   DBURL = "postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
 
-  # durable flow that counts up forever, one tick per second, can survive crashes and restarts
+  # durable flow that counts up forever, one tick per second,
+  # can survive crashes and restarts
   @flow
   async def counter():
       count: int = 0
@@ -124,7 +125,7 @@ This project is still being worked on and is not ready for public release.
   python server.py
   ```
 
-- Visit the dashboard again at [localhost:8080](http://localhost:8080) and observe that `count` continues from where it left off (survived the crash)
+- Visit the dashboard again at [localhost:8080](http://localhost:8080) and observe that `count` continues from where it left off (survived the crash) and that the flow continues to run sleeping and looping
 
 ## Flow definition language
 
@@ -135,6 +136,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **Flow definition**: an `async def` function marked `@flow`, with typed params and an optional return type
 
   ```python
+  from deepslate import flow
+
+
   @flow
   async def add(a: int, b: int) -> int:
       return a + b
@@ -163,6 +167,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **isinstance**: narrow a `T | DSError` union, the idiomatic error check
 
   ```python
+  from deepslate import flow, http_listen, DSError
+
+
   @flow
   async def handle():
       data: bytes | DSError
@@ -171,17 +178,61 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
           return data
   ```
 
-- **sleep**: sleep for given number of seconds, e.g. `sleep(1.0)`, deepslate flows can sleep for days or even months surviving restarts
+- **sleep**: sleep for given number of seconds, deepslate flows can sleep for days or even months surviving restarts
 
-- **http_listen**: suspend until an HTTP request hits the given route, returning its body, e.g. `data = http_listen("POST", "/numbers")`
+  ```python
+  from deepslate import flow, sleep
 
-- **http_request**: make a durable outbound HTTP, e.g. `resp = http_request("GET", url, {}, b"")`
 
-- **json_marshal and json_unmarshal**: encode to and decode from JSON bytes, decode takes the target type as a generic param, e.g. `nums = json_unmarshal[list[int]](data)`
+  @flow
+  async def delay():
+      sleep(1.0)
+  ```
+
+- **http_listen**: suspend until an HTTP request hits the given route, returning its body
+
+  ```python
+  from deepslate import flow, http_listen, DSError
+
+
+  @flow
+  async def listener():
+      data: bytes | DSError
+      data = http_listen("POST", "/numbers")
+  ```
+
+- **http_request**: make a durable outbound HTTP call
+
+  ```python
+  from deepslate import flow, http_request, DSError
+
+
+  @flow
+  async def fetch():
+      resp: bytes | DSError
+      resp = http_request("GET", "http://localhost:8000/health", {}, b"")
+  ```
+
+- **json_marshal and json_unmarshal**: encode to and decode from JSON bytes, decode takes the target type as a generic param
+
+  ```python
+  from deepslate import flow, json_marshal, json_unmarshal, DSError
+
+
+  @flow
+  async def codec(data: bytes):
+      nums: list[int] | DSError
+      nums = json_unmarshal[list[int]](data)
+      raw: bytes | DSError
+      raw = json_marshal([1, 2, 3])
+  ```
 
 - **pure function**: `@pure` marked deterministic functions that don't have any side effects, run inline without a checkpoint, e.g. `status = get_status(resp)` where:
 
   ```python
+  from deepslate import pure
+
+
   @pure
   def get_status(resp: HealthResponse) -> str:
       return resp.Status
@@ -190,6 +241,11 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **impure function**: `@impure` marked side-effect functions whose result is run once and checkpointed, e.g. `insert_event(name)` where:
 
   ```python
+  import psycopg2
+
+  from deepslate import flow, impure
+
+
   @impure
   def insert_event(name: str) -> None:
       conn = psycopg2.connect(DBURL)
@@ -197,11 +253,19 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
       cur.execute("INSERT INTO events (name) VALUES (%s)", (name,))
       conn.commit()
       conn.close()
+
+
+  @flow
+  async def record(name: str):
+      insert_event(name)
   ```
 
 - **Flow call**: call another `@flow` function directly, it runs durably and returns its value
 
   ```python
+  from deepslate import flow
+
+
   @flow
   async def adder(a: int, b: int) -> int:
       return a + b
@@ -215,6 +279,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **create_task**: spawn a child flow that runs concurrently
 
   ```python
+  from deepslate import flow, sleep, dpslio
+
+
   @flow
   async def child(n: int):
       sleep(1.0)
@@ -228,6 +295,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **Queue**: a durable channel, `put` and `get` are awaited
 
   ```python
+  from deepslate import flow, dpslio
+
+
   @flow
   async def consumer(ch: dpslio.Queue[int]):
       value: int = await ch.get()
@@ -243,6 +313,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **WaitGroup**: wait for N concurrent children to finish
 
   ```python
+  from deepslate import flow, sleep, dpslio
+
+
   @flow
   async def task(wg: dpslio.WaitGroup):
       sleep(1.0)
@@ -261,6 +334,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **Lock**: a durable mutex for exclusive sections
 
   ```python
+  from deepslate import flow, dpslio
+
+
   @flow
   async def worker(mu: dpslio.Lock):
       await mu.acquire()
@@ -271,6 +347,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **select**: proceed with whichever channel is ready first
 
   ```python
+  from deepslate import flow, dpslio
+
+
   @flow
   async def race(ch1: dpslio.Queue[int], ch2: dpslio.Queue[int]):
       result: int = 0
@@ -282,3 +361,15 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
   ```
 
 - **DSError**: deepslate does not support exceptions, instead the result type `T | DSError` is used, check with `isinstance` and propagate by returning the error
+
+  ```python
+  from deepslate import flow, json_marshal, DSError
+
+
+  @flow
+  async def encode():
+      raw: bytes | DSError
+      raw = json_marshal([1, 2, 3])
+      if not isinstance(raw, bytes):
+          return raw
+  ```
