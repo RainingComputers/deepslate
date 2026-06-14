@@ -14,6 +14,8 @@ This project is still being worked on and is not ready for public release.
 
 ## Getting started
 
+- Install the golang toolchain
+
 - Create an empty project folder
 
   ```
