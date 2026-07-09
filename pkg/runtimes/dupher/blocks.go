@@ -332,6 +332,7 @@ func RecvAny(
 	line int,
 	ids []func(Context) string,
 	ref func(Context, []byte, int),
+	hasDefault bool,
 ) AwaitBlock {
 	futs := make([]Future, len(ids))
 	for idx, id := range ids {
@@ -347,6 +348,20 @@ func RecvAny(
 				return nil
 			},
 		}
+	}
+
+	if hasDefault {
+		defaultIdx := len(ids)
+		futs = append(futs, Future{
+			start: func(ctx Context) (platforms.Event, error) {
+				key := "select-default-" + ctx.GenKey()
+				return platforms.CheckpointEvent{Id: key}, nil
+			},
+			trigger: func(ctx Context, _ platforms.EventNotify) error {
+				ref(ctx, nil, defaultIdx)
+				return nil
+			},
+		})
 	}
 
 	return AwaitBlock{line: line, futs: futs}

@@ -290,6 +290,7 @@ def get_return(ctx: Context, idx: int, tparam: type = object) -> Any:
 def recv_any(
     line: int,
     count: int,
+    has_default: bool,
     ids: Callable[[Context], list[str]],
     ret: Callable[[Context, bytes, int], tuple[None, None]],
 ) -> AwaitBlock:
@@ -306,7 +307,20 @@ def recv_any(
 
         return Future(start=_start, trigger=_trigger)
 
-    return AwaitBlock(futs=[_make_future(i) for i in range(count)], line=line)
+    futs = [_make_future(i) for i in range(count)]
+
+    if has_default:
+
+        def _default_start(ctx: Context) -> Event:
+            return CheckpointEvent(id="select-default-" + ctx.gen_key())
+
+        def _default_trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+            ret(ctx, b"", count)
+            return None
+
+        futs.append(Future(start=_default_start, trigger=_default_trigger))
+
+    return AwaitBlock(futs=futs, line=line)
 
 
 def deser(

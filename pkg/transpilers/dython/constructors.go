@@ -345,7 +345,7 @@ func releaseWrapBlock(identVar string, line int) string {
 
 func recvAnyWrap(
 	chanVars []string, chanTypes []string,
-	dataVar string, idxVar string, line int,
+	dataVar string, idxVar string, hasDefault bool, line int,
 ) string {
 	var idExprs []string
 	for i, chanVar := range chanVars {
@@ -356,11 +356,17 @@ func recvAnyWrap(
 		))
 	}
 
+	defaultArg := "False"
+	if hasDefault {
+		defaultArg = "True"
+	}
+
 	return fmt.Sprintf(
-		"ds.recv_any(%d, %d, lambda ctx: [%s], "+
+		"ds.recv_any(%d, %d, %s, lambda ctx: [%s], "+
 			"lambda ctx, data, idx: (%s, %s))",
 		line,
 		len(chanVars),
+		defaultArg,
 		strings.Join(idExprs, ", "),
 		setVar(dataVar, "data"),
 		setVar(idxVar, "idx"),

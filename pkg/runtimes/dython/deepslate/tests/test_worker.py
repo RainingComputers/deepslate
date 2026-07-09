@@ -611,6 +611,82 @@ async def caller_flow():
             ],
             want_traces=[],
         ),
+        WorkerTestCase(
+            name="select_default",
+            flow_name="select_default_flow",
+            source={
+                "select_default_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+
+
+@flow
+async def select_default_flow() -> None:
+    ch: dpslio.Queue[int] = dpslio.Queue[int]()
+    result: int = 0
+    match dpslio.select:
+        case _ if v := await ch.get():
+            result = v
+        case _:
+            result = 99
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=2.0,
+                    want_vars={"result": 99},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="select_second",
+            flow_name="select_second_parent_flow",
+            source={
+                "sel_child_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow, sleep
+
+
+@flow
+async def sel_child_flow(ch: dpslio.Queue[int], v: int, d: float, wg: dpslio.WaitGroup):
+    sleep(d)
+    await ch.put(v)
+    await wg.done()
+""",
+                "select_second_parent_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow
+from .sel_child_flow import sel_child_flow
+
+
+@flow
+async def select_second_parent_flow() -> None:
+    ch1: dpslio.Queue[int] = dpslio.Queue[int]()
+    ch2: dpslio.Queue[int] = dpslio.Queue[int]()
+    result: int = 0
+    wg: dpslio.WaitGroup = dpslio.WaitGroup()
+    wg.add(2)
+    dpslio.create_task(sel_child_flow(ch1, 11, 5.0, wg))
+    dpslio.create_task(sel_child_flow(ch2, 22, 0.5, wg))
+    match dpslio.select:
+        case _ if v := await ch1.get():
+            result = v
+        case _ if v := await ch2.get():
+            result = v
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"result": 22},
+                ),
+                WorkerTestStep(
+                    sleep=5.0,
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )

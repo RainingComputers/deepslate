@@ -82,8 +82,9 @@ func RecvAny(
 	line int,
 	ids []func(Context) string,
 	ref func(Context, []byte, int),
+	hasDefault bool,
 ) AwaitBlock {
-	return runtime.RecvAny(line, ids, ref)
+	return runtime.RecvAny(line, ids, ref, hasDefault)
 }
 func Deser[T any](line int, data func(Context) []byte, ret func(Context, T)) SyncBlock {
 	return runtime.Deser(line, data, ret)

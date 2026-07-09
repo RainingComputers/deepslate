@@ -413,7 +413,7 @@ func releaseWrap(identVar string, line int) string {
 
 func recvAnyWrap(
 	chanVars []string, chanTypes []string,
-	dataVar string, idxVar string, line int,
+	dataVar string, idxVar string, hasDefault bool, line int,
 ) string {
 	var idFuncs []string
 	for i, chanVar := range chanVars {
@@ -428,11 +428,12 @@ func recvAnyWrap(
 		"ds.RecvAny(%d, []func(ds.Context) string{%s}, "+
 			"func(ctx ds.Context, data []byte, idx int) "+
 			"{ ctx.SetVar(\"%s\", data); "+
-			"ctx.SetVar(\"%s\", idx) })",
+			"ctx.SetVar(\"%s\", idx) }, %t)",
 		line,
 		strings.Join(idFuncs, ", "),
 		dataVar,
 		idxVar,
+		hasDefault,
 	)
 }
 

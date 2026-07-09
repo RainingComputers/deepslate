@@ -750,6 +750,13 @@ func checkpoints(
 				WHERE status = 'awaiting'
 					AND lock = -1
 					AND events @> '[{"type":"CheckpointEvent"}]'
+					AND NOT EXISTS (
+						SELECT 1
+						FROM jsonb_array_elements(events) AS ev(elem)
+						JOIN channels c ON c.id = ev.elem->>'id'
+						WHERE ev.elem->>'type' = 'ChannelRecvEvent'
+							AND COALESCE(array_length(c.buffer, 1), 0) > 0
+					)
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1248,17 +1255,20 @@ func channelRecvs(
 
 		"channelRecvs", `
 		WITH candidates AS (
-			SELECT DISTINCT ON (e.elem->>'id')
-				i.id, e.elem->>'id' AS sync_key
+			SELECT DISTINCT ON (e.channel_id)
+				i.id, e.channel_id AS sync_key
 			FROM isolates i,
 			LATERAL (
-				SELECT e.elem FROM jsonb_array_elements(i.events)
-					AS e(elem)
-				WHERE e.elem->>'type' = 'ChannelRecvEvent'
+				SELECT elem->>'id' AS channel_id
+				FROM jsonb_array_elements(i.events)
+					WITH ORDINALITY AS ev(elem, idx)
+				LEFT JOIN channels c ON c.id = elem->>'id'
+				WHERE elem->>'type' = 'ChannelRecvEvent'
+				ORDER BY (COALESCE(array_length(c.buffer, 1), 0) > 0) DESC, ev.idx
 				LIMIT 1
 			) e
 			WHERE i.status = 'awaiting' AND i.lock = -1
-			ORDER BY e.elem->>'id', i.id
+			ORDER BY e.channel_id, i.id
 		),
 		locked AS (
 			UPDATE isolates
@@ -1273,16 +1283,17 @@ func channelRecvs(
 		),
 		event_match AS (
 			SELECT locked.id, (e.idx - 1)::INT AS idx,
-				e.elem->>'id' AS channel_id,
+				e.channel_id,
 				locked.pc, locked.line, locked.tick,
 				locked.program, locked.context
 			FROM locked,
 			LATERAL (
-				SELECT e.idx, e.elem
+				SELECT ev.idx, elem->>'id' AS channel_id
 				FROM jsonb_array_elements(locked.events)
-					WITH ORDINALITY AS e(elem, idx)
-				WHERE e.elem->>'type' = 'ChannelRecvEvent'
-				ORDER BY e.idx
+					WITH ORDINALITY AS ev(elem, idx)
+				LEFT JOIN channels c ON c.id = elem->>'id'
+				WHERE elem->>'type' = 'ChannelRecvEvent'
+				ORDER BY (COALESCE(array_length(c.buffer, 1), 0) > 0) DESC, ev.idx
 				LIMIT 1
 			) e
 		),

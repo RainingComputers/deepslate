@@ -528,7 +528,9 @@ func selectStmt(ctx *transpileContext, node SelectStmtNode, depth int) error {
 
 	dataVar := fmt.Sprintf("__select_%d_data__", node.Position)
 	idxVar := fmt.Sprintf("__select_%d_idx__", node.Position)
-	recvAnyStr := recvAnyWrap(chanVars, chanTypes, dataVar, idxVar, node.Line)
+	recvAnyStr := recvAnyWrap(
+		chanVars, chanTypes, dataVar, idxVar, defaultNode != nil, node.Line,
+	)
 
 	var defaultNodeStr string
 	if defaultNode != nil {

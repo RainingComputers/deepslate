@@ -667,6 +667,89 @@ func VoidCallerFlowSpec() {
 				},
 			},
 		},
+		{
+			name:     "select_default",
+			flowName: "SelectDefaultFlow",
+			source: map[string]string{
+				"selectdefault.ds.go": `package main
+
+func SelectDefaultFlowSpec() {
+	ch := make(chan int)
+	var result int = 0
+	select {
+	case x := <-ch:
+		result = x
+	default:
+		result = 99
+	}
+	_ = result
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 2 * time.Second, wantVars: map[string]any{"result": 99}},
+			},
+		},
+		{
+			name:     "select_second",
+			flowName: "SelectSecondParentFlow",
+			source: map[string]string{
+				"selectsecondfast.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+	"time"
+)
+
+func SelectSecondFastSpec(ch chan int, wg sync.WaitGroup) {
+	prelude.Sleep(1 * time.Second)
+	ch <- 22
+	wg.Done()
+}
+`,
+				"selectsecondslow.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"sync"
+	"time"
+)
+
+func SelectSecondSlowSpec(ch chan int, wg sync.WaitGroup) {
+	prelude.Sleep(5 * time.Second)
+	ch <- 11
+	wg.Done()
+}
+`,
+				"selectsecondparent.ds.go": `package main
+
+import "sync"
+
+func SelectSecondParentFlowSpec() {
+	ch1 := make(chan int)
+	ch2 := make(chan int)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go SelectSecondSlowSpec(ch1, wg)
+	go SelectSecondFastSpec(ch2, wg)
+	var result int = 0
+	select {
+	case x := <-ch1:
+		result = x
+	case y := <-ch2:
+		result = y
+	}
+	_ = result
+	wg.Wait()
+}
+`,
+			},
+			steps: []workerTestStep{
+				{sleep: 3 * time.Second, wantVars: map[string]any{"result": 22}},
+				{sleep: 5 * time.Second},
+			},
+		},
 	}
 
 	httpAddr, controlAddr, shutdown, err := spawnBinary(tests)

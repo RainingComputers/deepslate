@@ -615,7 +615,7 @@ def select_test() -> ds.ProgramBlock:
         ds.chan(2, lambda ctx, id: ctx.set_var("q1", id)),
         ds.chan(3, lambda ctx, id: ctx.set_var("q2", id)),
         ds.sync(4, lambda ctx: ctx.set_var("x", (0))),
-        ds.recv_any(5, 2, lambda ctx: [ctx.get_var("q1", ds.ChanRef[int]), ctx.get_var("q2", ds.ChanRef[str])], lambda ctx, data, idx: (ctx.set_var("__select_53_data__", (data)), ctx.set_var("__select_53_idx__", (idx)))),
+        ds.recv_any(5, 2, True, lambda ctx: [ctx.get_var("q1", ds.ChanRef[int]), ctx.get_var("q2", ds.ChanRef[str])], lambda ctx, data, idx: (ctx.set_var("__select_53_data__", (data)), ctx.set_var("__select_53_idx__", (idx)))),
         ds.if_(6, lambda ctx: (ctx.get_var("__select_53_idx__", int) == 0), ds.body(6,
             ds.deser(6, lambda ctx: ctx.get_var("__select_53_data__", bytes), int, lambda ctx, v: ctx.set_var("val", (v))),
             ds.sync(7, lambda ctx: ctx.set_var("x", (ctx.get_var("val", int))))), ds.body(8,
