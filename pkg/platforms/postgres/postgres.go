@@ -835,7 +835,7 @@ func requests(
 				e.elem->>'method' AS method,
 				e.elem->>'url' AS url,
 				e.elem->'headers' AS headers,
-				e.elem->'data' AS data
+				decode(e.elem->>'data', 'base64') AS data
 			FROM jsonb_array_elements(locked.events)
 				WITH ORDINALITY AS e(elem, idx)
 			WHERE e.elem->>'type' = 'HttpRequestEvent'

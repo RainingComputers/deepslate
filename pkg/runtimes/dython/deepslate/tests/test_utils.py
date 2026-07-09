@@ -434,6 +434,19 @@ def spawn_http_server(port: int) -> tuple[HTTPServer, Callable[[], None]]:
             self.end_headers()
             self.wfile.write(json.dumps({"Status": "healthy", "Code": 200}).encode())
 
+        def do_POST(self) -> None:
+            if self.path != "/echo":
+                self.send_response(404)
+                self.end_headers()
+                return
+
+            length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(length)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
     server = HTTPServer(("localhost", port), HTTPHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

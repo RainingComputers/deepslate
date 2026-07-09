@@ -196,6 +196,40 @@ async def impure_http_request_test():
             ],
         ),
         WorkerTestCase(
+            name="http_request_body",
+            flow_name="echo_request_test",
+            source={
+                "echo_request_test.py": """\
+from deepslate import flow, http_request, json_marshal, json_unmarshal, DSError
+
+
+@flow
+async def echo_request_test():
+    body: bytes | DSError
+    response_data: bytes | DSError
+    value: int = 0
+    url: str = "http://localhost:18769/echo"
+
+    body = json_marshal(42)
+    if not isinstance(body, bytes):
+        return body
+
+    response_data = http_request("POST", url, {}, body)
+    if not isinstance(response_data, bytes):
+        return response_data
+
+    value = json_unmarshal[int](response_data)
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=0.5,
+                    want_vars={"value": 42},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="flow_with_args",
             flow_name="add",
             source={

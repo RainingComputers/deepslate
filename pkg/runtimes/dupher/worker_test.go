@@ -256,6 +256,39 @@ func ImpureHttpRequestTestSpec() {
 			},
 		},
 		{
+			name:     "http_request_body",
+			flowName: "EchoRequestTest",
+			source: map[string]string{
+				"echorequestflow.ds.go": `package main
+
+import "github.com/RainingComputers/deepslate/prelude"
+
+func EchoRequestTestSpec() {
+	var body []byte
+	var err error
+	body, err = prelude.JsonMarshal(42)
+	_ = err
+
+	url := "http://localhost:18766/echo"
+	var responseData []byte
+	responseData, err = prelude.HttpRequest("POST", url, map[string]string{}, body)
+
+	value, err := prelude.JsonUnmarshal[int](responseData)
+	_ = err
+	_ = value
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 500 * time.Millisecond,
+					wantVars: map[string]any{
+						"value": 42,
+					},
+				},
+			},
+		},
+		{
 			name:     "flow_with_args",
 			flowName: "Add",
 			source: map[string]string{"add.ds.go": `package main
