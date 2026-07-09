@@ -76,14 +76,13 @@ This project is still being worked on and is not ready for public release.
           sleep(1.0)
           count = count + 1
 
-  def create_app() -> FastAPI:
-      # connect to postgres and start deepslate
-      platform, _ = new_postgres(1, DBURL, "localhost:8765", 100, 100, 5)
-      spawn_fn, _, _, _ = spawn_workers(4, platform, [counter()])
-      spawn_inspector(platform, "localhost:8080")
 
+  def create_app(spawn_fn, get_fn, trace_fn, shutdown_fn) -> FastAPI:
       app = FastAPI()
       app.state.spawn = spawn_fn
+      app.state.get = get_fn
+      app.state.trace = trace_fn
+      app.state.shutdown = shutdown_fn
 
       # spawn a new durable counter flow with the given name
       @app.post("/counter/{name}")
@@ -94,10 +93,14 @@ This project is still being worked on and is not ready for public release.
       return app
 
 
-  app = create_app()
-
-
   if __name__ == "__main__":
+      # connect to postgres and start deepslate
+      platform, _ = new_postgres(1, DBURL, "localhost:8765", 100, 100, 5)
+      spawn_fn, get_fn, trace_fn, shutdown_fn = spawn_workers(4, platform, [counter()])
+      spawn_inspector(platform, "localhost:8080")
+
+      # start the server
+      app = create_app(spawn_fn, get_fn, trace_fn, shutdown_fn)
       uvicorn.run(app, host="0.0.0.0", port=8000, workers=1)
   ```
 

@@ -107,6 +107,7 @@
     "unpackb",
     "upgrader",
     "uvcli",
+    "uvicorn",
     "varsser",
     "venv",
     "vmihailenco",
