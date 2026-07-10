@@ -721,6 +721,42 @@ async def select_second_parent_flow() -> None:
             ],
             want_traces=[],
         ),
+        WorkerTestCase(
+            name="child_flow_join_suspend",
+            flow_name="join_caller",
+            source={
+                "suspend_child.py": """\
+from deepslate import flow, http_request, sleep, DSError
+
+
+@flow
+async def suspend_child(url: str) -> bytes:
+    resp: bytes | DSError = b""
+    while True:
+        resp = http_request("GET", url, {}, b"")
+        if isinstance(resp, bytes):
+            return resp
+        sleep(2.0)
+""",
+                "join_caller.py": """\
+from deepslate import flow
+from .suspend_child import suspend_child
+
+
+@flow
+async def join_caller() -> None:
+    url: str = "http://localhost:18769/health"
+    raw: bytes = suspend_child(url)
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=2.0,
+                    want_vars={"raw": b'{"Status": "healthy", "Code": 200}'},
+                ),
+            ],
+            want_traces=[],
+        ),
     ],
     ids=lambda t: t.name,
 )

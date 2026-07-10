@@ -122,8 +122,8 @@ class Isolate:
             return done(), events
 
         elif isinstance(instr, Exit):
-            self._pc += 1
-            return done(), None
+            self._pc = len(self._instructions)
+            return True, None
 
         elif isinstance(instr, Jump):
             self._pc = instr.loc

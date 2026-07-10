@@ -153,8 +153,8 @@ func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
 		return done(), events, nil
 
 	case Exit:
-		i.pc++
-		return done(), nil, nil
+		i.pc = len(i.instructions)
+		return true, nil, nil
 
 	case Jump:
 		i.pc = instr.Loc

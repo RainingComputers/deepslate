@@ -701,6 +701,49 @@ func VoidCallerFlowSpec() {
 			},
 		},
 		{
+			name:     "child_flow_join_suspend",
+			flowName: "JoinCallerFlow",
+			source: map[string]string{
+				"fetchchild.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func FetchChildSpec(url string) int {
+	var result int = 0
+	for {
+		data, err := prelude.HttpRequest("GET", url, map[string]string{}, []byte{})
+		_ = data
+		_ = err
+		result = 42
+		if result == 42 {
+			return result
+		}
+		prelude.Sleep(1 * time.Second)
+	}
+}
+`,
+				"joincaller.ds.go": `package main
+
+func JoinCallerFlowSpec() {
+	url := "http://localhost:18766/health"
+	value := FetchChildSpec(url)
+	_ = value
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 3 * time.Second,
+					wantVars: map[string]any{
+						"value": 42,
+					},
+				},
+			},
+		},
+		{
 			name:     "select_default",
 			flowName: "SelectDefaultFlow",
 			source: map[string]string{

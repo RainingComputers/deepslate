@@ -158,7 +158,6 @@ func TestIsolate(t *testing.T) {
 					wantEvents: 0,
 					wantVars:   map[string]any{"__return__": 42},
 				},
-				{wantDone: false, wantPC: 2, wantEvents: 0},
 				{
 					wantDone: true,
 					wantPC:   3,

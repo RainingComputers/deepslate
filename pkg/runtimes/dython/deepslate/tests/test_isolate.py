@@ -152,7 +152,6 @@ from deepslate.errors import DSError
                     want_events=0,
                     want_vars={"__return__": 42},
                 ),
-                IsolateTestStep(want_done=False, want_pc=2, want_events=0),
                 IsolateTestStep(want_done=True, want_pc=3),
             ],
         ),
