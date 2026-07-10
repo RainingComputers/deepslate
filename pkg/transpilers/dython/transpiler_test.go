@@ -90,16 +90,16 @@ def slice_literals() -> ds.ProgramBlock:
 			name: "function calls",
 			input: `async def effect_functions() -> None:
     data: bytes | DSError
-    data = http_listen("GET", "http://example.com")
+    data = await http_listen("GET", "http://example.com")
     _ = data
-    sleep(5.0)
+    await sleep(5.0)
 `,
 			want: `from deepslate import blocks as ds
 def effect_functions() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("data", (b""))),
-        http_listen.impl(3, lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__temp_19_0__", (value)))),
-        ds.sync(3, lambda ctx: ctx.set_var("data", (ctx.get_var("__temp_19_0__", bytes)))),
+        http_listen.impl(3, lambda ctx: "GET", lambda ctx: "http://example.com", lambda ctx, value: (ctx.set_var("__temp_20_0__", (value)))),
+        ds.sync(3, lambda ctx: ctx.set_var("data", (ctx.get_var("__temp_20_0__", bytes)))),
         ds.sync(4, lambda ctx: ctx.set_var("_", (ctx.get_var("data", bytes)))),
         sleep.impl(5, lambda ctx: 5.0)), <input>, "effect_functions")
 `,
@@ -109,11 +109,11 @@ def effect_functions() -> ds.ProgramBlock:
 			input: `async def json_operations() -> None:
     data: list[int] = [1, 2, 3]
     bytes_data: bytes | DSError
-    bytes_data = json_marshal(data)
+    bytes_data = await json_marshal(data)
     _ = bytes_data
     numbers: list[int] | DSError
     if isinstance(bytes_data, bytes):
-        numbers = json_unmarshal[list[int]](bytes_data)
+        numbers = await json_unmarshal[list[int]](bytes_data)
     _ = numbers
 `,
 			want: `from deepslate import blocks as ds
@@ -121,13 +121,13 @@ def json_operations() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("data", ([1, 2, 3]))),
         ds.sync(3, lambda ctx: ctx.set_var("bytes_data", (b""))),
-        json_marshal.impl(4, lambda ctx: ctx.get_var("data", list[int]), lambda ctx, value: (ctx.set_var("__temp_34_0__", (value)))),
-        ds.sync(4, lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__temp_34_0__", bytes)))),
+        json_marshal.impl(4, lambda ctx: ctx.get_var("data", list[int]), lambda ctx, value: (ctx.set_var("__temp_35_0__", (value)))),
+        ds.sync(4, lambda ctx: ctx.set_var("bytes_data", (ctx.get_var("__temp_35_0__", bytes)))),
         ds.sync(5, lambda ctx: ctx.set_var("_", (ctx.get_var("bytes_data", bytes)))),
         ds.sync(6, lambda ctx: ctx.set_var("numbers", ([]))),
-        ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data", bytes), bytes), ds.body(59,
-            json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data", bytes), list[int], lambda ctx, value: (ctx.set_var("__temp_64_0__", (value)))),
-            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__temp_64_0__", list[int]))))), ds.body(7, ds.pass_(7))),
+        ds.if_(7, lambda ctx: isinstance(ctx.get_var("bytes_data", bytes), bytes), ds.body(60,
+            json_unmarshal.impl(8, lambda ctx: ctx.get_var("bytes_data", bytes), list[int], lambda ctx, value: (ctx.set_var("__temp_66_0__", (value)))),
+            ds.sync(8, lambda ctx: ctx.set_var("numbers", (ctx.get_var("__temp_66_0__", list[int]))))), ds.body(7, ds.pass_(7))),
         ds.sync(9, lambda ctx: ctx.set_var("_", (ctx.get_var("numbers", list[int]))))), <input>, "json_operations")
 `,
 		},
@@ -551,32 +551,32 @@ def pure_call_test() -> ds.ProgramBlock:
 		{
 			name: "impure function call",
 			input: `async def impure_call_test() -> str:
-    impure_log("hello")
-    x: str = impure_read("file.txt")
+    await impure_log("hello")
+    x: str = await impure_read("file.txt")
     return x
 `,
 			want: `from deepslate import blocks as ds
 def impure_call_test() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
-        ds.impure(2, lambda ctx: impure_log("hello")),
-        ds.impure(3, lambda ctx: ctx.set_var("__temp_20_0__", (impure_read("file.txt")))),
-        ds.sync(3, lambda ctx: ctx.set_var("x", (ctx.get_var("__temp_20_0__", str)))),
+        ds.impure(2, lambda ctx: impure_log.impl("hello")),
+        ds.impure(3, lambda ctx: ctx.set_var("__temp_22_0__", (impure_read.impl("file.txt")))),
+        ds.sync(3, lambda ctx: ctx.set_var("x", (ctx.get_var("__temp_22_0__", str)))),
         ds.ret(4, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("x", str))))), <input>, "impure_call_test")
 `,
 		},
 		{
 			name: "program function call as expression",
 			input: `async def program_call_test() -> int:
-    result: int = child_ret()
+    result: int = await child_ret()
     return result
 `,
 			want: `from deepslate import blocks as ds
 def program_call_test() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sub_program(2, "child_ret", lambda ctx: {},
-        lambda ctx, id: ctx.set_var("__temp_15_0__", id)),
-        ds.join(2, lambda ctx: ctx.get_var("__temp_15_0__", str), [lambda ctx, child_ctx: ctx.set_var("__temp_15_1__", ds.get_return(child_ctx, 0, int))]),
-        ds.sync(2, lambda ctx: ctx.set_var("result", (ctx.get_var("__temp_15_1__", int)))),
+        lambda ctx, id: ctx.set_var("__temp_16_0__", id)),
+        ds.join(2, lambda ctx: ctx.get_var("__temp_16_0__", str), [lambda ctx, child_ctx: ctx.set_var("__temp_16_1__", ds.get_return(child_ctx, 0, int))]),
+        ds.sync(2, lambda ctx: ctx.set_var("result", (ctx.get_var("__temp_16_1__", int)))),
         ds.ret(3, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("result", int))))), <input>, "program_call_test")
 `,
 		},
@@ -702,7 +702,7 @@ func TestTranspileErrors(t *testing.T) {
 			input: `async def test() -> int:
     data: str = "test"
     result: int
-    result = json_unmarshal[int](data)
+    result = await json_unmarshal[int](data)
     return result
 `,
 			expectedError: "json_unmarshal argument 1 expects type bytes but got str",
@@ -754,7 +754,7 @@ func TestTranspileErrors(t *testing.T) {
 			name: "rhs has no value",
 			input: `async def test() -> None:
     x: int = 0
-    x = sleep(1.0)
+    x = await sleep(1.0)
 `,
 			expectedError: "rhs has no value",
 		},
@@ -827,6 +827,36 @@ func TestTranspileErrors(t *testing.T) {
     _ = x
 `,
 			expectedError: "pure_add requires 2 argument(s)",
+		},
+		{
+			name: "block call requires await",
+			input: `async def test() -> None:
+    sleep(1.0)
+`,
+			expectedError: "sleep requires await",
+		},
+		{
+			name: "program call requires await",
+			input: `async def test() -> None:
+    x: int = child_ret()
+    _ = x
+`,
+			expectedError: "child_ret requires await",
+		},
+		{
+			name: "impure call requires await",
+			input: `async def test() -> None:
+    impure_log("hi")
+`,
+			expectedError: "impure_log requires await",
+		},
+		{
+			name: "pure call does not support await",
+			input: `async def test() -> None:
+    x: int = await pure_add(1, 2)
+    _ = x
+`,
+			expectedError: "await not supported for pure_add",
 		},
 		{
 			name: "cannot spawn non-program function",

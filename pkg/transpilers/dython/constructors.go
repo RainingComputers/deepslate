@@ -174,7 +174,7 @@ func funcCallImpure(
 	retVarName string,
 	line int,
 ) string {
-	callStr := funcCallPure(funcName, args, typeParam)
+	callStr := funcCallBlock(funcName, args, typeParam)
 
 	var stmt string
 	if retVarName != "" {

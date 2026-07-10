@@ -17,7 +17,7 @@ BASIC_TYPES = {str: "str", int: "int", float: "float", bytes: "bytes", bool: "bo
 class DeepslateAnnotated[**P, R]:
     def __init__(
         self,
-        func: Callable[P, R],
+        func: Callable[P, Any],
         metadata: FuncMetadata,
         impl: Callable[..., Any],
     ) -> None:
@@ -48,14 +48,21 @@ def pure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
     return _mark_pure(func)
 
 
-def impure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
+def impure[**P, R](
+    func: Callable[P, R],
+) -> DeepslateAnnotated[P, collections.abc.Coroutine[Any, Any, R]]:
     return _mark_impure(func)
 
 
 def block[**P, R](
     impl_fn: Callable[..., Any],
-) -> Callable[[Callable[P, R]], DeepslateAnnotated[P, R]]:
-    def decorator(stub_func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
+) -> Callable[
+    [Callable[P, R]],
+    DeepslateAnnotated[P, collections.abc.Coroutine[Any, Any, R]],
+]:
+    def decorator(
+        stub_func: Callable[P, R],
+    ) -> DeepslateAnnotated[P, collections.abc.Coroutine[Any, Any, R]]:
         return _mark_block(impl_fn, stub_func)
 
     return decorator
@@ -70,13 +77,15 @@ def _mark_pure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
     return DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.PURE), func)
 
 
-def _mark_impure[**P, R](func: Callable[P, R]) -> DeepslateAnnotated[P, R]:
+def _mark_impure[**P, R](
+    func: Callable[P, R],
+) -> DeepslateAnnotated[P, collections.abc.Coroutine[Any, Any, R]]:
     return DeepslateAnnotated(func, _non_block_func_metadata(func, FuncType.IMPURE), func)
 
 
 def _mark_block[**P, R](
     impl_func: Callable[..., Any], stub_func: Callable[P, R]
-) -> DeepslateAnnotated[P, R]:
+) -> DeepslateAnnotated[P, collections.abc.Coroutine[Any, Any, R]]:
     return DeepslateAnnotated(
         stub_func, _block_func_metadata(impl_func, stub_func), impl=impl_func
     )

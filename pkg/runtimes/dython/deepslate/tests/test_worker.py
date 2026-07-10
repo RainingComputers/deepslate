@@ -32,11 +32,11 @@ async def counter():
     numbers: list[int]
 
     while True:
-        request_data = http_listen("POST", "/numbers")
+        request_data = await http_listen("POST", "/numbers")
         if not isinstance(request_data, bytes):
             return request_data
 
-        numbers = json_unmarshal[list[int]](request_data)
+        numbers = await json_unmarshal[list[int]](request_data)
 
         for idx, num in enumerate(numbers):
             if num % 2 == 0:
@@ -84,9 +84,9 @@ from deepslate import flow, sleep
 async def sleep_test():
     counter: int = 0
     counter = 1
-    sleep(1.0)
+    await sleep(1.0)
     counter = 2
-    sleep(1.0)
+    await sleep(1.0)
     counter = 3
 """
             },
@@ -131,11 +131,11 @@ async def http_request_test():
     status: str = ""
     url: str = "http://localhost:18769/health"
 
-    response_data = http_request("GET", url, {}, b"")
+    response_data = await http_request("GET", url, {}, b"")
     if not isinstance(response_data, bytes):
         return response_data
 
-    resp = json_unmarshal[HealthResponse](response_data)
+    resp = await json_unmarshal[HealthResponse](response_data)
     status = get_status(resp)
 """,
             },
@@ -177,7 +177,7 @@ from .helpers import get_health_status
 @flow
 async def impure_http_request_test():
     status: str = ""
-    status = get_health_status("http://localhost:18769/health")
+    status = await get_health_status("http://localhost:18769/health")
 """,
             },
             steps=[
@@ -210,15 +210,15 @@ async def echo_request_test():
     value: int = 0
     url: str = "http://localhost:18769/echo"
 
-    body = json_marshal(42)
+    body = await json_marshal(42)
     if not isinstance(body, bytes):
         return body
 
-    response_data = http_request("POST", url, {}, body)
+    response_data = await http_request("POST", url, {}, body)
     if not isinstance(response_data, bytes):
         return response_data
 
-    value = json_unmarshal[int](response_data)
+    value = await json_unmarshal[int](response_data)
 """,
             },
             steps=[
@@ -266,7 +266,7 @@ from .helpers import noop
 @flow
 async def impure_void_test():
     x: int = 1
-    noop()
+    await noop()
     x = 2
 """,
             },
@@ -296,7 +296,7 @@ from deepslate import flow, http_listen, DSError
 @flow
 async def child_flow():
     request_data: bytes | DSError
-    request_data = http_listen("POST", "/child")
+    request_data = await http_listen("POST", "/child")
     if not isinstance(request_data, bytes):
         return request_data
 """,
@@ -337,7 +337,7 @@ from deepslate import flow, http_listen, DSError
 @flow
 async def child_wg_flow_a(wg: dpslio.WaitGroup):
     request_data: bytes | DSError
-    request_data = http_listen("POST", "/child_wg_a")
+    request_data = await http_listen("POST", "/child_wg_a")
     if not isinstance(request_data, bytes):
         return request_data
     await wg.done()
@@ -350,7 +350,7 @@ from deepslate import flow, http_listen, DSError
 @flow
 async def child_wg_flow_b(wg: dpslio.WaitGroup):
     request_data: bytes | DSError
-    request_data = http_listen("POST", "/child_wg_b")
+    request_data = await http_listen("POST", "/child_wg_b")
     if not isinstance(request_data, bytes):
         return request_data
     await wg.done()
@@ -421,9 +421,9 @@ from .helpers import format_route
 @flow
 async def child_chan_flow(ch: dpslio.Queue[int], wg: dpslio.WaitGroup):
     value: int = await ch.get()
-    route: str = format_route(value)
+    route: str = await format_route(value)
     request_data: bytes | DSError
-    request_data = http_listen("GET", route)
+    request_data = await http_listen("GET", route)
     if not isinstance(request_data, bytes):
         return request_data
     await wg.done()
@@ -485,7 +485,7 @@ from deepslate import flow, sleep
 
 @flow
 async def sel_child_flow(ch: dpslio.Queue[int], v: int, d: float, wg: dpslio.WaitGroup):
-    sleep(d)
+    await sleep(d)
     await ch.put(v)
     await wg.done()
 """,
@@ -535,7 +535,7 @@ from deepslate import flow, http_listen, DSError
 async def child_mutex_flow(mu: dpslio.Lock, ch: dpslio.Queue[int]):
     await mu.acquire()
     request_data: bytes | DSError
-    request_data = http_listen("POST", "/mutex_child")
+    request_data = await http_listen("POST", "/mutex_child")
     if not isinstance(request_data, bytes):
         return request_data
     await ch.put(1)
@@ -601,7 +601,7 @@ from .adder import adder
 
 @flow
 async def caller_flow():
-    sum_val: int = adder(3, 5)
+    sum_val: int = await adder(3, 5)
 """,
             },
             steps=[
@@ -623,7 +623,7 @@ from deepslate import flow, sleep
 @flow
 async def noop(a: int, b: int) -> None:
     result: int = a + b
-    sleep(1.0)
+    await sleep(1.0)
 """,
                 "caller_flow.py": """\
 from deepslate import flow
@@ -633,7 +633,7 @@ from .noop import noop
 @flow
 async def caller_flow():
     finished: int = 0
-    noop(3, 5)
+    await noop(3, 5)
     finished = 1
 """,
             },
@@ -684,7 +684,7 @@ from deepslate import flow, sleep
 
 @flow
 async def sel_child_flow(ch: dpslio.Queue[int], v: int, d: float, wg: dpslio.WaitGroup):
-    sleep(d)
+    await sleep(d)
     await ch.put(v)
     await wg.done()
 """,
@@ -733,10 +733,10 @@ from deepslate import flow, http_request, sleep, DSError
 async def suspend_child(url: str) -> bytes:
     resp: bytes | DSError = b""
     while True:
-        resp = http_request("GET", url, {}, b"")
+        resp = await http_request("GET", url, {}, b"")
         if isinstance(resp, bytes):
             return resp
-        sleep(2.0)
+        await sleep(2.0)
 """,
                 "join_caller.py": """\
 from deepslate import flow
@@ -746,7 +746,7 @@ from .suspend_child import suspend_child
 @flow
 async def join_caller() -> None:
     url: str = "http://localhost:18769/health"
-    raw: bytes = suspend_child(url)
+    raw: bytes = await suspend_child(url)
 """,
             },
             steps=[

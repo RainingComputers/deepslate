@@ -73,7 +73,7 @@ This project is still being worked on and is not ready for public release.
       count: int = 0
 
       while True:
-          sleep(1.0)
+          await sleep(1.0)
           count = count + 1
 
 
@@ -160,7 +160,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
 - **if / elif / else**: conditional branching, e.g. `if x > 0: ... elif x == 0: ... else: ...`
 
-- **while**: loop while a condition holds, including infinite loops, e.g. `while True: sleep(1.0)`
+- **while**: loop while a condition holds, including infinite loops, e.g. `while True: await sleep(1.0)`
 
 - **for**: iterate over a list, or use `enumerate` for index and value, e.g. `for i, num in enumerate(numbers): ...`
 
@@ -176,7 +176,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
   @flow
   async def handle():
       data: bytes | DSError
-      data = http_listen("POST", "/numbers")
+      data = await http_listen("POST", "/numbers")
       if not isinstance(data, bytes):
           return data
   ```
@@ -188,7 +188,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   @flow
   async def delay():
-      sleep(1.0)
+      await sleep(1.0)
   ```
 
 - **http_listen**: suspend until an HTTP request hits the given route, returning its body
@@ -199,7 +199,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
   @flow
   async def listener():
       data: bytes | DSError
-      data = http_listen("POST", "/numbers")
+      data = await http_listen("POST", "/numbers")
   ```
 
 - **http_request**: make a durable outbound HTTP call
@@ -210,7 +210,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
   @flow
   async def fetch():
       resp: bytes | DSError
-      resp = http_request("GET", "http://localhost:8000/health", {}, b"")
+      resp = await http_request("GET", "http://localhost:8000/health", {}, b"")
   ```
 
 - **json_marshal and json_unmarshal**: encode to and decode from JSON bytes, decode takes the target type as a generic param
@@ -221,9 +221,9 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
   @flow
   async def codec(data: bytes):
       nums: list[int] | DSError
-      nums = json_unmarshal[list[int]](data)
+      nums = await json_unmarshal[list[int]](data)
       raw: bytes | DSError
-      raw = json_marshal([1, 2, 3])
+      raw = await json_marshal([1, 2, 3])
   ```
 
 - **pure function**: `@pure` marked deterministic functions that don't have any side effects, run inline without a checkpoint, e.g. `status = get_status(resp)` where:
@@ -236,7 +236,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
       return resp.Status
   ```
 
-- **impure function**: `@impure` marked side-effect functions whose result is run once and checkpointed, e.g. `insert_event(name)` where:
+- **impure function**: `@impure` marked side-effect functions whose result is run once and checkpointed, e.g. `await insert_event(name)` where:
 
   ```python
   import psycopg2
@@ -254,7 +254,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   @flow
   async def record(name: str):
-      insert_event(name)
+      await insert_event(name)
   ```
 
 - **Flow call**: call another `@flow` function directly, it runs durably and returns its value
@@ -269,7 +269,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   @flow
   async def caller():
-      total: int = adder(3, 5)
+      total: int = await adder(3, 5)
   ```
 
 - **create_task**: spawn a child flow that runs concurrently
@@ -279,7 +279,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   @flow
   async def child(n: int):
-      sleep(1.0)
+      await sleep(1.0)
 
 
   @flow
@@ -311,7 +311,7 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   @flow
   async def task(wg: dpslio.WaitGroup):
-      sleep(1.0)
+      await sleep(1.0)
       await wg.done()
 
 

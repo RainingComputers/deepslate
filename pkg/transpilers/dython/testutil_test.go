@@ -206,12 +206,14 @@ func runTranspilerErrorTest(t *testing.T, tt transpileErrorTestCase) {
 }
 
 func addPreludeImportOutput(code string) string {
-	return "from deepslate.prelude import *\nfrom deepslate import dpslio\n" +
+	return "from deepslate.prelude import *\n" +
+		"from deepslate import dpslio, pure, impure\n" +
 		code + testStubs()
 }
 
 func addPreludeImportInput(code string) string {
-	return "from deepslate.prelude import *\nfrom deepslate import dpslio\n\n\n" +
+	return "from deepslate.prelude import *\n" +
+		"from deepslate import dpslio, pure, impure\n\n\n" +
 		testStubs() +
 		"async def child_a() -> None:\n    pass\n\n\n" +
 		"async def child_b() -> None:\n    pass\n\n\n" +
@@ -220,10 +222,10 @@ func addPreludeImportInput(code string) string {
 
 func testStubs() string {
 	return "" +
-		"def pure_add(a: int, b: int) -> int:\n    return a + b\n\n\n" +
-		"def impure_log(msg: str) -> None:\n    pass\n\n\n" +
-		"def impure_read(path: str) -> str:\n    return path\n\n\n" +
-		"def child_ret() -> int:\n    return 0\n\n\n"
+		"@pure\ndef pure_add(a: int, b: int) -> int:\n    return a + b\n\n\n" +
+		"@impure\ndef impure_log(msg: str) -> None:\n    pass\n\n\n" +
+		"@impure\ndef impure_read(path: str) -> str:\n    return path\n\n\n" +
+		"async def child_ret() -> int:\n    return 0\n\n\n"
 }
 
 func mockImportMetadata(

@@ -810,12 +810,9 @@ func expr(ctx *transpileContext, node ExprNode) (string, string, error) {
 	case *UnaryExprNode:
 		return unaryExpr(ctx, *n)
 	case *CallExprNode:
-		return callExpr(ctx, *n)
+		return callExpr(ctx, *n, false)
 	case *AwaitCallExprNode:
-		return "", "", &transpilers.TranspileError{
-			Message: "await call expression not implemented",
-			Node:    node,
-		}
+		return callExpr(ctx, n.X, true)
 	case *QueueExprNode:
 		return queueExpr(ctx, *n)
 	case *QueueGetNode:
@@ -950,7 +947,9 @@ func unaryExpr(ctx *transpileContext, node UnaryExprNode) (string, string, error
 	}
 }
 
-func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) {
+func callExpr(
+	ctx *transpileContext, node CallExprNode, isAwait bool,
+) (string, string, error) {
 	metaOptional, err := ctx.imports(node.Fun)
 	if err != nil {
 		return "", "", &transpilers.TranspileError{
@@ -980,6 +979,24 @@ func callExpr(ctx *transpileContext, node CallExprNode) (string, string, error) 
 	retType, err := callExprRetType(node, funcMeta.Ret, funcMeta.TypeArg)
 	if err != nil {
 		return "", "", err
+	}
+
+	requiresAwait := funcMeta.FuncType == transpilers.FuncTypeProgram ||
+		funcMeta.FuncType == transpilers.FuncTypeBlock ||
+		funcMeta.FuncType == transpilers.FuncTypeImpure
+
+	if requiresAwait && !isAwait {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("%s requires await", node.Fun),
+			Node:    &node,
+		}
+	}
+
+	if funcMeta.FuncType == transpilers.FuncTypePure && isAwait {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("await not supported for %s", node.Fun),
+			Node:    &node,
+		}
 	}
 
 	switch funcMeta.FuncType {
