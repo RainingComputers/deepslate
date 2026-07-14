@@ -8,7 +8,7 @@
 
 Write crash resistant programs for financial applications, microservice orchestration, human in the loop applications and agentic workflows.
 
-Deepslate is a durable execution interpreter for a minimal subset of Go and Python, it is an alternative to [temporal](https://temporal.io/) and [azure durable functions](https://learn.microsoft.com/en-us/azure/durable-task/durable-functions/durable-functions-overview). What makes deepslate unique is that unlike existing durable execution engines, deepslate **does not use event replay**. It compiles the flow functions into custom bytecode and runs them on a custom control flow interpreter, deepslate then uses **snapshots** of the interpreter for crash recovery. This enables deepslate replay long running workflows very quickly and use less storage space.
+Deepslate is a durable execution interpreter for a minimal subset of Go and Python, it is an alternative to [temporal](https://temporal.io/) and [azure durable functions](https://learn.microsoft.com/en-us/azure/durable-task/durable-functions/durable-functions-overview). What makes deepslate unique is that unlike existing durable execution engines, deepslate **does not use event replay**. It compiles the flow functions into custom bytecode and runs them on a custom control flow interpreter, deepslate then uses **snapshots** of the interpreter for crash recovery. This enables deepslate replay long running workflows very quickly and use less storage space. Deepslate also provides seamless developer experience by being a subset syntax, deeply integrating into your language build tools, linters and IDE.
 
 This project is still being worked on and is not ready for public release.
 
