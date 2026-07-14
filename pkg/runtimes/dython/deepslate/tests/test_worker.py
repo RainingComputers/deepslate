@@ -475,6 +475,40 @@ async def chan_parent_flow() -> None:
             want_traces=[],
         ),
         WorkerTestCase(
+            name="channel_result_type",
+            flow_name="chan_result_flow",
+            source={
+                "chan_result_flow.py": """\
+from deepslate import dpslio
+from deepslate import flow, json_unmarshal, DSError
+
+
+@flow
+async def chan_result_flow() -> None:
+    ch: dpslio.Queue[int | DSError] = dpslio.Queue[int | DSError]()
+    ok_value: int | DSError = 42
+    err_value: int | DSError = await json_unmarshal[int](b"not-an-int")
+    await ch.put(ok_value)
+    await ch.put(err_value)
+    first: int | DSError = await ch.get()
+    second: int | DSError = await ch.get()
+    ok_result: int = 0
+    err_result: int = 0
+    if isinstance(first, int):
+        ok_result = first
+    if not isinstance(second, int):
+        err_result = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=2.0,
+                    want_vars={"ok_result": 42, "err_result": 1},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="select",
             flow_name="select_parent_flow",
             source={

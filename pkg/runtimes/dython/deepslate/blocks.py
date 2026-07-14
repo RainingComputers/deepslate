@@ -1,4 +1,4 @@
-from typing import Protocol, Callable, Any, get_origin
+from typing import Protocol, Callable, Any, Union, get_origin, get_args
 from dataclasses import dataclass
 
 import msgspec
@@ -36,7 +36,6 @@ from deepslate.types import (
     EventNotify,
     ser_ctx,
 )
-
 
 StartFunc = Callable[[Context], Event | DSError]
 TriggerFunc = Callable[[Context, EventNotify], DSError | None]
@@ -245,6 +244,38 @@ def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
     return await_block(line, _start, _trigger)
 
 
+def _unwrap_err(type_: Any) -> Any:
+    args = get_args(type_)
+    if not args:
+        return type_
+
+    non_error = tuple(arg for arg in args if arg is not DSError)
+    if len(non_error) == len(args):
+        return type_
+
+    if len(non_error) == 1:
+        return non_error[0]
+
+    return Union[non_error]
+
+
+def _decode_chan_val(data: bytes, type_: Any) -> Any:
+    is_error, body = msgspec.msgpack.decode(data, type=tuple[bool, msgspec.Raw])
+    if is_error:
+        return DSError(msgspec.msgpack.decode(body, type=str))
+
+    stripped = _unwrap_err(type_)
+    origin = get_origin(stripped)
+    return msgspec.msgpack.decode(body, type=origin if origin else stripped)
+
+
+def _encode_chan_val(value: Any) -> bytes:
+    if isinstance(value, DSError):
+        return msgspec.msgpack.encode((True, value.message))
+
+    return msgspec.msgpack.encode((False, value))
+
+
 def send(
     line: int,
     id: Callable[[Context], str],
@@ -253,7 +284,7 @@ def send(
     def _start(ctx: Context) -> Event:
         return ChannelSendEvent(
             id=id(ctx),
-            value=msgspec.msgpack.encode(value(ctx)),
+            value=_encode_chan_val(value(ctx)),
         )
 
     def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
@@ -330,9 +361,7 @@ def deser(
     ret: Callable[[Context, Any], None],
 ) -> SyncBlock:
     def _stmt(ctx: Context) -> None:
-        origin = get_origin(type_)
-        value = msgspec.msgpack.decode(data(ctx), type=origin if origin else type_)
-        ret(ctx, value)
+        ret(ctx, _decode_chan_val(data(ctx), type_))
 
     return sync(line, _stmt)
 
@@ -350,11 +379,7 @@ def recv(
         if not isinstance(notify, ChannelRecvEventNotify):
             return DSError("invalid event notify type for ChannelRecvEvent")
 
-        origin = get_origin(type_)
-        ret(
-            ctx,
-            msgspec.msgpack.decode(notify.value, type=origin if origin else type_),
-        )
+        ret(ctx, _decode_chan_val(notify.value, type_))
         return None
 
     return await_block(line, _start, _trigger)
