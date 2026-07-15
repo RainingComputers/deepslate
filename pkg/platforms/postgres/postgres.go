@@ -452,7 +452,7 @@ func (p *Postgres) Listen(
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		p.serveRequest(platformCh, w, r)
+		serveRequest(p, platformCh, w, r)
 	})
 
 	for range parallelism {
@@ -581,7 +581,8 @@ func server(
 	}
 }
 
-func (p Postgres) serveRequest(
+func serveRequest(
+	p *Postgres,
 	platformCh chan platforms.PlatformNotification,
 	w http.ResponseWriter,
 	r *http.Request,
@@ -599,11 +600,130 @@ func (p Postgres) serveRequest(
 		url = url + "?" + r.URL.RawQuery
 	}
 
+	served, err := serveRequestExcl(p, platformCh, w, url, response)
+	if err != nil {
+		log.Printf(
+			"platform: unable to fetch isolates exclusively awaiting on %s: %v",
+			url, err,
+		)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	if served {
+		return
+	}
+
+	err = serveRequestShared(p, platformCh, url, response)
+	if err != nil {
+		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", url, err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+}
+
+type writeResp struct {
+	status int
+	data   []byte
+}
+
+func serveRequestExcl(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	w http.ResponseWriter,
+	url string,
+	response []byte,
+) (bool, error) {
 	type listenRow struct {
 		isolate
 	}
 
-	_, err = pollOnce(
+	var resp *writeResp
+
+	write := func(status int, data []byte) {
+		resp = &writeResp{status: status, data: data}
+	}
+
+	rows, err := pollOnceSync(
+		p.pool, platformCh, `
+		WITH locked AS (
+			UPDATE isolates
+			SET lock = $2
+			WHERE id IN (
+				SELECT id FROM isolates
+				WHERE status = 'awaiting'
+					AND lock = -1
+					AND events @> jsonb_build_array(
+						jsonb_build_object(
+							'type', 'HttpListenExclEvent',
+							'url', $1::TEXT
+						)
+					)
+				LIMIT 1
+				FOR UPDATE SKIP LOCKED
+			)
+			RETURNING id, events, pc, line, tick, program, context
+		)
+		SELECT locked.id, event_match.idx, locked.pc, locked.line,
+			locked.tick, locked.program, locked.context
+		FROM locked,
+		LATERAL (
+			SELECT (e.idx - 1)::INT AS idx
+			FROM jsonb_array_elements(locked.events)
+				WITH ORDINALITY AS e(elem, idx)
+			WHERE e.elem->>'type' = 'HttpListenExclEvent'
+				AND e.elem->>'url' = $1
+			ORDER BY e.idx
+			LIMIT 1
+		) event_match
+	`,
+		[]any{url, p.id},
+
+		func(row listenRow, m notifyMatch) platforms.EventNotify {
+			return platforms.HttpListenExclEventNotify{
+				Targ:     m.target,
+				Idx:      m.index,
+				Url:      url,
+				Response: response,
+				Err:      "",
+				Write:    write,
+			}
+		},
+
+		func(_ listenRow, pgTxn pgx.Tx) error {
+			return pgTxn.Commit(context.Background())
+		},
+	)
+
+	if err != nil {
+		return false, err
+	}
+
+	if len(rows) == 0 {
+		return false, nil
+	}
+
+	if resp != nil {
+		w.WriteHeader(resp.status)
+		w.Write(resp.data)
+	}
+
+	return true, nil
+}
+
+func serveRequestShared(
+	p *Postgres,
+	platformCh chan platforms.PlatformNotification,
+	url string,
+	response []byte,
+) error {
+	type listenRow struct {
+		isolate
+	}
+
+	_, err := pollOnce(
 		p.pool, platformCh, `
 		WITH locked AS (
 			UPDATE isolates
@@ -652,13 +772,7 @@ func (p Postgres) serveRequest(
 		},
 	)
 
-	if err != nil {
-		log.Printf("platform: unable to fetch isolates awaiting on %s: %v", url, err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	w.WriteHeader(http.StatusOK)
+	return err
 }
 
 func timers(
@@ -1968,6 +2082,26 @@ func pollOnce[T isolateInner](
 	return rows, nil
 }
 
+func pollOnceSync[T isolateInner](
+	pool *pgxpool.Pool,
+	platformCh chan platforms.PlatformNotification,
+	query string,
+	args []any,
+	effect func(T, notifyMatch) platforms.EventNotify,
+	finalize func(T, pgx.Tx) error,
+) ([]T, error) {
+	rows, err := fetchMany(pool, query, pgx.RowToStructByName[T], args...)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		pollHandler(row, platformCh, effect, finalize)
+	}
+
+	return rows, nil
+}
+
 type notifyMatch struct {
 	target  uint
 	index   uint
@@ -2044,6 +2178,7 @@ func pollHandler[T isolateInner](
 		err = finalize(row, pgTxn)
 		if err != nil {
 			log.Printf("worker: finalize: %v", err)
+			return
 		}
 	}
 

@@ -36,6 +36,15 @@ class HttpListenEvent:
 
 
 @dataclass
+class HttpListenExclEvent:
+    method: str
+    url: str
+
+    def key(self) -> str:
+        return self.url
+
+
+@dataclass
 class TimerEvent:
     id: str
     expire: int
@@ -166,6 +175,21 @@ class HttpListenEventNotify:
     idx: int
     response: bytes
     err: str | None
+
+    def target(self) -> int:
+        return self.targ
+
+    def index(self) -> int:
+        return self.idx
+
+
+@dataclass
+class HttpListenExclEventNotify:
+    targ: int
+    idx: int
+    response: bytes
+    err: str | None
+    write_id: int
 
     def target(self) -> int:
         return self.targ
@@ -447,6 +471,15 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
+        elif isinstance(event, HttpListenExclEvent):
+            result.append(
+                EventUnion(
+                    type="HttpListenExclEvent",
+                    method=event.method,
+                    url=event.url,
+                )
+            )
+
         elif isinstance(event, TimerEvent):
             result.append(
                 EventUnion(
@@ -588,7 +621,9 @@ def _uninter_context(
     return vars_, nctx.structs
 
 
-def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
+def _uninter_event_notify(
+    u: EventNotifyUnion | None, write_id: int = 0
+) -> EventNotify | None:
     if u is None:
         return None
 
@@ -598,6 +633,15 @@ def _uninter_event_notify(u: EventNotifyUnion | None) -> EventNotify | None:
             idx=u.idx,
             response=u.response,
             err=u.err if u.err else None,
+        )
+
+    if u.type == "HttpListenExclEventNotify":
+        return HttpListenExclEventNotify(
+            targ=u.targ,
+            idx=u.idx,
+            response=u.response,
+            err=u.err if u.err else None,
+            write_id=write_id,
         )
 
     if u.type == "TimerEventNotify":
@@ -856,5 +900,5 @@ def deser_notification(
         raw.get("program", ""),
         raw.get("arrival", 0),
         ctx,
-        _uninter_event_notify(notify_union),
+        _uninter_event_notify(notify_union, raw.get("write_id", 0)),
     )

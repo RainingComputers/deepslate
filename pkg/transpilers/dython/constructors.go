@@ -66,6 +66,10 @@ func isChanRef(typ string) bool {
 	return strings.HasPrefix(typ, "ds.ChanRef[")
 }
 
+func isVolatile(typ string) bool {
+	return typ == "ds.WriteRespFuncRef" || typ == "ds.HttpListenExclHandle"
+}
+
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("(%s) %s (%s)", left, op, right)
 }
@@ -102,10 +106,10 @@ func funcLit(body string) string {
 	return fmt.Sprintf("lambda ctx: %s", body)
 }
 
-func retFunc(varName string) string {
+func retFunc(varName string, retType string) string {
 	return fmt.Sprintf(
 		"lambda ctx, value: (%s)",
-		setVar(varName, "value"),
+		setVarMaybeVolatile(varName, "value", retType),
 	)
 }
 
@@ -191,11 +195,27 @@ func getVar(name string, typ string) string {
 		return fmt.Sprintf("ds.err_cast(ctx.get_var(\"%s\"))", name)
 	}
 
+	if isVolatile(typ) {
+		return fmt.Sprintf("ctx.get_volatile_var(\"%s\")", name)
+	}
+
 	return fmt.Sprintf("ctx.get_var(\"%s\", %s)", name, typ)
 }
 
 func setVar(name string, value string) string {
 	return fmt.Sprintf("ctx.set_var(\"%s\", (%s))", name, value)
+}
+
+func setVolatileVar(name string, value string) string {
+	return fmt.Sprintf("ctx.set_volatile_var(\"%s\", (%s))", name, value)
+}
+
+func setVarMaybeVolatile(name string, value string, varType string) string {
+	if isVolatile(varType) {
+		return setVolatileVar(name, value)
+	}
+
+	return setVar(name, value)
 }
 
 func isinstanceCondn(value, typ string) string {

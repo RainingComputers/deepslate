@@ -457,6 +457,32 @@ static PyObject* py_listen_recv(PyObject* self, PyObject* args) {
     return py_result;
 }
 
+static PyObject* py_listen_write(PyObject* self, PyObject* args) {
+    uint64_t write_id;
+    int status;
+    const char* data_bytes;
+    Py_ssize_t data_len;
+    char* error = NULL;
+    int ok;
+
+    if (!PyArg_ParseTuple(args, "Kiy#", &write_id, &status,
+                          &data_bytes, &data_len)) {
+        return NULL;
+    }
+
+    Py_BEGIN_ALLOW_THREADS
+    ok = DSListenWrite(write_id, status, (char*)data_bytes, (int)data_len, &error);
+    Py_END_ALLOW_THREADS
+
+    if (!ok) {
+        PyErr_SetString(PlatformError, error);
+        free(error);
+        return NULL;
+    }
+
+    Py_RETURN_NONE;
+}
+
 static PyObject* py_listen_ack(PyObject* self, PyObject* args) {
     uint64_t ack_id;
     PyObject* txn_id_obj;
@@ -513,6 +539,7 @@ static PyMethodDef LibdpslMethods[] = {
     {"platform_get_trace", py_platform_get_trace, METH_VARARGS, NULL},
     {"listen_recv", py_listen_recv, METH_VARARGS, NULL},
     {"listen_ack", py_listen_ack, METH_VARARGS, NULL},
+    {"listen_write", py_listen_write, METH_VARARGS, NULL},
     {"close_handle", py_close_handle, METH_VARARGS, NULL},
     {NULL, NULL, 0, NULL}
 };

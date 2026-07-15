@@ -534,6 +534,12 @@ func dupherType(t types.Type, allowAny bool) (string, string) {
 			return "time.Duration", ""
 		}
 
+		if fromPkg(t, func(n string) bool {
+			return n == "WriteRespFuncRef"
+		}, blockPkgPaths) {
+			return "ds." + obj.Name(), ""
+		}
+
 		return obj.Name(), ""
 
 	case *types.Pointer:

@@ -49,6 +49,46 @@ func HttpListenImpl(
 	)
 }
 
+//deepslate:block HttpListenExclImpl
+func HttpListenExcl(
+	method, url string,
+) ([]byte, runtime.WriteRespFuncRef, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func HttpListenExclImpl(
+	line int,
+	method func(Context) string,
+	url func(Context) string,
+	ret func(Context, []byte, runtime.WriteRespFuncRef, *string),
+) runtime.AwaitBlock {
+	return runtime.Await(
+		line,
+		func(ctx Context) (platforms.Event, error) {
+			return platforms.HttpListenExclEvent{
+				Method: method(ctx),
+				Url:    url(ctx),
+			}, nil
+		},
+		func(ctx Context, notify platforms.EventNotify) error {
+			httpNotify, ok := notify.(platforms.HttpListenExclEventNotify)
+			if !ok {
+				return errors.New(
+					"invalid event notify type for HttpListenExclEvent",
+				)
+			}
+
+			if httpNotify.Err != "" {
+				ret(ctx, nil, httpNotify.Write, &httpNotify.Err)
+				return nil
+			}
+
+			ret(ctx, httpNotify.Response, httpNotify.Write, nil)
+			return nil
+		},
+	)
+}
+
 //deepslate:block HttpRequestImpl
 func HttpRequest(
 	method, url string,

@@ -13,7 +13,10 @@ import (
 
 type Context = runtime.Context
 
-func GetVar[T any](c Context, name string) T  { return runtime.GetVar[T](c, name) }
+func GetVar[T any](c Context, name string) T { return runtime.GetVar[T](c, name) }
+func GetVolatileVar[T any](c Context, name string) T {
+	return runtime.GetVolatileVar[T](c, name)
+}
 func GetError(c Context, name string) *string { return runtime.GetError(c, name) }
 func GetReturn[T any](c Context, idx int) T   { return runtime.GetReturn[T](c, idx) }
 
@@ -39,6 +42,7 @@ type ProgramBlock = runtime.ProgramBlock
 type ChanRef[T any] = runtime.ChanRef[T]
 type WgRef = runtime.WgRef
 type MutexRef = runtime.MutexRef
+type WriteRespFuncRef = runtime.WriteRespFuncRef
 
 func Body(line int, stmts ...Block) BodyBlock { return runtime.Body(line, stmts...) }
 func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {

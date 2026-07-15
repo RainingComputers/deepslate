@@ -157,6 +157,35 @@ func EffectFunctions() ds.ProgramBlock {
 `,
 		},
 		{
+			name: "http listen excl write response",
+			input: `package main
+
+import "github.com/RainingComputers/deepslate/prelude"
+
+func EchoExcl() {
+	data, w, err := prelude.HttpListenExcl("POST", "/echo")
+	_ = err
+	w(201, data)
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/prelude"
+)
+func EchoExcl() ds.ProgramBlock {
+	return ds.Program(ds.Body(5,
+		prelude.HttpListenExclImpl(6, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "/echo" }, func(ctx ds.Context, value0 []byte, value1 ds.WriteRespFuncRef, value2 *string) { ctx.SetVar("__temp_18_0__", (value0)); ctx.SetVolatileVar("__temp_18_1__", (value1)); ctx.SetVar("__temp_18_2__", (value2)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_18_0__"))) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVolatileVar("w", (ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "__temp_18_1__"))) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_18_2__"))) }),
+		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+		ds.Sync(8, func(ctx ds.Context) { ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "w")(201, ds.GetVar[[]byte](ctx, "data")) }),
+	), <input>, "EchoExcl")
+}
+`,
+		},
+		{
 			name: "json marshal and unmarshal",
 			input: `package main
 
@@ -1006,6 +1035,42 @@ func FuncArgType() {
 }
 `,
 			expectedError: "HttpListen argument 1 expects type string but got int",
+		},
+		{
+			name: "write resp func ref held across await",
+			input: `package main
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+func WriteRespHeld() {
+	data, w, err := prelude.HttpListenExcl("POST", "/echo")
+	_ = err
+
+	prelude.Sleep(1 * time.Second)
+	w(200, data)
+}
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "write resp func ref held across await in loop",
+			input: `package main
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+func WriteRespHeldLoop() {
+	data, w, err := prelude.HttpListenExcl("POST", "/echo")
+	_ = err
+
+	for {
+		w(200, data)
+		prelude.Sleep(1 * time.Second)
+	}
+}
+`,
+			expectedError: "cannot hold w across await point",
 		},
 		{
 			name: "return without value in function with return type",

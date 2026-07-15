@@ -268,6 +268,24 @@ func mockImportMetadata(
 			TypeArg:  "T",
 			FuncType: transpilers.FuncTypeBlock,
 		})
+	case "http_listen_excl":
+		return ok(transpilers.FuncMetadata{
+			Args:     []string{"str", "str"},
+			Ret:      []string{"ds.HttpListenExclHandle"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "body":
+		return ok(transpilers.FuncMetadata{
+			Args:     []string{"ds.HttpListenExclHandle"},
+			Ret:      []string{"bytes"},
+			FuncType: transpilers.FuncTypePure,
+		})
+	case "writer":
+		return ok(transpilers.FuncMetadata{
+			Args:     []string{"ds.HttpListenExclHandle"},
+			Ret:      []string{"ds.WriteRespFuncRef"},
+			FuncType: transpilers.FuncTypePure,
+		})
 	case "child_a":
 		return ok(transpilers.FuncMetadata{
 			FuncType: transpilers.FuncTypeProgram,

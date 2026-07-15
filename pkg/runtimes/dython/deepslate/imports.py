@@ -6,7 +6,7 @@ import textwrap
 from types import ModuleType, UnionType
 from typing import Any, Callable, TypeVar, Union, get_args, get_origin
 
-from deepslate import dpslio
+from deepslate import blocks, dpslio
 from deepslate.errors import DSError
 from deepslate.types import Context, FuncMetadata, FuncMetadataOptional, FuncType
 
@@ -349,6 +349,12 @@ def _dython_type(
                 return "", err
 
             return f"dict[{key}, {val}]", ""
+
+    if annotation is blocks.HttpListenExclHandle:
+        return "ds.HttpListenExclHandle", ""
+
+    if annotation is blocks.WriteRespFuncRef:
+        return "ds.WriteRespFuncRef", ""
 
     if allow_sync_primitives:
         if origin is dpslio.Queue:

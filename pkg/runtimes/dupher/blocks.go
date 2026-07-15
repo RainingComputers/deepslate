@@ -11,9 +11,13 @@ type Context = platforms.Context
 type ChanRef[T any] = string
 type WgRef = string
 type MutexRef = string
+type WriteRespFuncRef func(status int, data []byte)
 
 func GetVar[T any](c Context, name string) T {
 	return platforms.GetVar[T](c, name)
+}
+func GetVolatileVar[T any](c Context, name string) T {
+	return platforms.GetVolatileVar[T](c, name)
 }
 func GetReturn[T any](c Context, idx int) T {
 	name := fmt.Sprintf("__return_%d__", idx)
@@ -134,7 +138,11 @@ func SubProgram(
 	return Await(line,
 		func(ctx Context) (platforms.Event, error) {
 			args := argsFn(ctx)
-			childCtx := platforms.Context{Vars: args, VarsSer: make(map[string][]byte)}
+			childCtx := platforms.Context{
+				Vars:         args,
+				VarsSer:      make(map[string][]byte),
+				VarsVolatile: make(map[string]any),
+			}
 			serArgs, err := platforms.SerCtx(childCtx)
 			if err != nil {
 				return nil, err

@@ -286,6 +286,97 @@ async def impure_void_test():
             ],
         ),
         WorkerTestCase(
+            name="http_listen_excl_last_write_wins",
+            flow_name="double_write_excl",
+            source={
+                "double_write_excl.py": """\
+from deepslate import flow, http_listen_excl, writer
+from deepslate import HttpListenExclHandle
+
+
+@flow
+async def double_write_excl():
+    handle: HttpListenExclHandle | DSError
+
+    while True:
+        handle = await http_listen_excl("POST", "/double_write_excl")
+        if not isinstance(handle, HttpListenExclHandle):
+            return handle
+
+        w = writer(handle)
+
+        w(200, b"first")
+        w(201, b"second")
+"""
+            },
+            steps=[
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/double_write_excl",
+                        body="ping",
+                        want_status=201,
+                        want_body="second",
+                    ),
+                    sleep=0.2,
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="http_listen_excl_write_resp",
+            flow_name="echo_excl",
+            source={
+                "echo_excl.py": """\
+from deepslate import flow, http_listen_excl, body, writer
+from deepslate import HttpListenExclHandle, DSError
+
+
+@flow
+async def echo_excl():
+    count: int = 0
+    handle: HttpListenExclHandle | DSError
+
+    while True:
+        handle = await http_listen_excl("POST", "/echo_excl")
+        if not isinstance(handle, HttpListenExclHandle):
+            return handle
+
+        count = count + 1
+
+        w = writer(handle)
+        data = body(handle)
+
+        w(201, data)
+"""
+            },
+            steps=[
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/echo_excl",
+                        body="hello",
+                        want_status=201,
+                        want_body="hello",
+                    ),
+                    sleep=0.2,
+                    want_vars={"count": 1},
+                ),
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/echo_excl",
+                        body="world",
+                        want_status=201,
+                        want_body="world",
+                    ),
+                    sleep=0.2,
+                    want_vars={"count": 2},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="sub_program_spawn",
             flow_name="parent_flow",
             source={

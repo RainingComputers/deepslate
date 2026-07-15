@@ -174,6 +174,11 @@ type listenHandle struct {
 	shutdown    context.CancelFunc
 }
 
+type ackHandle struct {
+	ack     func(any, error)
+	writeID uint64
+}
+
 //export DSPlatformListen
 func DSPlatformListen(
 	platformHandle C.uint64_t,
@@ -472,9 +477,15 @@ func DSListenRecv(
 
 	select {
 	case notification := <-lh.ch:
-		ackID := storeHandle(notification.Ack)
+		writeID := uint64(0)
+		notify, ok := notification.Notify.(platforms.HttpListenExclEventNotify)
+		if ok && notify.Write != nil {
+			writeID = storeHandle(notify.Write)
+		}
 
-		data, err := platforms.SerNotification(ackID, notification)
+		ackID := storeHandle(ackHandle{ack: notification.Ack, writeID: writeID})
+
+		data, err := platforms.SerNotification(ackID, writeID, notification)
 		if err != nil {
 			setError(errOut, err)
 			return 0
@@ -490,6 +501,26 @@ func DSListenRecv(
 	}
 }
 
+//export DSListenWrite
+func DSListenWrite(
+	writeID C.uint64_t,
+	status C.int,
+	dataBytes *C.char,
+	dataLen C.int,
+	errOut **C.char,
+) C.int {
+	write, ok := getHandle[func(int, []byte)](uint64(writeID))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	data := C.GoBytes(unsafe.Pointer(dataBytes), dataLen)
+
+	write(int(status), data)
+	return 1
+}
+
 //export DSListenAck
 func DSListenAck(
 	ackID C.uint64_t,
@@ -497,12 +528,13 @@ func DSListenAck(
 	errMsg *C.char,
 	errOut **C.char,
 ) C.int {
-	ack, ok := getHandle[func(any, error)](uint64(ackID))
+	handle, ok := getHandle[ackHandle](uint64(ackID))
 	if !ok {
 		setError(errOut, nil)
 		return 0
 	}
 
+	deleteHandle(handle.writeID)
 	deleteHandle(uint64(ackID))
 
 	var txn any
@@ -522,7 +554,7 @@ func DSListenAck(
 		ackErr = &FFIWorkerError{Message: errMsgStr}
 	}
 
-	ack(txn, ackErr)
+	handle.ack(txn, ackErr)
 	return 1
 }
 

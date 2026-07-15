@@ -53,6 +53,15 @@ class MutexRef(str):
     pass
 
 
+class WriteRespFuncRef(Protocol):
+    def __call__(self, status: int, data: bytes) -> None: ...
+
+
+class HttpListenExclHandle(msgspec.Struct):
+    body: bytes
+    write: WriteRespFuncRef
+
+
 @dataclass
 class Future:
     start: StartFunc

@@ -94,6 +94,49 @@ func CounterSpec() {
 			},
 		},
 		{
+			name:     "http_listen_excl_write_resp",
+			flowName: "EchoExcl",
+			source: map[string]string{"echoexcl.ds.go": `package main
+
+import "github.com/RainingComputers/deepslate/prelude"
+
+func EchoExclSpec() {
+	var count int = 0
+
+	for {
+		data, w, err := prelude.HttpListenExcl("POST", "/echo_excl")
+		_ = err
+
+		count = count + 1
+
+		w(201, data)
+	}
+}
+`},
+			steps: []workerTestStep{
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/echo_excl",
+						body:       "hello",
+						wantStatus: 201,
+						wantBody:   "hello",
+					},
+					wantVars: map[string]any{"count": 1},
+				},
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/echo_excl",
+						body:       "world",
+						wantStatus: 201,
+						wantBody:   "world",
+					},
+					wantVars: map[string]any{"count": 2},
+				},
+			},
+		},
+		{
 			name:     "sleep_timer",
 			flowName: "SleepTest",
 			source: map[string]string{"sleepflow.ds.go": `package main

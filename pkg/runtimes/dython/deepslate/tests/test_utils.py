@@ -63,6 +63,7 @@ class HttpRequest:
     path: str
     body: str
     want_status: int | None = None
+    want_body: str | None = None
 
 
 @dataclass
@@ -257,6 +258,15 @@ def run_worker_test_inner(
                     step_idx,
                     resp.status_code,
                     step.request.want_status,
+                )
+
+            if step.request.want_body is not None:
+                assert (
+                    resp.text == step.request.want_body
+                ), "step %d response body mismatch got %s want %s" % (
+                    step_idx,
+                    resp.text,
+                    step.request.want_body,
                 )
 
             time.sleep(0.2)

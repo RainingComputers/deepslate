@@ -8,13 +8,6 @@ import (
 	"github.com/RainingComputers/deepslate/pkg/transpilers"
 )
 
-type transpileContext struct {
-	varTypes map[string]string
-	retType  string
-	stmts    []string
-	imports  map[string]transpilers.ImportMetadata
-}
-
 func Transpile(
 	node ProgramNode, source string, dir string,
 ) (string, error) {
@@ -69,10 +62,7 @@ func funcDecl(
 	source string,
 	importsMeta map[string]transpilers.ImportMetadata,
 ) (string, error) {
-	ctx := &transpileContext{
-		varTypes: make(map[string]string),
-		imports:  importsMeta,
-	}
+	ctx := newTranspileContext(importsMeta)
 
 	readParamsStmts, err := params(ctx, node.Params)
 	if err != nil {
@@ -85,7 +75,7 @@ func funcDecl(
 			return "", err
 		}
 
-		ctx.retType = retType
+		ctx.SetRetType(retType)
 	}
 
 	bodyNodeStr, err := blockWrap(
@@ -109,7 +99,7 @@ func params(ctx *transpileContext, node []ParamNode) ([]string, error) {
 			return nil, err
 		}
 
-		ctx.varTypes[paramNode.Name] = paramType
+		ctx.DefineVar(paramNode.Name, paramType)
 
 		readParamsStmts = append(
 			readParamsStmts,
@@ -223,10 +213,9 @@ func stmts(ctx *transpileContext, node BlockNode, depth int) ([]string, error) {
 			return nil, err
 		}
 
-		for i := 0; i < len(ctx.stmts); i++ {
-			result = append(result, indentStmt(depth, ctx.stmts[i]))
+		for _, emitted := range ctx.DrainStmts() {
+			result = append(result, indentStmt(depth, emitted))
 		}
-		ctx.stmts = []string{}
 	}
 
 	return result, nil
@@ -245,7 +234,7 @@ func stmt(ctx *transpileContext, node StmtNode, depth int) error {
 		}
 
 		if exprStr != "" {
-			ctx.stmts = append(ctx.stmts, exprStr)
+			ctx.Emit(exprStr)
 		}
 		return nil
 	case *GoStmtNode:
@@ -294,36 +283,27 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		return err
 	}
 
-	ctx.varTypes[node.Name] = varType
+	ctx.DefineVar(node.Name, varType)
 
 	if node.Init == nil {
 		if isSyncWaitGroup(node.Type) {
-			ctx.stmts = append(
-				ctx.stmts,
-				waitGroupCreateWrap(node.Name, "0", node.Line),
-			)
+			ctx.EmitSuspend(waitGroupCreateWrap(node.Name, "0", node.Line))
 
 			return nil
 		}
 
 		if isSyncMutex(node.Type) {
-			ctx.stmts = append(
-				ctx.stmts,
-				mutexCreateWrap(node.Name, node.Line),
-			)
+			ctx.EmitSuspend(mutexCreateWrap(node.Name, node.Line))
 
 			return nil
 		}
 
 		if _, ok := node.Type.(*ChanTypeNode); ok {
-			ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+			ctx.EmitSuspend(chanCreateWrap(node.Name, node.Line))
 			return nil
 		}
 
-		ctx.stmts = append(
-			ctx.stmts,
-			syncWrap(setVar(node.Name, zeroVal(varType)), node.Line),
-		)
+		ctx.Emit(syncWrap(setVar(node.Name, zeroVal(varType)), node.Line))
 		return nil
 	}
 
@@ -346,7 +326,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 			}
 		}
 
-		ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+		ctx.EmitSuspend(chanCreateWrap(node.Name, node.Line))
 		return nil
 	}
 
@@ -366,7 +346,7 @@ func varDecl(ctx *transpileContext, node VarDeclNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr), node.Line))
+	ctx.Emit(syncWrap(setVar(node.Name, initNodeStr), node.Line))
 	return nil
 }
 
@@ -394,8 +374,8 @@ func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) error {
 			return err
 		}
 
-		ctx.varTypes[node.Name] = fmt.Sprintf("ds.ChanRef[%s]", elemType)
-		ctx.stmts = append(ctx.stmts, chanCreateWrap(node.Name, node.Line))
+		ctx.DefineVar(node.Name, fmt.Sprintf("ds.ChanRef[%s]", elemType))
+		ctx.EmitSuspend(chanCreateWrap(node.Name, node.Line))
 		return nil
 	}
 
@@ -411,9 +391,11 @@ func shortVarDecl(ctx *transpileContext, node ShortVarDeclNode) error {
 		}
 	}
 
-	ctx.varTypes[node.Name] = initType
+	ctx.DefineVar(node.Name, initType)
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Name, initNodeStr), node.Line))
+	ctx.Emit(syncWrap(
+		setVarMaybeVolatile(node.Name, initNodeStr, initType), node.Line,
+	))
 	return nil
 }
 
@@ -430,9 +412,11 @@ func assign(ctx *transpileContext, node AssignStmtNode) error {
 		}
 	}
 
-	ctx.varTypes[node.Lhs] = rhsType
+	ctx.DefineVar(node.Lhs, rhsType)
 
-	ctx.stmts = append(ctx.stmts, syncWrap(setVar(node.Lhs, rhsNodeStr), node.Line))
+	ctx.Emit(syncWrap(
+		setVarMaybeVolatile(node.Lhs, rhsNodeStr, rhsType), node.Line,
+	))
 	return nil
 }
 
@@ -464,8 +448,11 @@ func shortVarTupleDecl(
 	}
 
 	for i, name := range node.Names {
-		ctx.varTypes[name] = initType[i]
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, initNodeStr[i]), node.Line))
+		ctx.DefineVar(name, initType[i])
+
+		ctx.Emit(syncWrap(
+			setVarMaybeVolatile(name, initNodeStr[i], initType[i]), node.Line,
+		))
 	}
 
 	return nil
@@ -496,8 +483,11 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 	}
 
 	for i, name := range node.Lhs {
-		ctx.varTypes[name] = rhsType[i]
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(name, rhsNodeStr[i]), node.Line))
+		ctx.DefineVar(name, rhsType[i])
+
+		ctx.Emit(syncWrap(
+			setVarMaybeVolatile(name, rhsNodeStr[i], rhsType[i]), node.Line,
+		))
 	}
 
 	return nil
@@ -505,17 +495,17 @@ func assignTuple(ctx *transpileContext, node AssignTupleStmtNode) error {
 
 func return_(ctx *transpileContext, node ReturnStmtNode) error {
 	if node.Result == nil {
-		if ctx.retType != "" {
+		if ctx.ReturnType() != "" {
 			return &transpilers.TranspileError{
 				Message: fmt.Sprintf(
 					"return without value in function with return type %s",
-					ctx.retType,
+					ctx.ReturnType(),
 				),
 				Node: &node,
 			}
 		}
 
-		ctx.stmts = append(ctx.stmts, retWrap("", node.Line))
+		ctx.Emit(retWrap("", node.Line))
 		return nil
 	}
 
@@ -524,18 +514,18 @@ func return_(ctx *transpileContext, node ReturnStmtNode) error {
 		return err
 	}
 
-	if ctx.retType != "" && notSameType(retType, ctx.retType) {
+	if ctx.ReturnType() != "" && notSameType(retType, ctx.ReturnType()) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
-				ctx.retType,
+				ctx.ReturnType(),
 			),
 			Node: node.Result,
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, retWrap(setVar("__return_0__", retNodeStr), node.Line))
+	ctx.Emit(retWrap(setVar("__return_0__", retNodeStr), node.Line))
 	return nil
 }
 
@@ -554,12 +544,12 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 	}
 
 	retType := strings.Join(retTypes, ",")
-	if ctx.retType != "" && notSameType(retType, ctx.retType) {
+	if ctx.ReturnType() != "" && notSameType(retType, ctx.ReturnType()) {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf(
 				"type %s on return expression does not match type %s for return",
 				retType,
-				ctx.retType,
+				ctx.ReturnType(),
 			),
 			Node: &node,
 		}
@@ -567,7 +557,7 @@ func returnTuple(ctx *transpileContext, node ReturnTupleStmtNode) error {
 
 	for i, retExpr := range retNodeStrs {
 		varName := fmt.Sprintf("__return_%d__", i)
-		ctx.stmts = append(ctx.stmts, syncWrap(setVar(varName, retExpr), node.Line))
+		ctx.Emit(syncWrap(setVar(varName, retExpr), node.Line))
 	}
 
 	return nil
@@ -589,10 +579,15 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 		}
 	}
 
+	entryVolatiles := ctx.SnapshotVolatiles()
+
 	yesBodyStr, err := block(ctx, node.Then, depth+1)
 	if err != nil {
 		return err
 	}
+
+	thenVolatiles := ctx.SnapshotVolatiles()
+	ctx.RestoreVolatiles(entryVolatiles)
 
 	var noBodyStr string
 	if node.Else == nil {
@@ -604,7 +599,9 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, ifWrap(condNodeStr, yesBodyStr, noBodyStr, node.Line))
+	ctx.MergeVolatiles(thenVolatiles)
+
+	ctx.Emit(ifWrap(condNodeStr, yesBodyStr, noBodyStr, node.Line))
 	return nil
 }
 
@@ -686,7 +683,7 @@ func switchStmt(ctx *transpileContext, node SwitchStmtNode, depth int) error {
 		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
 	}
 
-	ctx.stmts = append(ctx.stmts, result)
+	ctx.Emit(result)
 	return nil
 }
 
@@ -735,8 +732,8 @@ func selectStmt(ctx *transpileContext, node SelectStmtNode, depth int) error {
 		return err
 	}
 
-	ctx.stmts = append(ctx.stmts, recvAnyStr)
-	ctx.stmts = append(ctx.stmts, result)
+	ctx.EmitSuspend(recvAnyStr)
+	ctx.Emit(result)
 	return nil
 }
 
@@ -764,7 +761,7 @@ func selectCaseChannelTypes(
 			}
 		}
 
-		chanType, exists := ctx.varTypes[chanName]
+		chanType, exists := ctx.VarType(chanName)
 		if !exists {
 			return nil, nil, nil, nil, &transpilers.TranspileError{
 				Message: fmt.Sprintf("symbol %s does not exist", chanName),
@@ -787,7 +784,7 @@ func selectCaseChannelTypes(
 		}
 
 		if assignName != "" {
-			ctx.varTypes[assignName] = elemType
+			ctx.DefineVar(assignName, elemType)
 		}
 
 		chanVars = append(chanVars, chanName)
@@ -870,17 +867,26 @@ func forEverStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
 	after := []string{gotoWrap(labelName, node.Line)}
 
+	watch := ctx.BeginVolatileReadsWatch()
+
 	blockStr, err := blockWrap(ctx, node.Body, depth+2, nil, after, labelName, node.Line)
 	if err != nil {
 		return err
 	}
 
-	ctx.stmts = append(ctx.stmts, blockStr)
+	err = ctx.EndVolatileReadsWatch(watch)
+	if err != nil {
+		return err
+	}
+
+	ctx.Emit(blockStr)
 	return nil
 }
 
 func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 	labelName := label(node.Position)
+
+	watch := ctx.BeginVolatileReadsWatch()
 
 	condNodeStr, condType, err := expr(ctx, node.Cond)
 	if err != nil {
@@ -903,6 +909,11 @@ func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		return err
 	}
 
+	err = ctx.EndVolatileReadsWatch(watch)
+	if err != nil {
+		return err
+	}
+
 	ifStmt := ifWrap(condNodeStr, loopBodyStr, emptyBody(node.Line), node.Line)
 	before := []string{ifStmt}
 	blockStr, err := blockWrap(
@@ -918,7 +929,7 @@ func forExprStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		return err
 	}
 
-	ctx.stmts = append(ctx.stmts, blockStr)
+	ctx.Emit(blockStr)
 	return nil
 }
 
@@ -935,9 +946,9 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		return err
 	}
 
-	ctx.varTypes[node.Range.Key] = "int"
+	ctx.DefineVar(node.Range.Key, "int")
 	if node.Range.Value != nil {
-		ctx.varTypes[*node.Range.Value] = elemType
+		ctx.DefineVar(*node.Range.Value, elemType)
 	}
 
 	before := []string{}
@@ -951,7 +962,14 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		gotoWrap(labelName, node.Line),
 	}
 
+	watch := ctx.BeginVolatileReadsWatch()
+
 	loopBodyStr, err := blockWrap(ctx, node.Body, depth+3, before, after, "", node.Line)
+	if err != nil {
+		return err
+	}
+
+	err = ctx.EndVolatileReadsWatch(watch)
 	if err != nil {
 		return err
 	}
@@ -990,7 +1008,7 @@ func forRangeStmt(ctx *transpileContext, node ForStmtNode, depth int) error {
 		return err
 	}
 
-	ctx.stmts = append(ctx.stmts, blockStr)
+	ctx.Emit(blockStr)
 	return nil
 }
 
@@ -1068,13 +1086,22 @@ func ident(ctx *transpileContext, node IdentNode) (string, string, error) {
 		return "nil", "nil", nil
 	}
 
-	varType, exists := ctx.varTypes[node.Name]
+	varType, exists := ctx.VarType(node.Name)
 	if !exists {
 		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Name),
 			Node:    &node,
 		}
 	}
+
+	if ctx.IsInvalidatedVolatile(node.Name) {
+		return "", "", &transpilers.TranspileError{
+			Message: fmt.Sprintf("cannot hold %s across await point", node.Name),
+			Node:    &node,
+		}
+	}
+
+	ctx.RecordVolatileRead(node.Name, &node)
 
 	return getVar(node.Name, varType), varType, nil
 }
@@ -1200,7 +1227,12 @@ func callExprMaybeTuple(
 	ctx *transpileContext,
 	node CallExprNode,
 ) ([]string, []string, error) {
-	pkgMeta, ok := ctx.imports[node.Package]
+	calleeType, _ := ctx.VarType(node.Fun)
+	if node.Package == "" && calleeType == "ds.WriteRespFuncRef" {
+		return callExprWriteResp(ctx, node)
+	}
+
+	pkgMeta, ok := ctx.packageMeta(node.Package)
 	if !ok {
 		return nil, nil, &transpilers.TranspileError{
 			Message: "package not found",
@@ -1309,10 +1341,7 @@ func callExprProgram(
 	}
 
 	spawnIdVar := retVar(node.Position, 0)
-	ctx.stmts = append(
-		ctx.stmts,
-		funcCallProgram(funcName, entries, spawnIdVar, node.Line),
-	)
+	ctx.EmitSuspend(funcCallProgram(funcName, entries, spawnIdVar, node.Line))
 
 	var retEntries []string
 	var getVarExprs []string
@@ -1324,11 +1353,37 @@ func callExprProgram(
 		getVarExprs = append(getVarExprs, getVar(retVarName, retType))
 	}
 
-	ctx.stmts = append(
-		ctx.stmts, joinWrap(spawnIdVar, retEntries, node.Line),
-	)
+	ctx.Emit(joinWrap(spawnIdVar, retEntries, node.Line))
 
 	return getVarExprs, retTypes, nil
+}
+
+func callExprWriteResp(
+	ctx *transpileContext,
+	node CallExprNode,
+) ([]string, []string, error) {
+	if ctx.IsInvalidatedVolatile(node.Fun) {
+		return nil, nil, &transpilers.TranspileError{
+			Message: fmt.Sprintf("cannot hold %s across await point", node.Fun),
+			Node:    &node,
+		}
+	}
+
+	ctx.RecordVolatileRead(node.Fun, &node)
+
+	args, err := argsListPure(
+		ctx, node.Args, []string{"int", "[]byte"}, node.Fun, node,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	call := fmt.Sprintf(
+		"%s(%s, %s)", getVar(node.Fun, "ds.WriteRespFuncRef"), args[0], args[1],
+	)
+	ctx.Emit(syncWrap(call, node.Line))
+
+	return nil, nil, nil
 }
 
 func callExprBlock(
@@ -1346,7 +1401,7 @@ func callExprBlock(
 	}
 
 	allArgs := append([]string{fmt.Sprintf("%d", node.Line)}, args...)
-	ctx.stmts = append(ctx.stmts, funcCallBlock(node.Package, funcName, allArgs))
+	ctx.EmitSuspend(funcCallBlock(node.Package, funcName, allArgs))
 
 	if len(retVarNames) == 0 {
 		return []string{}, []string{}, nil
@@ -1374,7 +1429,7 @@ func callExprImpure(
 		return nil, nil, err
 	}
 
-	ctx.stmts = append(ctx.stmts, funcCallImpure(
+	ctx.EmitSuspend(funcCallImpure(
 		node.Package, funcName, args, retVarNames, node.Line,
 	))
 
@@ -1405,7 +1460,7 @@ func callExprPure(
 	callStr := funcCallPure(node.Package, funcName, args)
 
 	if len(retTypes) == 0 {
-		ctx.stmts = append(ctx.stmts, callStr)
+		ctx.Emit(callStr)
 		return []string{}, []string{}, nil
 	}
 
@@ -1526,7 +1581,7 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	call := node.Call
 	funcName := trimSpecSuffix(call.Fun)
 
-	pkgMeta, ok := ctx.imports[call.Package]
+	pkgMeta, ok := ctx.packageMeta(call.Package)
 	if !ok {
 		return &transpilers.TranspileError{
 			Message: "package not found",
@@ -1560,10 +1615,7 @@ func goStmt(ctx *transpileContext, node GoStmtNode) error {
 	}
 
 	tempVar := retVar(node.Line, 0)
-	ctx.stmts = append(
-		ctx.stmts,
-		funcCallProgram(funcName, entries, tempVar, node.Line),
-	)
+	ctx.EmitSuspend(funcCallProgram(funcName, entries, tempVar, node.Line))
 
 	return nil
 }
@@ -1577,13 +1629,13 @@ func chanExpr(ctx *transpileContext, node ChanExprNode) (string, string, error) 
 	}
 
 	chanType := fmt.Sprintf("ds.ChanRef[%s]", elemType)
-	ctx.stmts = append(ctx.stmts, chanCreateWrap(retVarName, node.Line))
+	ctx.EmitSuspend(chanCreateWrap(retVarName, node.Line))
 
 	return getVar(retVarName, chanType), chanType, nil
 }
 
 func chanRecvExpr(ctx *transpileContext, node ChanRecvNode) (string, string, error) {
-	chanType, exists := ctx.varTypes[node.Chan]
+	chanType, exists := ctx.VarType(node.Chan)
 	if !exists {
 		return "", "", &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Chan),
@@ -1607,8 +1659,7 @@ func chanRecvExpr(ctx *transpileContext, node ChanRecvNode) (string, string, err
 
 	retVarName := retVar(node.Position, 0)
 
-	ctx.stmts = append(
-		ctx.stmts,
+	ctx.EmitSuspend(
 		recvWrap(node.Chan, chanType, elemType, retVarName, node.Line),
 	)
 
@@ -1616,7 +1667,7 @@ func chanRecvExpr(ctx *transpileContext, node ChanRecvNode) (string, string, err
 }
 
 func sendStmt(ctx *transpileContext, node SendStmtNode) error {
-	chanType, exists := ctx.varTypes[node.Chan]
+	chanType, exists := ctx.VarType(node.Chan)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Chan),
@@ -1654,12 +1705,12 @@ func sendStmt(ctx *transpileContext, node SendStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, sendWrap(node.Chan, chanType, valueStr, node.Line))
+	ctx.EmitSuspend(sendWrap(node.Chan, chanType, valueStr, node.Line))
 	return nil
 }
 
 func addTaskGroupStmt(ctx *transpileContext, node AddTaskGroupStmtNode) error {
-	varType, exists := ctx.varTypes[node.Group]
+	varType, exists := ctx.VarType(node.Group)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Group),
@@ -1688,12 +1739,12 @@ func addTaskGroupStmt(ctx *transpileContext, node AddTaskGroupStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, waitGroupAddWrap(node.Group, valueStr, node.Line))
+	ctx.EmitSuspend(waitGroupAddWrap(node.Group, valueStr, node.Line))
 	return nil
 }
 
 func doneTaskGroupStmt(ctx *transpileContext, node DoneTaskGroupStmtNode) error {
-	varType, exists := ctx.varTypes[node.Group]
+	varType, exists := ctx.VarType(node.Group)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Group),
@@ -1710,12 +1761,12 @@ func doneTaskGroupStmt(ctx *transpileContext, node DoneTaskGroupStmtNode) error 
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, doneWrap(node.Group, node.Line))
+	ctx.EmitSuspend(doneWrap(node.Group, node.Line))
 	return nil
 }
 
 func waitTaskGroupStmt(ctx *transpileContext, node WaitTaskGroupStmtNode) error {
-	varType, exists := ctx.varTypes[node.Group]
+	varType, exists := ctx.VarType(node.Group)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Group),
@@ -1732,12 +1783,12 @@ func waitTaskGroupStmt(ctx *transpileContext, node WaitTaskGroupStmtNode) error 
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, waitWrap(node.Group, node.Line))
+	ctx.EmitSuspend(waitWrap(node.Group, node.Line))
 	return nil
 }
 
 func lockStmt(ctx *transpileContext, node LockStmtNode) error {
-	varType, exists := ctx.varTypes[node.Ident]
+	varType, exists := ctx.VarType(node.Ident)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Ident),
@@ -1754,12 +1805,12 @@ func lockStmt(ctx *transpileContext, node LockStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, acquireWrap(node.Ident, node.Line))
+	ctx.EmitSuspend(acquireWrap(node.Ident, node.Line))
 	return nil
 }
 
 func unlockStmt(ctx *transpileContext, node UnlockStmtNode) error {
-	varType, exists := ctx.varTypes[node.Ident]
+	varType, exists := ctx.VarType(node.Ident)
 	if !exists {
 		return &transpilers.TranspileError{
 			Message: fmt.Sprintf("symbol %s does not exist", node.Ident),
@@ -1776,7 +1827,7 @@ func unlockStmt(ctx *transpileContext, node UnlockStmtNode) error {
 		}
 	}
 
-	ctx.stmts = append(ctx.stmts, releaseWrap(node.Ident, node.Line))
+	ctx.EmitSuspend(releaseWrap(node.Ident, node.Line))
 	return nil
 }
 

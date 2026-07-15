@@ -202,6 +202,27 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
       data = await http_listen("POST", "/numbers")
   ```
 
+- **http_listen_excl**: like `http_listen` but exactly one flow serves the request and can reply to it, `body` returns the request body and `writer` returns a write function
+
+  ```python
+  from deepslate import flow, http_listen_excl, body, writer
+  from deepslate import HttpListenExclHandle, DSError
+
+  @flow
+  async def echo():
+      handle: HttpListenExclHandle | DSError
+
+      while True:
+          handle = await http_listen_excl("POST", "/echo")
+          if not isinstance(handle, HttpListenExclHandle):
+              return handle
+
+          w = writer(handle)
+          data = body(handle)
+
+          w(201, data)
+  ```
+
 - **http_request**: make a durable outbound HTTP call
 
   ```python

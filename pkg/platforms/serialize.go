@@ -47,6 +47,7 @@ type EventNotifyUnion struct {
 
 type PlatformNotificationUnion struct {
 	AckID   uint64            `msgpack:"ack_id,omitempty"`
+	WriteID uint64            `msgpack:"write_id,omitempty"`
 	ID      uint              `msgpack:"id,omitempty"`
 	PC      int               `msgpack:"pc,omitempty"`
 	Line    int               `msgpack:"line,omitempty"`
@@ -109,8 +110,9 @@ func interContext(ctx Context) (NormContext, error) {
 
 func uninterContext(nctx NormContext) Context {
 	ctx := Context{
-		Vars:    make(map[string]any),
-		VarsSer: make(map[string][]byte),
+		Vars:         make(map[string]any),
+		VarsSer:      make(map[string][]byte),
+		VarsVolatile: make(map[string]any),
 	}
 
 	for name, value := range nctx.Ints {
@@ -156,6 +158,12 @@ func interEvents(events []Event) []EventUnion {
 		case HttpListenEvent:
 			result[i] = EventUnion{
 				Type:   "HttpListenEvent",
+				Method: e.Method,
+				Url:    e.Url,
+			}
+		case HttpListenExclEvent:
+			result[i] = EventUnion{
+				Type:   "HttpListenExclEvent",
 				Method: e.Method,
 				Url:    e.Url,
 			}
@@ -259,6 +267,11 @@ func uninterEvents(unions []EventUnion) []Event {
 				Method: u.Method,
 				Url:    u.Url,
 			}
+		case "HttpListenExclEvent":
+			result[i] = HttpListenExclEvent{
+				Method: u.Method,
+				Url:    u.Url,
+			}
 		case "TimerEvent":
 			result[i] = TimerEvent{
 				Id:     u.Id,
@@ -312,6 +325,15 @@ func interEventNotify(notify EventNotify) (*EventNotifyUnion, error) {
 	case HttpListenEventNotify:
 		return &EventNotifyUnion{
 			Type:     "HttpListenEventNotify",
+			Targ:     n.Targ,
+			Idx:      n.Idx,
+			Url:      n.Url,
+			Response: n.Response,
+			Err:      n.Err,
+		}, nil
+	case HttpListenExclEventNotify:
+		return &EventNotifyUnion{
+			Type:     "HttpListenExclEventNotify",
 			Targ:     n.Targ,
 			Idx:      n.Idx,
 			Url:      n.Url,
@@ -420,6 +442,14 @@ func uninterEventNotify(u *EventNotifyUnion) (EventNotify, error) {
 			Response: u.Response,
 			Err:      u.Err,
 		}, nil
+	case "HttpListenExclEventNotify":
+		return HttpListenExclEventNotify{
+			Targ:     u.Targ,
+			Idx:      u.Idx,
+			Url:      u.Url,
+			Response: u.Response,
+			Err:      u.Err,
+		}, nil
 	case "TimerEventNotify":
 		return TimerEventNotify{
 			Targ: u.Targ,
@@ -507,6 +537,7 @@ func uninterEventNotify(u *EventNotifyUnion) (EventNotify, error) {
 
 func interNotification(
 	ackID uint64,
+	writeID uint64,
 	notification PlatformNotification,
 ) (PlatformNotificationUnion, error) {
 	ctxBytes, err := SerCtx(notification.Ctx)
@@ -521,6 +552,7 @@ func interNotification(
 
 	return PlatformNotificationUnion{
 		AckID:   ackID,
+		WriteID: writeID,
 		ID:      notification.ID,
 		PC:      notification.PC,
 		Line:    notification.Line,
@@ -732,8 +764,12 @@ func DeserEventsJSON(eventsSer []byte) ([]Event, error) {
 	return events, nil
 }
 
-func SerNotification(ackID uint64, notification PlatformNotification) ([]byte, error) {
-	u, err := interNotification(ackID, notification)
+func SerNotification(
+	ackID uint64,
+	writeID uint64,
+	notification PlatformNotification,
+) ([]byte, error) {
+	u, err := interNotification(ackID, writeID, notification)
 	if err != nil {
 		return nil, err
 	}

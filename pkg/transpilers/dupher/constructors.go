@@ -42,6 +42,10 @@ func mapLitPrefix(keyType, valType string) string {
 	return fmt.Sprintf("map[%s]%s{", keyType, valType)
 }
 
+func isVolatile(typ string) bool {
+	return typ == "ds.WriteRespFuncRef"
+}
+
 func binaryOp(left, op, right string) string {
 	return fmt.Sprintf("((%s) %s (%s))", left, op, right)
 }
@@ -81,7 +85,7 @@ func retFunc(varNames []string, retTypes []string) string {
 	for i, varName := range varNames {
 		paramName := fmt.Sprintf("value%d", i)
 		params = append(params, fmt.Sprintf("%s %s", paramName, retTypes[i]))
-		setVars = append(setVars, setVar(varName, paramName))
+		setVars = append(setVars, setVarMaybeVolatile(varName, paramName, retTypes[i]))
 	}
 
 	return fmt.Sprintf(
@@ -237,11 +241,27 @@ func getVar(name string, typ string) string {
 		return fmt.Sprintf("ds.GetError(ctx, \"%s\")", name)
 	}
 
+	if isVolatile(typ) {
+		return fmt.Sprintf("ds.GetVolatileVar[%s](ctx, \"%s\")", typ, name)
+	}
+
 	return fmt.Sprintf("ds.GetVar[%s](ctx, \"%s\")", typ, name)
 }
 
 func setVar(name string, value string) string {
 	return fmt.Sprintf("ctx.SetVar(\"%s\", (%s))", name, value)
+}
+
+func setVolatileVar(name string, value string) string {
+	return fmt.Sprintf("ctx.SetVolatileVar(\"%s\", (%s))", name, value)
+}
+
+func setVarMaybeVolatile(name string, value string, varType string) string {
+	if isVolatile(varType) {
+		return setVolatileVar(name, value)
+	}
+
+	return setVar(name, value)
 }
 
 func emptyBody(line int) string {

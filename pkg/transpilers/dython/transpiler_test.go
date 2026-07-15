@@ -105,6 +105,30 @@ def effect_functions() -> ds.ProgramBlock:
 `,
 		},
 		{
+			name: "http listen excl write response",
+			input: `async def echo_excl() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    if not isinstance(handle, HttpListenExclHandle):
+        return
+    w = writer(handle)
+    data = body(handle)
+    w(201, data)
+`,
+			want: `from deepslate import blocks as ds
+def echo_excl() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("handle", (None))),
+        http_listen_excl.impl(3, lambda ctx: "POST", lambda ctx: "/echo", lambda ctx, value: (ctx.set_volatile_var("__temp_20_0__", (value)))),
+        ds.sync(3, lambda ctx: ctx.set_volatile_var("handle", (ctx.get_volatile_var("__temp_20_0__")))),
+        ds.if_(4, lambda ctx: (not isinstance(ctx.get_volatile_var("handle"), HttpListenExclHandle)), ds.body(35,
+            ds.ret(5, lambda ctx: None)), ds.body(4, ds.pass_(4))),
+        ds.sync(6, lambda ctx: ctx.set_volatile_var("w", (writer(ctx.get_volatile_var("handle"))))),
+        ds.sync(7, lambda ctx: ctx.set_var("data", (body(ctx.get_volatile_var("handle"))))),
+        ds.sync(8, lambda ctx: ctx.get_volatile_var("w")(201, ctx.get_var("data", bytes)))), <input>, "echo_excl")
+`,
+		},
+		{
 			name: "json marshal and unmarshal",
 			input: `async def json_operations() -> None:
     data: list[int] = [1, 2, 3]
@@ -834,6 +858,51 @@ func TestTranspileErrors(t *testing.T) {
     sleep(1.0)
 `,
 			expectedError: "sleep requires await",
+		},
+		{
+			name: "write resp func ref held across await",
+			input: `async def test() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    w = writer(handle)
+    await sleep(1.0)
+    w(200, b"late")
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "http listen handle held across await",
+			input: `async def test() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    await sleep(1.0)
+    data = body(handle)
+    _ = data
+`,
+			expectedError: "cannot hold handle across await point",
+		},
+		{
+			name: "write resp func ref held across await in loop",
+			input: `async def test() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    w = writer(handle)
+
+    while True:
+        w(200, b"loop")
+        await sleep(1.0)
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "write resp func ref await not supported",
+			input: `async def test() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    w = writer(handle)
+    await w(200, b"x")
+`,
+			expectedError: "await not supported for w",
 		},
 		{
 			name: "program call requires await",

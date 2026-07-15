@@ -139,6 +139,7 @@ extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, in
 extern int DSPlatformGetVar(uint64_t platformHandle, char* name, char* varName, char** resultOut, int* resultLen, char** errOut);
 extern int DSPlatformGetTrace(uint64_t platformHandle, char* name, char** resultOut, int* resultLen, char** errOut);
 extern int DSListenRecv(uint64_t listenHandleID, char** resultOut, int* resultLen, char** errOut);
+extern int DSListenWrite(uint64_t writeID, int status, char* dataBytes, int dataLen, char** errOut);
 extern int DSListenAck(uint64_t ackID, uint64_t* txnID, char* errMsg, char** errOut);
 extern void DSCloseHandle(uint64_t handle);
 

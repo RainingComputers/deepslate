@@ -2,15 +2,18 @@ from typing import Any, Callable
 from datetime import timedelta
 import msgspec
 
+from deepslate import libdpsl
 from deepslate.constants import _STUB_MSG
 
 from deepslate.blocks import (
     AwaitBlock,
     SyncBlock,
+    HttpListenExclHandle,
+    WriteRespFuncRef,
     await_block,
     sync,
 )
-from deepslate.imports import block
+from deepslate.imports import block, pure
 from deepslate.errors import DSError
 from deepslate.types import (
     Context,
@@ -18,8 +21,10 @@ from deepslate.types import (
     EventNotify,
     HttpRequestEvent,
     HttpListenEvent,
+    HttpListenExclEvent,
     TimerEvent,
     HttpListenEventNotify,
+    HttpListenExclEventNotify,
     TimerEventNotify,
 )
 
@@ -59,6 +64,53 @@ def http_listen(
     url: str,
 ) -> bytes | DSError:
     raise NotImplementedError(_STUB_MSG)
+
+
+def http_listen_excl_impl(
+    line: int,
+    method: Callable[[Context], str],
+    url: Callable[[Context], str],
+    ret_fn: Callable[[Context, HttpListenExclHandle | DSError], None],
+) -> AwaitBlock:
+    def start(ctx: Context) -> Event | DSError:
+        return HttpListenExclEvent(
+            method=method(ctx),
+            url=url(ctx),
+        )
+
+    def trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, HttpListenExclEventNotify):
+            return DSError("invalid event notify type for HttpListenExclEvent")
+
+        if notify.err is not None:
+            ret_fn(ctx, DSError(notify.err))
+            return None
+
+        def write(status: int, data: bytes) -> None:
+            libdpsl.listen_write(notify.write_id, status, data)
+
+        ret_fn(ctx, HttpListenExclHandle(body=notify.response, write=write))
+        return None
+
+    return await_block(line, start, trigger)
+
+
+@block(http_listen_excl_impl)
+def http_listen_excl(
+    method: str,
+    url: str,
+) -> HttpListenExclHandle | DSError:
+    raise NotImplementedError(_STUB_MSG)
+
+
+@pure
+def body(handle: HttpListenExclHandle) -> bytes:
+    return handle.body
+
+
+@pure
+def writer(handle: HttpListenExclHandle) -> WriteRespFuncRef:
+    return handle.write
 
 
 def http_request_impl(

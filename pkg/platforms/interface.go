@@ -10,8 +10,9 @@ import (
 )
 
 type Context struct {
-	VarsSer map[string][]byte `msgpack:"varsser,omitempty"`
-	Vars    map[string]any    `msgpack:"vars,omitempty"`
+	VarsSer      map[string][]byte `msgpack:"varsser,omitempty"`
+	Vars         map[string]any    `msgpack:"vars,omitempty"`
+	VarsVolatile map[string]any    `msgpack:"-"`
 }
 
 func (c Context) GenKey() string {
@@ -24,6 +25,19 @@ func (c Context) MillisNow() int64 {
 
 func (c Context) SetVar(name string, value any) {
 	c.Vars[name] = value
+}
+
+func (c Context) SetVolatileVar(name string, value any) {
+	c.VarsVolatile[name] = value
+}
+
+func GetVolatileVar[T any](c Context, name string) T {
+	value, ok := c.VarsVolatile[name]
+	if !ok {
+		panic((&PlatformVarDoesNotExistError{VarName: name}).Error())
+	}
+
+	return value.(T)
 }
 
 func GetVarNoPanic(c Context, name string) (any, error) {
@@ -92,6 +106,11 @@ type HttpListenEvent struct {
 	Url    string `json:"url"`
 }
 
+type HttpListenExclEvent struct {
+	Method string `json:"method"`
+	Url    string `json:"url"`
+}
+
 type TimerEvent struct {
 	Id     string `json:"id"`
 	Expire uint64 `json:"expire"`
@@ -155,11 +174,12 @@ type JoinEvent struct {
 	Id string `json:"id"`
 }
 
-func (e HttpRequestEvent) Key() string { return e.Url }
-func (e HttpListenEvent) Key() string  { return e.Url }
-func (e TimerEvent) Key() string       { return e.Id }
-func (e CheckpointEvent) Key() string  { return e.Id }
-func (e SpawnEvent) Key() string       { return e.Id }
+func (e HttpRequestEvent) Key() string    { return e.Url }
+func (e HttpListenEvent) Key() string     { return e.Url }
+func (e HttpListenExclEvent) Key() string { return e.Url }
+func (e TimerEvent) Key() string          { return e.Id }
+func (e CheckpointEvent) Key() string     { return e.Id }
+func (e SpawnEvent) Key() string          { return e.Id }
 
 func (e ChannelCreateEvent) Key() string   { return e.Id }
 func (e ChannelSendEvent) Key() string     { return e.Id }
@@ -185,6 +205,14 @@ type HttpListenEventNotify struct {
 	Url      string
 	Response []byte
 	Err      string
+}
+type HttpListenExclEventNotify struct {
+	Targ     uint
+	Idx      uint
+	Url      string
+	Response []byte
+	Err      string
+	Write    func(status int, data []byte)
 }
 type TimerEventNotify struct {
 	Targ uint
@@ -274,6 +302,7 @@ type JoinEventNotify struct {
 }
 
 func (e HttpListenEventNotify) Target() uint      { return e.Targ }
+func (e HttpListenExclEventNotify) Target() uint  { return e.Targ }
 func (e TimerEventNotify) Target() uint           { return e.Targ }
 func (e CheckpointEventNotify) Target() uint      { return e.Targ }
 func (e SpawnEventNotify) Target() uint           { return e.Targ }
@@ -289,6 +318,7 @@ func (e MutexAcquireEventNotify) Target() uint    { return e.Targ }
 func (e MutexReleaseEventNotify) Target() uint    { return e.Targ }
 func (e JoinEventNotify) Target() uint            { return e.Targ }
 func (e HttpListenEventNotify) Index() uint       { return e.Idx }
+func (e HttpListenExclEventNotify) Index() uint   { return e.Idx }
 func (e TimerEventNotify) Index() uint            { return e.Idx }
 func (e CheckpointEventNotify) Index() uint       { return e.Idx }
 func (e SpawnEventNotify) Index() uint            { return e.Idx }
@@ -304,6 +334,7 @@ func (e MutexAcquireEventNotify) Index() uint     { return e.Idx }
 func (e MutexReleaseEventNotify) Index() uint     { return e.Idx }
 func (e JoinEventNotify) Index() uint             { return e.Idx }
 func (e HttpListenEventNotify) Key() string       { return e.Url }
+func (e HttpListenExclEventNotify) Key() string   { return e.Url }
 func (e TimerEventNotify) Key() string            { return e.Id }
 func (e CheckpointEventNotify) Key() string       { return e.Id }
 func (e SpawnEventNotify) Key() string            { return e.Id }

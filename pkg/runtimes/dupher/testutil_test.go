@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/gob"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -69,6 +70,7 @@ type httpRequest struct {
 	path       string
 	body       string
 	wantStatus int
+	wantBody   string
 }
 
 type testCase interface {
@@ -229,6 +231,21 @@ func runWorkerTest(
 					stepIdx,
 					resp.StatusCode,
 					step.request.wantStatus,
+				)
+			}
+
+			respBody, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatalf("step %d failed to read response %v", stepIdx, err)
+			}
+
+			if step.request.wantBody != "" &&
+				string(respBody) != step.request.wantBody {
+				t.Errorf(
+					"step %d response body mismatch got %s want %s",
+					stepIdx,
+					respBody,
+					step.request.wantBody,
 				)
 			}
 

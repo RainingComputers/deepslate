@@ -112,7 +112,11 @@ func SpawnWorkers(
 	spawnFn := func(
 		name string, program string, flowargs map[string]any,
 	) (uint, bool, error) {
-		ctx := platforms.Context{Vars: flowargs, VarsSer: make(map[string][]byte)}
+		ctx := platforms.Context{
+			Vars:         flowargs,
+			VarsSer:      make(map[string][]byte),
+			VarsVolatile: make(map[string]any),
+		}
 		return spawn(name, program, ctx, platform, programs, sources, nil)
 	}
 
