@@ -687,7 +687,6 @@ func serveRequestExcl(
 				Idx:      m.index,
 				Url:      url,
 				Response: response,
-				Err:      "",
 				Write:    write,
 			}
 		},

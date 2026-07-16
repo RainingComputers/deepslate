@@ -23,8 +23,7 @@ func CounterSpec() {
 	var oddCount int = 0
 
 	for {
-		requestData, err := prelude.HttpListen("POST", "/numbers")
-		_ = err
+		requestData := prelude.HttpListen("POST", "/numbers")
 
 		numbers, err := prelude.JsonUnmarshal[[]int](requestData)
 		_ = err
@@ -104,8 +103,7 @@ func EchoExclSpec() {
 	var count int = 0
 
 	for {
-		data, w, err := prelude.HttpListenExcl("POST", "/echo_excl")
-		_ = err
+		data, w := prelude.HttpListenExcl("POST", "/echo_excl")
 
 		count = count + 1
 
@@ -395,8 +393,7 @@ func ImpureVoidTestSpec() {
 import "github.com/RainingComputers/deepslate/prelude"
 
 func ChildFlowSpec() {
-	requestData, err := prelude.HttpListen("POST", "/child")
-	_ = err
+	requestData := prelude.HttpListen("POST", "/child")
 	_ = requestData
 }
 `,
@@ -438,8 +435,7 @@ import (
 )
 
 func ChildWgFlowASpec(wg sync.WaitGroup) {
-	requestData, err := prelude.HttpListen("POST", "/child_wg_a")
-	_ = err
+	requestData := prelude.HttpListen("POST", "/child_wg_a")
 	_ = requestData
 	wg.Done()
 }
@@ -452,8 +448,7 @@ import (
 )
 
 func ChildWgFlowBSpec(wg sync.WaitGroup) {
-	requestData, err := prelude.HttpListen("POST", "/child_wg_b")
-	_ = err
+	requestData := prelude.HttpListen("POST", "/child_wg_b")
 	_ = requestData
 	wg.Done()
 }
@@ -517,8 +512,7 @@ import (
 func ChildChanFlowSpec(ch chan int, wg sync.WaitGroup) {
 	value := (<-ch)
 	route := FormatRoute(value)
-	requestData, err := prelude.HttpListen("GET", route)
-	_ = err
+	requestData := prelude.HttpListen("GET", route)
 	_ = requestData
 	wg.Done()
 }
@@ -575,8 +569,7 @@ import (
 
 func ChildMutexFlowSpec(mu sync.Mutex, ch chan int) {
 	mu.Lock()
-	requestData, err := prelude.HttpListen("POST", "/mutex_child")
-	_ = err
+	requestData := prelude.HttpListen("POST", "/mutex_child")
 	_ = requestData
 	ch <- 1
 	mu.Unlock()

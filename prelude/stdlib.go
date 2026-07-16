@@ -12,7 +12,7 @@ import (
 type Context = platforms.Context
 
 //deepslate:block HttpListenImpl
-func HttpListen(method, url string) ([]byte, error) {
+func HttpListen(method, url string) []byte {
 	panic("this is a stub function only to be used in .ds.go files")
 }
 
@@ -20,7 +20,7 @@ func HttpListenImpl(
 	line int,
 	method func(Context) string,
 	url func(Context) string,
-	ret func(Context, []byte, *string),
+	ret func(Context, []byte),
 ) runtime.AwaitBlock {
 	return runtime.Await(
 		line,
@@ -38,21 +38,14 @@ func HttpListenImpl(
 				)
 			}
 
-			if httpNotify.Err != "" {
-				ret(ctx, nil, &httpNotify.Err)
-				return nil
-			}
-
-			ret(ctx, httpNotify.Response, nil)
+			ret(ctx, httpNotify.Response)
 			return nil
 		},
 	)
 }
 
 //deepslate:block HttpListenExclImpl
-func HttpListenExcl(
-	method, url string,
-) ([]byte, runtime.WriteRespFuncRef, error) {
+func HttpListenExcl(method, url string) ([]byte, runtime.WriteRespFuncRef) {
 	panic("this is a stub function only to be used in .ds.go files")
 }
 
@@ -60,7 +53,7 @@ func HttpListenExclImpl(
 	line int,
 	method func(Context) string,
 	url func(Context) string,
-	ret func(Context, []byte, runtime.WriteRespFuncRef, *string),
+	ret func(Context, []byte, runtime.WriteRespFuncRef),
 ) runtime.AwaitBlock {
 	return runtime.Await(
 		line,
@@ -78,12 +71,7 @@ func HttpListenExclImpl(
 				)
 			}
 
-			if httpNotify.Err != "" {
-				ret(ctx, nil, httpNotify.Write, &httpNotify.Err)
-				return nil
-			}
-
-			ret(ctx, httpNotify.Response, httpNotify.Write, nil)
+			ret(ctx, httpNotify.Response, httpNotify.Write)
 			return nil
 		},
 	)

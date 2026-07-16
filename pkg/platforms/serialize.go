@@ -338,7 +338,6 @@ func interEventNotify(notify EventNotify) (*EventNotifyUnion, error) {
 			Idx:      n.Idx,
 			Url:      n.Url,
 			Response: n.Response,
-			Err:      n.Err,
 		}, nil
 	case TimerEventNotify:
 		return &EventNotifyUnion{
@@ -448,7 +447,6 @@ func uninterEventNotify(u *EventNotifyUnion) (EventNotify, error) {
 			Idx:      u.Idx,
 			Url:      u.Url,
 			Response: u.Response,
-			Err:      u.Err,
 		}, nil
 	case "TimerEventNotify":
 		return TimerEventNotify{

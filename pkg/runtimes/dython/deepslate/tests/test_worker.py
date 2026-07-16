@@ -21,20 +21,18 @@ from deepslate.tests.test_utils import (
             flow_name="counter",
             source={
                 "counter.py": """\
-from deepslate import flow, http_listen, json_unmarshal, DSError
+from deepslate import flow, http_listen, json_unmarshal
 
 
 @flow
 async def counter():
     even_count: int = 0
     odd_count: int = 0
-    request_data: bytes | DSError
+    request_data: bytes
     numbers: list[int]
 
     while True:
         request_data = await http_listen("POST", "/numbers")
-        if not isinstance(request_data, bytes):
-            return request_data
 
         numbers = await json_unmarshal[list[int]](request_data)
 
@@ -296,12 +294,10 @@ from deepslate import HttpListenExclHandle
 
 @flow
 async def double_write_excl():
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
 
     while True:
         handle = await http_listen_excl("POST", "/double_write_excl")
-        if not isinstance(handle, HttpListenExclHandle):
-            return handle
 
         w = writer(handle)
 
@@ -329,18 +325,16 @@ async def double_write_excl():
             source={
                 "echo_excl.py": """\
 from deepslate import flow, http_listen_excl, body, writer
-from deepslate import HttpListenExclHandle, DSError
+from deepslate import HttpListenExclHandle
 
 
 @flow
 async def echo_excl():
     count: int = 0
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
 
     while True:
         handle = await http_listen_excl("POST", "/echo_excl")
-        if not isinstance(handle, HttpListenExclHandle):
-            return handle
 
         count = count + 1
 
@@ -386,10 +380,8 @@ from deepslate import flow, http_listen, DSError
 
 @flow
 async def child_flow():
-    request_data: bytes | DSError
+    request_data: bytes
     request_data = await http_listen("POST", "/child")
-    if not isinstance(request_data, bytes):
-        return request_data
 """,
                 "parent_flow.py": """\
 from deepslate import dpslio
@@ -427,10 +419,8 @@ from deepslate import flow, http_listen, DSError
 
 @flow
 async def child_wg_flow_a(wg: dpslio.WaitGroup):
-    request_data: bytes | DSError
+    request_data: bytes
     request_data = await http_listen("POST", "/child_wg_a")
-    if not isinstance(request_data, bytes):
-        return request_data
     await wg.done()
 """,
                 "child_wg_flow_b.py": """\
@@ -440,10 +430,8 @@ from deepslate import flow, http_listen, DSError
 
 @flow
 async def child_wg_flow_b(wg: dpslio.WaitGroup):
-    request_data: bytes | DSError
+    request_data: bytes
     request_data = await http_listen("POST", "/child_wg_b")
-    if not isinstance(request_data, bytes):
-        return request_data
     await wg.done()
 """,
                 "wg_parent_flow.py": """\
@@ -513,10 +501,8 @@ from .helpers import format_route
 async def child_chan_flow(ch: dpslio.Queue[int], wg: dpslio.WaitGroup):
     value: int = await ch.get()
     route: str = await format_route(value)
-    request_data: bytes | DSError
+    request_data: bytes
     request_data = await http_listen("GET", route)
-    if not isinstance(request_data, bytes):
-        return request_data
     await wg.done()
 """,
                 "chan_parent_flow.py": """\
@@ -659,10 +645,8 @@ from deepslate import flow, http_listen, DSError
 @flow
 async def child_mutex_flow(mu: dpslio.Lock, ch: dpslio.Queue[int]):
     await mu.acquire()
-    request_data: bytes | DSError
+    request_data: bytes
     request_data = await http_listen("POST", "/mutex_child")
-    if not isinstance(request_data, bytes):
-        return request_data
     await ch.put(1)
     await mu.release()
 """,

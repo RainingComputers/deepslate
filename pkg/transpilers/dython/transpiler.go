@@ -392,15 +392,14 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 		}
 	}
 
-	entryVolatiles := ctx.SnapshotVolatiles()
+	branch := ctx.BeginBranchVolatiles()
 
 	yesBodyStr, err := block(ctx, node.Then, depth+1)
 	if err != nil {
 		return err
 	}
 
-	thenVolatiles := ctx.SnapshotVolatiles()
-	ctx.RestoreVolatiles(entryVolatiles)
+	ctx.NextBranchVolatiles(branch)
 
 	var noBodyStr string
 	if node.Else == nil {
@@ -412,7 +411,8 @@ func ifStmt(ctx *transpileContext, node IfStmtNode, depth int) error {
 		}
 	}
 
-	ctx.MergeVolatiles(thenVolatiles)
+	ctx.NextBranchVolatiles(branch)
+	ctx.EndBranchVolatiles(branch)
 
 	ctx.Emit(ifWrap(condNodeStr, yesBodyStr, noBodyStr, node.Line))
 	return nil
@@ -438,6 +438,8 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 		}
 	}
 
+	branch := ctx.BeginBranchVolatiles()
+
 	var defaultNodeStr string
 	if defaultNode != nil {
 		defaultNodeStr, err = block(ctx, *defaultNode, depth+len(caseNodes))
@@ -447,6 +449,8 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 	} else {
 		defaultNodeStr = emptyBody(node.Line)
 	}
+
+	ctx.NextBranchVolatiles(branch)
 
 	result := ""
 
@@ -484,6 +488,8 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 			return err
 		}
 
+		ctx.NextBranchVolatiles(branch)
+
 		var noBodyStr string
 		if i == len(caseNodes)-1 {
 			noBodyStr = defaultNodeStr
@@ -495,6 +501,8 @@ func matchStmt(ctx *transpileContext, node MatchStmtNode, depth int) error {
 
 		result = ifWrap(condStr, yesBodyStr, noBodyStr, caseNode.Line)
 	}
+
+	ctx.EndBranchVolatiles(branch)
 
 	ctx.Emit(result)
 	return nil
@@ -527,6 +535,10 @@ func selectStmt(ctx *transpileContext, node SelectStmtNode, depth int) error {
 		chanVars, chanTypes, dataVar, idxVar, defaultNode != nil, node.Line,
 	)
 
+	ctx.MarkSuspend()
+
+	branch := ctx.BeginBranchVolatiles()
+
 	var defaultNodeStr string
 	if defaultNode != nil {
 		defaultNodeStr, err = block(ctx, *defaultNode, depth+len(caseNodes))
@@ -537,15 +549,19 @@ func selectStmt(ctx *transpileContext, node SelectStmtNode, depth int) error {
 		defaultNodeStr = emptyBody(node.Line)
 	}
 
+	ctx.NextBranchVolatiles(branch)
+
 	result, err := selectIfChain(
 		ctx, caseNodes, elemTypes, assignVars,
-		dataVar, idxVar, defaultNodeStr, depth,
+		dataVar, idxVar, defaultNodeStr, depth, branch,
 	)
 	if err != nil {
 		return err
 	}
 
-	ctx.EmitSuspend(recvAnyStr)
+	ctx.EndBranchVolatiles(branch)
+
+	ctx.Emit(recvAnyStr)
 	ctx.Emit(result)
 	return nil
 }
@@ -618,6 +634,7 @@ func selectIfChain(
 	idxVar string,
 	defaultNodeStr string,
 	depth int,
+	branch transpilers.BranchVolatiles,
 ) (string, error) {
 	result := ""
 
@@ -649,6 +666,8 @@ func selectIfChain(
 		if err != nil {
 			return "", err
 		}
+
+		ctx.NextBranchVolatiles(branch)
 
 		var noBodyStr string
 		if i == len(caseNodes)-1 {
@@ -1385,7 +1404,7 @@ func createTaskStmt(ctx *transpileContext, node CreateTaskStmtNode) error {
 	}
 
 	tempVar := retVar(node.Line, 0)
-	ctx.Emit(funcCallProgram(call.Fun, entries, tempVar, node.Line))
+	ctx.EmitSuspend(funcCallProgram(call.Fun, entries, tempVar, node.Line))
 
 	return nil
 }

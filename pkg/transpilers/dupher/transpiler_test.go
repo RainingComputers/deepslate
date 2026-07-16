@@ -126,7 +126,7 @@ import (
 func EffectFunctions() {
 	var data []byte
 	var err error
-	data, err = prelude.HttpListen("GET", "http://example.com")
+	data = prelude.HttpListen("GET", "http://example.com")
 	data, err = prelude.HttpRequest("POST", "http://api.com", nil, data)
 	_ = data
 	_ = err
@@ -143,12 +143,11 @@ func EffectFunctions() ds.ProgramBlock {
 	return ds.Program(ds.Body(8,
 		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("data", (nil)) }),
 		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("err", ((*string)(nil))) }),
-		prelude.HttpListenImpl(11, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_29_0__", (value0)); ctx.SetVar("__temp_29_1__", (value1)) }),
-		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_29_0__"))) }),
-		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_29_1__"))) }),
-		prelude.HttpRequestImpl(12, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_45_0__", (value0)); ctx.SetVar("__temp_45_1__", (value1)) }),
-		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_45_0__"))) }),
-		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_45_1__"))) }),
+		prelude.HttpListenImpl(11, func(ctx ds.Context) string { return "GET" }, func(ctx ds.Context) string { return "http://example.com" }, func(ctx ds.Context, value0 []byte) { ctx.SetVar("__temp_27_0__", (value0)) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_27_0__"))) }),
+		prelude.HttpRequestImpl(12, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "http://api.com" }, func(ctx ds.Context) map[string]string { return nil }, func(ctx ds.Context) []byte { return ds.GetVar[[]byte](ctx, "data") }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_43_0__", (value0)); ctx.SetVar("__temp_43_1__", (value1)) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_43_0__"))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_43_1__"))) }),
 		ds.Sync(13, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
 		ds.Sync(14, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
 		prelude.SleepImpl(15, func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }),
@@ -163,8 +162,7 @@ func EffectFunctions() ds.ProgramBlock {
 import "github.com/RainingComputers/deepslate/prelude"
 
 func EchoExcl() {
-	data, w, err := prelude.HttpListenExcl("POST", "/echo")
-	_ = err
+	data, w := prelude.HttpListenExcl("POST", "/echo")
 	w(201, data)
 }
 `,
@@ -175,12 +173,10 @@ import (
 )
 func EchoExcl() ds.ProgramBlock {
 	return ds.Program(ds.Body(5,
-		prelude.HttpListenExclImpl(6, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "/echo" }, func(ctx ds.Context, value0 []byte, value1 ds.WriteRespFuncRef, value2 *string) { ctx.SetVar("__temp_18_0__", (value0)); ctx.SetVolatileVar("__temp_18_1__", (value1)); ctx.SetVar("__temp_18_2__", (value2)) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_18_0__"))) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVolatileVar("w", (ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "__temp_18_1__"))) }),
-		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_18_2__"))) }),
-		ds.Sync(7, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
-		ds.Sync(8, func(ctx ds.Context) { ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "w")(201, ds.GetVar[[]byte](ctx, "data")) }),
+		prelude.HttpListenExclImpl(6, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "/echo" }, func(ctx ds.Context, value0 []byte, value1 ds.WriteRespFuncRef) { ctx.SetVar("__temp_16_0__", (value0)); ctx.SetVolatileVar("__temp_16_1__", (value1)) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_16_0__"))) }),
+		ds.Sync(6, func(ctx ds.Context) { ctx.SetVolatileVar("w", (ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "__temp_16_1__"))) }),
+		ds.Sync(7, func(ctx ds.Context) { ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "w")(201, ds.GetVar[[]byte](ctx, "data")) }),
 	), <input>, "EchoExcl")
 }
 `,
@@ -1044,11 +1040,30 @@ import (
 	"time"
 )
 func WriteRespHeld() {
-	data, w, err := prelude.HttpListenExcl("POST", "/echo")
-	_ = err
+	data, w := prelude.HttpListenExcl("POST", "/echo")
 
 	prelude.Sleep(1 * time.Second)
 	w(200, data)
+}
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "write resp func ref held across select",
+			input: `package main
+
+import "github.com/RainingComputers/deepslate/prelude"
+
+func WriteRespSelect() {
+	ch := make(chan int)
+
+	data, w := prelude.HttpListenExcl("POST", "/echo")
+
+	select {
+	case v := <-ch:
+		_ = v
+		w(200, data)
+	}
 }
 `,
 			expectedError: "cannot hold w across await point",
@@ -1061,8 +1076,7 @@ import (
 	"time"
 )
 func WriteRespHeldLoop() {
-	data, w, err := prelude.HttpListenExcl("POST", "/echo")
-	_ = err
+	data, w := prelude.HttpListenExcl("POST", "/echo")
 
 	for {
 		w(200, data)

@@ -171,14 +171,14 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **DSError and isinstance**: deepslate does not support exceptions, durable operations return the result type `T | DSError`, narrow it with `isinstance` on the success type and propagate by returning the error
 
   ```python
-  from deepslate import flow, http_listen, DSError
+  from deepslate import flow, http_request, DSError
 
   @flow
   async def handle():
-      data: bytes | DSError
-      data = await http_listen("POST", "/numbers")
-      if not isinstance(data, bytes):
-          return data
+      resp: bytes | DSError
+      resp = await http_request("GET", "http://localhost:8000/health", {}, b"")
+      if not isinstance(resp, bytes):
+          return resp
   ```
 
 - **sleep**: sleep for given number of seconds, deepslate flows can sleep for days or even months surviving restarts
@@ -194,11 +194,11 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 - **http_listen**: suspend until an HTTP request hits the given route, returning its body
 
   ```python
-  from deepslate import flow, http_listen, DSError
+  from deepslate import flow, http_listen
 
   @flow
   async def listener():
-      data: bytes | DSError
+      data: bytes
       data = await http_listen("POST", "/numbers")
   ```
 
@@ -206,16 +206,14 @@ You can think of a `@flow` function as a durable goroutine that can survive appl
 
   ```python
   from deepslate import flow, http_listen_excl, body, writer
-  from deepslate import HttpListenExclHandle, DSError
+  from deepslate import HttpListenExclHandle
 
   @flow
   async def echo():
-      handle: HttpListenExclHandle | DSError
+      handle: HttpListenExclHandle
 
       while True:
           handle = await http_listen_excl("POST", "/echo")
-          if not isinstance(handle, HttpListenExclHandle):
-              return handle
 
           w = writer(handle)
           data = body(handle)

@@ -107,10 +107,8 @@ def effect_functions() -> ds.ProgramBlock:
 		{
 			name: "http listen excl write response",
 			input: `async def echo_excl() -> None:
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
     handle = await http_listen_excl("POST", "/echo")
-    if not isinstance(handle, HttpListenExclHandle):
-        return
     w = writer(handle)
     data = body(handle)
     w(201, data)
@@ -119,13 +117,11 @@ def effect_functions() -> ds.ProgramBlock:
 def echo_excl() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
         ds.sync(2, lambda ctx: ctx.set_var("handle", (None))),
-        http_listen_excl.impl(3, lambda ctx: "POST", lambda ctx: "/echo", lambda ctx, value: (ctx.set_volatile_var("__temp_20_0__", (value)))),
-        ds.sync(3, lambda ctx: ctx.set_volatile_var("handle", (ctx.get_volatile_var("__temp_20_0__")))),
-        ds.if_(4, lambda ctx: (not isinstance(ctx.get_volatile_var("handle"), HttpListenExclHandle)), ds.body(35,
-            ds.ret(5, lambda ctx: None)), ds.body(4, ds.pass_(4))),
-        ds.sync(6, lambda ctx: ctx.set_volatile_var("w", (writer(ctx.get_volatile_var("handle"))))),
-        ds.sync(7, lambda ctx: ctx.set_var("data", (body(ctx.get_volatile_var("handle"))))),
-        ds.sync(8, lambda ctx: ctx.get_volatile_var("w")(201, ctx.get_var("data", bytes)))), <input>, "echo_excl")
+        http_listen_excl.impl(3, lambda ctx: "POST", lambda ctx: "/echo", lambda ctx, value: (ctx.set_volatile_var("__temp_18_0__", (value)))),
+        ds.sync(3, lambda ctx: ctx.set_volatile_var("handle", (ctx.get_volatile_var("__temp_18_0__")))),
+        ds.sync(4, lambda ctx: ctx.set_volatile_var("w", (writer(ctx.get_volatile_var("handle"))))),
+        ds.sync(5, lambda ctx: ctx.set_var("data", (body(ctx.get_volatile_var("handle"))))),
+        ds.sync(6, lambda ctx: ctx.get_volatile_var("w")(201, ctx.get_var("data", bytes)))), <input>, "echo_excl")
 `,
 		},
 		{
@@ -862,7 +858,7 @@ func TestTranspileErrors(t *testing.T) {
 		{
 			name: "write resp func ref held across await",
 			input: `async def test() -> None:
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
     handle = await http_listen_excl("POST", "/echo")
     w = writer(handle)
     await sleep(1.0)
@@ -873,7 +869,7 @@ func TestTranspileErrors(t *testing.T) {
 		{
 			name: "http listen handle held across await",
 			input: `async def test() -> None:
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
     handle = await http_listen_excl("POST", "/echo")
     await sleep(1.0)
     data = body(handle)
@@ -882,9 +878,38 @@ func TestTranspileErrors(t *testing.T) {
 			expectedError: "cannot hold handle across await point",
 		},
 		{
-			name: "write resp func ref held across await in loop",
+			name: "write resp func ref held across create_task",
 			input: `async def test() -> None:
     handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl("POST", "/echo")
+    w = writer(handle)
+
+    dpslio.create_task(child_a())
+
+    w(200, b"late")
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "write resp func ref held across select",
+			input: `async def test() -> None:
+    ch: dpslio.Queue[int] = dpslio.Queue[int]()
+
+    handle: HttpListenExclHandle
+    handle = await http_listen_excl("POST", "/echo")
+    w = writer(handle)
+
+    match dpslio.select:
+        case _ if v := await ch.get():
+            _ = v
+            w(200, b"late")
+`,
+			expectedError: "cannot hold w across await point",
+		},
+		{
+			name: "write resp func ref held across await in loop",
+			input: `async def test() -> None:
+    handle: HttpListenExclHandle
     handle = await http_listen_excl("POST", "/echo")
     w = writer(handle)
 
@@ -897,7 +922,7 @@ func TestTranspileErrors(t *testing.T) {
 		{
 			name: "write resp func ref await not supported",
 			input: `async def test() -> None:
-    handle: HttpListenExclHandle | DSError
+    handle: HttpListenExclHandle
     handle = await http_listen_excl("POST", "/echo")
     w = writer(handle)
     await w(200, b"x")

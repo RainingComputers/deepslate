@@ -188,7 +188,6 @@ class HttpListenExclEventNotify:
     targ: int
     idx: int
     response: bytes
-    err: str | None
     write_id: int
 
     def target(self) -> int:
@@ -640,7 +639,6 @@ def _uninter_event_notify(
             targ=u.targ,
             idx=u.idx,
             response=u.response,
-            err=u.err if u.err else None,
             write_id=write_id,
         )
 

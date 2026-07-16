@@ -41,7 +41,7 @@ func (ctx *Context) Emit(stmt string) {
 
 func (ctx *Context) EmitSuspend(stmt string) {
 	ctx.Emit(stmt)
-	ctx.markSuspend()
+	ctx.MarkSuspend()
 }
 
 func (ctx *Context) DrainStmts() []string {
@@ -51,7 +51,7 @@ func (ctx *Context) DrainStmts() []string {
 	return stmts
 }
 
-func (ctx *Context) markSuspend() {
+func (ctx *Context) MarkSuspend() {
 	ctx.suspends++
 
 	for name, varType := range ctx.varTypes {
@@ -85,16 +85,25 @@ func (ctx *Context) ReturnType() string {
 	return ctx.retType
 }
 
-func (ctx *Context) SnapshotVolatiles() map[string]bool {
-	return maps.Clone(ctx.varsVolatileInvalidated)
+type BranchVolatiles struct {
+	entry  map[string]bool
+	merged map[string]bool
 }
 
-func (ctx *Context) RestoreVolatiles(snapshot map[string]bool) {
-	ctx.varsVolatileInvalidated = snapshot
+func (ctx *Context) BeginBranchVolatiles() BranchVolatiles {
+	return BranchVolatiles{
+		entry:  maps.Clone(ctx.varsVolatileInvalidated),
+		merged: maps.Clone(ctx.varsVolatileInvalidated),
+	}
 }
 
-func (ctx *Context) MergeVolatiles(other map[string]bool) {
-	maps.Copy(ctx.varsVolatileInvalidated, other)
+func (ctx *Context) NextBranchVolatiles(branch BranchVolatiles) {
+	maps.Copy(branch.merged, ctx.varsVolatileInvalidated)
+	ctx.varsVolatileInvalidated = maps.Clone(branch.entry)
+}
+
+func (ctx *Context) EndBranchVolatiles(branch BranchVolatiles) {
+	ctx.varsVolatileInvalidated = branch.merged
 }
 
 func (ctx *Context) BeginVolatileReadsWatch() VolatileReadsWatch {

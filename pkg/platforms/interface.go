@@ -211,7 +211,6 @@ type HttpListenExclEventNotify struct {
 	Idx      uint
 	Url      string
 	Response []byte
-	Err      string
 	Write    func(status int, data []byte)
 }
 type TimerEventNotify struct {

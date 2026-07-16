@@ -36,7 +36,7 @@ def http_listen_impl(
     line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    ret_fn: Callable[[Context, bytes | DSError], None],
+    ret_fn: Callable[[Context, bytes], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpListenEvent(
@@ -48,10 +48,6 @@ def http_listen_impl(
         if not isinstance(notify, HttpListenEventNotify):
             return DSError("invalid event notify type for HttpListenEvent")
 
-        if notify.err is not None:
-            ret_fn(ctx, DSError(notify.err))
-            return None
-
         ret_fn(ctx, notify.response)
         return None
 
@@ -62,7 +58,7 @@ def http_listen_impl(
 def http_listen(
     method: str,
     url: str,
-) -> bytes | DSError:
+) -> bytes:
     raise NotImplementedError(_STUB_MSG)
 
 
@@ -70,7 +66,7 @@ def http_listen_excl_impl(
     line: int,
     method: Callable[[Context], str],
     url: Callable[[Context], str],
-    ret_fn: Callable[[Context, HttpListenExclHandle | DSError], None],
+    ret_fn: Callable[[Context, HttpListenExclHandle], None],
 ) -> AwaitBlock:
     def start(ctx: Context) -> Event | DSError:
         return HttpListenExclEvent(
@@ -81,10 +77,6 @@ def http_listen_excl_impl(
     def trigger(ctx: Context, notify: EventNotify) -> DSError | None:
         if not isinstance(notify, HttpListenExclEventNotify):
             return DSError("invalid event notify type for HttpListenExclEvent")
-
-        if notify.err is not None:
-            ret_fn(ctx, DSError(notify.err))
-            return None
 
         def write(status: int, data: bytes) -> None:
             libdpsl.listen_write(notify.write_id, status, data)
@@ -99,7 +91,7 @@ def http_listen_excl_impl(
 def http_listen_excl(
     method: str,
     url: str,
-) -> HttpListenExclHandle | DSError:
+) -> HttpListenExclHandle:
     raise NotImplementedError(_STUB_MSG)
 
 
