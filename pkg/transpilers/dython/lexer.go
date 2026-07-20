@@ -24,6 +24,7 @@ func Tokenize(source string) []Token {
 	i := 0
 	line := 1
 	col := 1
+	indentDepth := 0
 	indentStack := []indentInfo{{count: 0, itype: SPACE}}
 
 	for i < len(runes) {
@@ -44,9 +45,11 @@ func Tokenize(source string) []Token {
 				continue
 			}
 
-			kinds := diffIndent(indent, &indentStack)
-			for _, kind := range kinds {
-				tokens = append(tokens, Token{kind, "", line, 1})
+			if indentDepth == 0 {
+				kinds := diffIndent(indent, &indentStack)
+				for _, kind := range kinds {
+					tokens = append(tokens, Token{kind, "", line, 1})
+				}
 			}
 
 		}
@@ -62,7 +65,9 @@ func Tokenize(source string) []Token {
 
 		if runes[i] == '\n' {
 
-			tokens = append(tokens, Token{NEWLINE, "\n", line, startCol})
+			if indentDepth == 0 {
+				tokens = append(tokens, Token{NEWLINE, "\n", line, startCol})
+			}
 			i++
 			line++
 			col = 1
@@ -148,6 +153,8 @@ func Tokenize(source string) []Token {
 			i++
 			col++
 
+			indentDepth = diffIndentDepth(indentDepth, kind)
+
 			tokens = append(tokens, Token{kind, text, line, startCol})
 		}
 	}
@@ -218,6 +225,19 @@ func diffIndent(curr indentInfo, stack *[]indentInfo) []TokenKind {
 	}
 
 	return kinds
+}
+
+func diffIndentDepth(depth int, kind TokenKind) int {
+	switch kind {
+	case OPEN_PAREN, OPEN_SQUARE, OPEN_CURLY:
+		return depth + 1
+	case CLOSE_PAREN, CLOSE_SQUARE, CLOSE_CURLY:
+		if depth > 0 {
+			return depth - 1
+		}
+	}
+
+	return depth
 }
 
 func autoDedent(stack *[]indentInfo) []TokenKind {

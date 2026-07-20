@@ -356,7 +356,7 @@ func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 		return nil, err
 	}
 
-	params, err := p.parseParams()
+	params, err := p.parseParamList()
 	if err != nil {
 		return nil, err
 	}
@@ -390,31 +390,20 @@ func (p *Parser) parseFuncDecl() (*FuncDeclNode, error) {
 	}, nil
 }
 
-func (p *Parser) parseParams() ([]ParamNode, error) {
-	if p.peek() == CLOSE_PAREN {
-		return nil, nil
-	}
-
-	return p.parseParamList()
-}
-
 func (p *Parser) parseParamList() ([]ParamNode, error) {
 	var params []ParamNode
 
-	param, err := p.parseParam()
-	if err != nil {
-		return nil, err
-	}
-
-	params = append(params, param)
-
-	for p.consume(COMMA) {
+	for p.peek() != CLOSE_PAREN {
 		param, err := p.parseParam()
 		if err != nil {
 			return nil, err
 		}
 
 		params = append(params, param)
+
+		if !p.consume(COMMA) {
+			break
+		}
 	}
 
 	return params, nil
@@ -1712,13 +1701,9 @@ func (p *Parser) parseListLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
 	p.next()
 
-	var elems []ExprNode
-	var err error
-	if p.peek() != CLOSE_SQUARE {
-		elems, err = p.parseExprList()
-		if err != nil {
-			return nil, err
-		}
+	elems, err := p.parseExprList(CLOSE_SQUARE)
+	if err != nil {
+		return nil, err
 	}
 
 	err = p.expect(CLOSE_SQUARE)
@@ -1738,15 +1723,9 @@ func (p *Parser) parseDictLiteral() (ExprNode, error) {
 	pos, line, col := p.loc()
 	p.next()
 
-	var keys []ExprNode
-	var values []ExprNode
-	var err error
-
-	if p.peek() != CLOSE_CURLY {
-		keys, values, err = p.parseKVList()
-		if err != nil {
-			return nil, err
-		}
+	keys, values, err := p.parseKVList()
+	if err != nil {
+		return nil, err
 	}
 
 	err = p.expect(CLOSE_CURLY)
@@ -1767,30 +1746,8 @@ func (p *Parser) parseKVList() ([]ExprNode, []ExprNode, error) {
 	var keys []ExprNode
 	var values []ExprNode
 
-	key, err := p.parseExpr()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	err = p.expect(COLON)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	value, err := p.parseExpr()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	keys = append(keys, key)
-	values = append(values, value)
-
-	for p.consume(COMMA) {
-		if p.peek() == CLOSE_CURLY {
-			break
-		}
-
-		key, err = p.parseExpr()
+	for p.peek() != CLOSE_CURLY {
+		key, err := p.parseExpr()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1800,43 +1757,40 @@ func (p *Parser) parseKVList() ([]ExprNode, []ExprNode, error) {
 			return nil, nil, err
 		}
 
-		value, err = p.parseExpr()
+		value, err := p.parseExpr()
 		if err != nil {
 			return nil, nil, err
 		}
 
 		keys = append(keys, key)
 		values = append(values, value)
+
+		if !p.consume(COMMA) {
+			break
+		}
 	}
 
 	return keys, values, nil
 }
 
 func (p *Parser) parseArgs() ([]ExprNode, error) {
-	if p.peek() == CLOSE_PAREN {
-		return nil, nil
-	}
-
-	return p.parseExprList()
+	return p.parseExprList(CLOSE_PAREN)
 }
 
-func (p *Parser) parseExprList() ([]ExprNode, error) {
+func (p *Parser) parseExprList(closer TokenKind) ([]ExprNode, error) {
 	var exprs []ExprNode
 
-	expr, err := p.parseExpr()
-	if err != nil {
-		return nil, err
-	}
-
-	exprs = append(exprs, expr)
-
-	for p.consume(COMMA) {
+	for p.peek() != closer {
 		expr, err := p.parseExpr()
 		if err != nil {
 			return nil, err
 		}
 
 		exprs = append(exprs, expr)
+
+		if !p.consume(COMMA) {
+			break
+		}
 	}
 
 	return exprs, nil

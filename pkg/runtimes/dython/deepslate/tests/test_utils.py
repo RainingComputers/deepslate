@@ -244,7 +244,7 @@ def run_worker_test_inner(
 
     for step_idx, step in enumerate(tc.steps):
         if step.request is not None:
-            url = "http://localhost:18768%s" % step.request.path
+            url = "http://localhost:18767%s" % step.request.path
             resp = requests.post(
                 url,
                 data=step.request.body,
@@ -422,7 +422,7 @@ def setup_platform() -> tuple[int, Callable[[], None]]:
     else:
         dburl += "?sslmode=disable"
 
-    platform, shutdown_platform = new_postgres(1, dburl, "localhost:18768", 100, 100, 5)
+    platform, shutdown_platform = new_postgres(1, dburl, "localhost:18767", 100, 100, 5)
 
     def shutdown_fn() -> None:
         shutdown_platform()

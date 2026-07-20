@@ -1,11 +1,21 @@
-.PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync cloc clocincludetests
+.PHONY: test fmt lint clean up libdpsl pypiwheel publish checkcgogensync cloc clocincludetests checkports
 
 DYTHON_DIR = pkg/runtimes/dython
 
-test: libdpsl
+# ports the test suites bind directly
+# 18765, 18766: go worker tests (pkg/runtimes/dupher/testutil_test.go)
+# 18767: python platform http server (deepslate/tests/test_utils.py)
+# 18769: python stub http server (deepslate/tests/test_worker.py)
+# keep these clear of ports used by projects that embed deepslate; the nimbus
+TEST_PORTS = 18765 18766 18767 18769
+
+test: checkports libdpsl
 	go test ./... | grep -v "no test files"
 
 	$(call cd_uv, pytest deepslate/tests)
+
+checkports:
+	$(call check_test_ports)
 
 pypiwheel: libdpsl
 	rm -rf dist/ build/ *.egg-info
@@ -76,6 +86,34 @@ clocincludetests:
 # run a python module in the dython directory using uv
 define cd_uv
 	cd $(DYTHON_DIR) && uv run python3 -m $(strip $(1))
+endef
+
+# fail before running anything if a port the tests bind is already taken;
+# a listener leaked by a previous run otherwise shows up as confusing
+# assertion failures deep inside the worker tests
+# probes with python3 (already a build dependency) rather than ss/lsof/nc,
+# which are named differently, flagged differently, or absent across
+# linux and macos
+define check_test_ports
+	@busy=""; \
+	for port in $(TEST_PORTS); do \
+		python3 -c "import socket, sys; s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', int(sys.argv[1]))); s.close()" $$port >/dev/null 2>&1 \
+			|| busy="$$busy $$port"; \
+	done; \
+	if [ -n "$$busy" ]; then \
+		echo ""; \
+		echo "error: test port(s) already in use:$$busy"; \
+		echo ""; \
+		echo "the go and python test suites bind these ports directly, so"; \
+		echo "running now would fail with unrelated assertion errors."; \
+		echo ""; \
+		echo "a previous test run may still be shutting down; wait a few"; \
+		echo "seconds and try again. to find what is holding a port:"; \
+		echo "  linux: ss -ltnp | grep <port>"; \
+		echo "  macos: lsof -nP -iTCP:<port> -sTCP:LISTEN"; \
+		echo ""; \
+		exit 1; \
+	fi
 endef
 
 # check that lines in files matching a pattern do not exceed 90 columns

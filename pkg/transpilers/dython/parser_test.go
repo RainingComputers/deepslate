@@ -127,6 +127,102 @@ async def bar() -> int:
 	})
 }
 
+func TestImplicitLineJoining(t *testing.T) {
+	declTests := []parseTestCase{
+		{
+			name: "wrapped signature with trailing comma",
+			input: `async def add(
+    x: int,
+    y: int,
+) -> int:
+    return x`,
+			want: &dython.ProgramNode{
+				Decls: []dython.DeclNode{
+					&dython.FuncDeclNode{
+						Name: "add",
+						Params: []dython.ParamNode{
+							{Name: "x", Type: &dython.BasicTypeNode{Name: "int"}},
+							{Name: "y", Type: &dython.BasicTypeNode{Name: "int"}},
+						},
+						Result: &dython.BasicTypeNode{Name: "int"},
+						Body: dython.BlockNode{
+							Stmts: []dython.StmtNode{
+								&dython.ReturnStmtNode{
+									Result: &dython.IdentNode{Name: "x"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	wrapExpr := func(input string) string {
+		return "async def test():\n    x = " + strings.ReplaceAll(input, "\n", "\n    ")
+	}
+
+	unwrapExpr := func(prog *dython.ProgramNode) interface{} {
+		stmts := prog.Decls[0].(*dython.FuncDeclNode).Body.Stmts
+		return stmts[0].(*dython.AssignStmtNode).Rhs
+	}
+
+	exprTests := []parseTestCase{
+		{
+			name: "wrapped call with trailing comma",
+			input: `pure_add(
+    a,
+    b,
+)`,
+			want: &dython.CallExprNode{
+				Fun: "pure_add",
+				Args: []dython.ExprNode{
+					&dython.IdentNode{Name: "a"},
+					&dython.IdentNode{Name: "b"},
+				},
+			},
+		},
+		{
+			name: "wrapped list with trailing comma",
+			input: `[
+    a,
+    b,
+]`,
+			want: &dython.ListLiteralNode{
+				Elems: []dython.ExprNode{
+					&dython.IdentNode{Name: "a"},
+					&dython.IdentNode{Name: "b"},
+				},
+			},
+		},
+		{
+			name: "wrapped dict with trailing comma",
+			input: `{
+    "a": a,
+    "b": b,
+}`,
+			want: &dython.DictLiteralNode{
+				Keys: []dython.ExprNode{
+					&dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "a"},
+					&dython.BasicLitNode{Kind: dython.LIT_STRING, Value: "b"},
+				},
+				Values: []dython.ExprNode{
+					&dython.IdentNode{Name: "a"},
+					&dython.IdentNode{Name: "b"},
+				},
+			},
+		},
+	}
+
+	runTestTable(t, declTests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, nil, nil)
+	})
+
+	runTestTable(t, exprTests, func(t *testing.T, tt parseTestCase) {
+		runParserTest(t, tt, wrapExpr, unwrapExpr)
+	})
+}
+
 func TestStatements(t *testing.T) {
 	wrapStmt := func(input string) string {
 		return "async def test():\n    " + strings.ReplaceAll(input, "\n", "\n    ")

@@ -748,6 +748,10 @@ def _uninter_event_notify(
 def ser_ctx(ctx: Context) -> bytes:
     nctx = _inter_context(ctx.vars)
 
+    for name, raw in ctx.vars_ser.items():
+        if name not in ctx.vars:
+            nctx.structs[name] = raw
+
     data = {
         "ints": nctx.ints,
         "bools": nctx.bools,
