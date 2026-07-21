@@ -7,6 +7,8 @@ CREATE TABLE traces (
     after_pc INT NOT NULL,
     line_before INT NOT NULL,
     line_after INT NOT NULL,
+    before_program TEXT NOT NULL,
+    after_program TEXT NOT NULL,
     before_source TEXT NOT NULL,
     after_source TEXT NOT NULL,
     before_ctx JSONB NOT NULL,

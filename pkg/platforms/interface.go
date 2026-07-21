@@ -335,20 +335,22 @@ func (e MutexAcquireEventNotify) Key() string     { return e.Id }
 func (e MutexReleaseEventNotify) Key() string     { return e.Id }
 
 type Trace struct {
-	ID           uint   `db:"id"`
-	Isolate      uint   `db:"isolate"`
-	Key          string `db:"key"`
-	BeforePC     int    `db:"before_pc"`
-	AfterPC      int    `db:"after_pc"`
-	LineBefore   int    `db:"line_before"`
-	LineAfter    int    `db:"line_after"`
-	BeforeSource string `db:"before_source"`
-	AfterSource  string `db:"after_source"`
-	BeforeCtx    []byte `db:"before_ctx"`
-	AfterCtx     []byte `db:"after_ctx"`
-	Arrival      int64  `db:"arrival"`
-	Updated      int64  `db:"updated"`
-	Terminated   bool   `db:"terminated"`
+	ID            uint   `db:"id"`
+	Isolate       uint   `db:"isolate"`
+	Key           string `db:"key"`
+	BeforePC      int    `db:"before_pc"`
+	AfterPC       int    `db:"after_pc"`
+	LineBefore    int    `db:"line_before"`
+	LineAfter     int    `db:"line_after"`
+	BeforeProgram string `db:"before_program"`
+	AfterProgram  string `db:"after_program"`
+	BeforeSource  string `db:"before_source"`
+	AfterSource   string `db:"after_source"`
+	BeforeCtx     []byte `db:"before_ctx"`
+	AfterCtx      []byte `db:"after_ctx"`
+	Arrival       int64  `db:"arrival"`
+	Updated       int64  `db:"updated"`
+	Terminated    bool   `db:"terminated"`
 }
 
 type PlatformNotification struct {

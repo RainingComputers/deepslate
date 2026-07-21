@@ -457,8 +457,7 @@ func handleTracesFragment(
 	}
 
 	data := tracesFragmentData{
-		Traces:    fmtTraces(traces, isolate.Lang, dark(r)),
-		HasSource: anySource(isolate),
+		Traces: fmtTraces(traces, isolate.Lang, dark(r)),
 	}
 
 	writeHTML(tmpl, w, "traces", data)
@@ -578,7 +577,10 @@ func handleIsolatesTableFragment(
 
 func writeHTML(tmpl *template.Template, w http.ResponseWriter, name string, data any) {
 	w.Header().Set("Content-Type", "text/html")
-	tmpl.ExecuteTemplate(w, name, data)
+
+	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
+		log.Printf("inspector: unable to render template %s: %v", name, err)
+	}
 }
 
 func writeHTMLError(

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,18 +26,20 @@ type navData struct {
 }
 
 type traceData struct {
-	ID           uint
-	ArrivalUTC   string
-	Key          string
-	BeforePC     int
-	AfterPC      int
-	BeforeLine   int
-	AfterLine    int
-	BeforeVars   map[string]string
-	AfterVars    map[string]string
-	BeforeSource template.HTML
-	AfterSource  template.HTML
-	UpdatedUTC   string
+	ID            uint
+	ArrivalUTC    string
+	Key           string
+	BeforePC      int
+	AfterPC       int
+	BeforeLine    int
+	AfterLine     int
+	BeforeProgram string
+	AfterProgram  string
+	BeforeVars    map[string]string
+	AfterVars     map[string]string
+	BeforeSource  template.HTML
+	AfterSource   template.HTML
+	UpdatedUTC    string
 }
 
 type isolatesPageData struct {
@@ -88,8 +89,7 @@ type statusFragmentData struct {
 }
 
 type tracesFragmentData struct {
-	Traces    []traceData
-	HasSource bool
+	Traces []traceData
 }
 
 type sourceFragmentData struct {
@@ -119,10 +119,6 @@ func hasSource(isolate platforms.IsolateState) []bool {
 	}
 
 	return flags
-}
-
-func anySource(isolate platforms.IsolateState) bool {
-	return slices.Contains(hasSource(isolate), true)
 }
 
 func buildFrames(isolate platforms.IsolateState, dark bool) []frameData {
@@ -267,16 +263,18 @@ func fmtTraces(traces []platforms.Trace, lang string, dark bool) []traceData {
 
 	for i, t := range traces {
 		result[i] = traceData{
-			ID:         t.ID,
-			ArrivalUTC: time.UnixMilli(t.Arrival).UTC().Format(time.RFC3339),
-			Key:        t.Key,
-			BeforePC:   t.BeforePC,
-			AfterPC:    t.AfterPC,
-			BeforeLine: t.LineBefore,
-			AfterLine:  t.LineAfter,
-			UpdatedUTC: time.UnixMilli(t.Updated).UTC().Format(time.RFC3339),
-			BeforeVars: fmtContext(t.BeforeCtx),
-			AfterVars:  fmtContext(t.AfterCtx),
+			ID:            t.ID,
+			ArrivalUTC:    time.UnixMilli(t.Arrival).UTC().Format(time.RFC3339),
+			Key:           t.Key,
+			BeforePC:      t.BeforePC,
+			AfterPC:       t.AfterPC,
+			BeforeLine:    t.LineBefore,
+			AfterLine:     t.LineAfter,
+			BeforeProgram: t.BeforeProgram,
+			AfterProgram:  t.AfterProgram,
+			UpdatedUTC:    time.UnixMilli(t.Updated).UTC().Format(time.RFC3339),
+			BeforeVars:    fmtContext(t.BeforeCtx),
+			AfterVars:     fmtContext(t.AfterCtx),
 		}
 
 		if t.BeforeSource != "" {

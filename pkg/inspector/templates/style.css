@@ -99,6 +99,9 @@ a {
 .mb {
   margin-bottom: 1rem;
 }
+.mb-sm {
+  margin-bottom: 0.25rem;
+}
 .gap {
   gap: 1rem;
 }
@@ -132,7 +135,7 @@ a {
 }
 
 /* -=[Table]=- */
-.source-table-wrap {
+.table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }

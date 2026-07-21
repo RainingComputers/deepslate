@@ -214,10 +214,16 @@
                 </summary>
                 <div class="accordion-detail" id="trace-{{ $id }}-detail">
                     <div class="flex-1" id="trace-{{ $id }}-before">
-                        <h4 class="m0 mb" id="trace-{{ $id }}-before-header">
-                            Before (Line {{ fmtLine .BeforeLine }})
+                        <h4 class="m0 mb-sm" id="trace-{{ $id }}-before-header">
+                            Before
                         </h4>
-                        {{ if $.HasSource }}
+                        <div class="mb-sm" id="trace-{{ $id }}-before-frame">
+                            <span class="source-tab"
+                                >{{ .BeforeProgram }} (Line
+                                {{ fmtLine .BeforeLine }})</span
+                            >
+                        </div>
+                        {{ if .BeforeSource }}
                             <div
                                 class="source max-h-300 overflow-y-auto mb"
                                 id="trace-{{ $id }}-before-source"
@@ -255,10 +261,13 @@
                         </div>
                     </div>
                     <div class="flex-1" id="trace-{{ $id }}-after">
-                        <h4 class="m0 mb" id="trace-{{ $id }}-after-header">
-                            After (Line {{ fmtLine .AfterLine }})
-                        </h4>
-                        {{ if $.HasSource }}
+                        <h4 class="m0 mb-sm" id="trace-{{ $id }}-after-header">After</h4>
+                        <div class="mb-sm" id="trace-{{ $id }}-after-frame">
+                            <span class="source-tab"
+                                >{{ .AfterProgram }} (Line {{ fmtLine .AfterLine }})</span
+                            >
+                        </div>
+                        {{ if .AfterSource }}
                             <div
                                 class="source max-h-300 overflow-y-auto mb"
                                 id="trace-{{ $id }}-after-source"

@@ -120,7 +120,8 @@ func (p Postgres) GetTrace(name string) ([]platforms.Trace, error) {
 
 	traces, err := fetchMany(p.pool, `
 		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after,
-			before_source, after_source, before_ctx, after_ctx, arrival, updated,
+			before_program, after_program, before_source, after_source,
+			before_ctx, after_ctx, arrival, updated,
 			terminated
 		FROM traces
 		WHERE isolate = $1
@@ -211,7 +212,8 @@ func (p Postgres) InspectorGetByName(name string) (platforms.IsolateState, error
 func (p Postgres) InspectorTraces(id uint) ([]platforms.Trace, error) {
 	traces, err := fetchMany(p.pool, `
 		SELECT id, isolate, key, before_pc, after_pc, line_before, line_after,
-			before_source, after_source, before_ctx, after_ctx, arrival, updated,
+			before_program, after_program, before_source, after_source,
+			before_ctx, after_ctx, arrival, updated,
 			terminated
 		FROM traces
 		WHERE isolate = $1
@@ -371,8 +373,9 @@ func (p Postgres) Update(
 ) (any, error) {
 	type updateResultRow struct {
 		platforms.IsolateState
-		BeforeSource string `db:"before_source"`
-		BeforeCtx    []byte `db:"before_ctx"`
+		BeforeProgram string `db:"before_program"`
+		BeforeSource  string `db:"before_source"`
+		BeforeCtx     []byte `db:"before_ctx"`
 	}
 
 	id := notification.ID
@@ -419,6 +422,7 @@ func (p Postgres) Update(
 			AND status = 'awaiting'
 		RETURNING id, name, lang, line, tick, program, source, context,
 			events, status, error, created_at,
+			OLD.program[array_length(OLD.program, 1)] as before_program,
 			OLD.source[array_length(OLD.source, 1)] as before_source,
 			OLD.context[array_length(OLD.context, 1)] as before_ctx
 	`, pgx.RowToStructByName[updateResultRow],
@@ -437,10 +441,12 @@ func (p Postgres) Update(
 		terminated,
 		now,
 		notification,
+		result.BeforeProgram,
 		result.BeforeSource,
 		result.BeforeCtx,
 		pc,
 		line,
+		program,
 		source,
 		ctxSers,
 	)
@@ -2138,10 +2144,12 @@ func emitTrace(
 	terminated bool,
 	updated int64,
 	notification platforms.PlatformNotification,
+	beforeProgram string,
 	beforeSource string,
 	beforeCtx []byte,
 	afterPC []int,
 	afterLine []int,
+	afterProgram []string,
 	afterSource []string,
 	afterCtx [][]byte,
 ) {
@@ -2155,19 +2163,21 @@ func emitTrace(
 
 	select {
 	case traceCh <- platforms.Trace{
-		Isolate:      id,
-		Key:          notification.Notify.Key(),
-		BeforePC:     last(notification.PC),
-		AfterPC:      last(afterPC),
-		LineBefore:   last(notification.Line),
-		LineAfter:    last(afterLine),
-		BeforeSource: beforeSource,
-		AfterSource:  last(afterSource),
-		BeforeCtx:    beforeCtx,
-		AfterCtx:     last(afterCtx),
-		Arrival:      notification.Arrival,
-		Updated:      updated,
-		Terminated:   terminated,
+		Isolate:       id,
+		Key:           notification.Notify.Key(),
+		BeforePC:      last(notification.PC),
+		AfterPC:       last(afterPC),
+		LineBefore:    last(notification.Line),
+		LineAfter:     last(afterLine),
+		BeforeProgram: beforeProgram,
+		AfterProgram:  last(afterProgram),
+		BeforeSource:  beforeSource,
+		AfterSource:   last(afterSource),
+		BeforeCtx:     beforeCtx,
+		AfterCtx:      last(afterCtx),
+		Arrival:       notification.Arrival,
+		Updated:       updated,
+		Terminated:    terminated,
 	}:
 	default:
 		log.Printf("platform: trace channel full so dropping trace for isolate %d", id)
@@ -2180,9 +2190,10 @@ func tracer(p *Postgres, shutdownCtx context.Context) {
 			p.pool,
 			`
 			INSERT INTO traces
-			(isolate, key, before_pc, after_pc, line_before, line_after, before_source,
-				after_source, before_ctx, after_ctx, arrival, updated, terminated)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			(isolate, key, before_pc, after_pc, line_before, line_after,
+				before_program, after_program, before_source, after_source,
+				before_ctx, after_ctx, arrival, updated, terminated)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		`,
 			trace.Isolate,
 			trace.Key,
@@ -2190,6 +2201,8 @@ func tracer(p *Postgres, shutdownCtx context.Context) {
 			trace.AfterPC,
 			trace.LineBefore,
 			trace.LineAfter,
+			trace.BeforeProgram,
+			trace.AfterProgram,
 			trace.BeforeSource,
 			trace.AfterSource,
 			trace.BeforeCtx,
