@@ -292,27 +292,30 @@ func subProgramWrap(programName, args string, retVarName string, line int) strin
 	)
 }
 
-func joinWrap(
-	idVar string, retEntries []string, line int,
+func callWrap(
+	label string, programName string, entries []string,
+	retEntries []string, line int,
 ) string {
 	return fmt.Sprintf(
-		"ds.Join(%d, "+
-			"func(ctx ds.Context) string "+
-			"{ return ds.GetVar[string](ctx, \"%s\") }, "+
-			"[]func(ds.Context, ds.Context){%s})",
+		"ds.Call(%d, %s, %s,\n"+
+			"\t\tfunc(ctx ds.Context) map[string]any "+
+			"{ return map[string]any{%s} },\n"+
+			"\t\t[]func(ds.Context, ds.Context){%s})",
 		line,
-		idVar,
+		strconv.Quote(label),
+		strconv.Quote(programName),
+		strings.Join(entries, ", "),
 		strings.Join(retEntries, ", "),
 	)
 }
 
-func joinRetEntry(
+func callRetEntry(
 	retVarName string, retType string, retIdx int,
 ) string {
 	return fmt.Sprintf(
-		"func(ctx ds.Context, childCtx ds.Context) "+
+		"func(ctx ds.Context, calleeCtx ds.Context) "+
 			"{ ctx.SetVar(\"%s\", "+
-			"ds.GetReturn[%s](childCtx, %d)) }",
+			"ds.GetReturn[%s](calleeCtx, %d)) }",
 		retVarName,
 		retType,
 		retIdx,

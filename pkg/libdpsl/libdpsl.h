@@ -134,14 +134,15 @@ extern int DSNewPostgres(uint64_t id, char* dburl, char* addr, uint64_t interval
 extern int DSSpawnInspector(uint64_t platformHandle, char* addr, uint64_t* shutdownHandle, char** errOut);
 extern int DSPlatformListen(uint64_t platformHandle, uint64_t parallelism, spawn_child_fn_func spawnChildFn, void* spawnChildFnOpaque, uint64_t* listenHandleOut, char** errOut);
 extern int DSPlatformAllocate(uint64_t platformHandle, uint64_t* allocID, char** errOut);
-extern int DSPlatformSpawn(uint64_t platformHandle, int pc, int line, int tick, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* program, char* source, char* lang, uint64_t allocID, char* contextBytes, int contextLen, uint64_t* txnID, uint64_t* idOut, int* existsOut, char** errOut);
-extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, int notificationLen, uint64_t isolateID, int currTick, int pc, int line, int nextTick, char* eventsBytes, int eventsLen, char* errMsg, char* source, char* contextBytes, int contextLen, uint64_t* txnOut, char** errOut);
+extern int DSPlatformSpawn(uint64_t platformHandle, char* pcBytes, int pcLen, char* lineBytes, int lineLen, char* tickBytes, int tickLen, char* programBytes, int programLen, char* sourceBytes, int sourceLen, char* contextBytes, int contextLen, char* eventsBytes, int eventsLen, char* errMsg, char* name, char* lang, uint64_t allocID, uint64_t* txnID, uint64_t* idOut, int* existsOut, char** errOut);
+extern int DSPlatformUpdate(uint64_t platformHandle, char* notificationBytes, int notificationLen, uint64_t isolateID, char* pcBytes, int pcLen, char* lineBytes, int lineLen, char* tickBytes, int tickLen, char* programBytes, int programLen, char* sourceBytes, int sourceLen, char* contextBytes, int contextLen, char* eventsBytes, int eventsLen, char* errMsg, uint64_t* txnOut, char** errOut);
 extern int DSPlatformGetVar(uint64_t platformHandle, char* name, char* varName, char** resultOut, int* resultLen, char** errOut);
 extern int DSPlatformGetTrace(uint64_t platformHandle, char* name, char** resultOut, int* resultLen, char** errOut);
 extern int DSListenRecv(uint64_t listenHandleID, char** resultOut, int* resultLen, char** errOut);
 extern int DSListenWrite(uint64_t writeID, int status, char* dataBytes, int dataLen, char** errOut);
 extern int DSListenAck(uint64_t ackID, uint64_t* txnID, char* errMsg, char** errOut);
 extern void DSCloseHandle(uint64_t handle);
+extern int DSPlatformMaxStackDepth(uint64_t platformHandle, int* depthOut, char** errOut);
 
 #ifdef __cplusplus
 }

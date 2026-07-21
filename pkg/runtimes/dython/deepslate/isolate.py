@@ -1,6 +1,25 @@
 from deepslate.errors import IsolateError, DSError
 from deepslate.blocks import Context, Event, EventNotify
-from deepslate.compiler import Instruction, Step, Branch, Select, Exit, Jump, Nop
+from deepslate.compiler import (
+    Instruction,
+    Step,
+    Branch,
+    Select,
+    Enter,
+    Exit,
+    Jump,
+    Nop,
+)
+
+
+def _yields(payload: "list[Event] | Enter | None") -> bool:
+    if payload is None:
+        return False
+
+    if isinstance(payload, Enter):
+        return True
+
+    return len(payload) > 0
 
 
 class Isolate:
@@ -22,6 +41,9 @@ class Isolate:
     def get_tick(self) -> int:
         return self._tick
 
+    def get_line(self) -> int:
+        return self._last_line()
+
     def get_context(self) -> Context:
         return self._context
 
@@ -33,28 +55,28 @@ class Isolate:
 
     def run(
         self, notify: EventNotify | None
-    ) -> tuple[list[Event] | None, int] | tuple[IsolateError, int]:
+    ) -> tuple[list[Event] | Enter | None, int] | tuple[IsolateError, int]:
         if notify is not None:
             notify_err = self._notify(notify)
             if notify_err is not None:
                 return notify_err, self._last_line()
 
         done = False
-        pending: list[Event] | None = None
+        payload: list[Event] | Enter | None = None
 
         while True:
             result = self._step()
             if isinstance(result, IsolateError):
                 return result, self._last_line()
 
-            done, pending = result
+            done, payload = result
 
-            if done or (pending is not None and len(pending) > 0):
-                return pending, self._last_line()
+            if done or _yields(payload):
+                return payload, self._last_line()
 
     def run_step(
         self, notify: EventNotify | None
-    ) -> tuple[bool, list[Event] | None] | tuple[IsolateError, int]:
+    ) -> tuple[bool, list[Event] | Enter | None] | tuple[IsolateError, int]:
         if notify is not None:
             err = self._notify(notify)
             if err is not None:
@@ -68,7 +90,7 @@ class Isolate:
 
     def _step(
         self,
-    ) -> tuple[bool, list[Event] | None] | IsolateError:
+    ) -> tuple[bool, list[Event] | Enter | None] | IsolateError:
         try:
             result = self._step_maybe_panic()
             self._tick += 1
@@ -83,9 +105,17 @@ class Isolate:
         except Exception as r:
             return IsolateError(message=f"isolate panicked on notify: {r}", error=r)
 
+    def callee_notify(self, callee_ctx: Context) -> IsolateError | None:
+        try:
+            return self._callee_notify_maybe_panic(callee_ctx)
+        except Exception as r:
+            return IsolateError(
+                message=f"isolate panicked on callee notify: {r}", error=r
+            )
+
     def _step_maybe_panic(
         self,
-    ) -> tuple[bool, list[Event] | None] | IsolateError:
+    ) -> tuple[bool, list[Event] | Enter | None] | IsolateError:
         if self._pc >= len(self._instructions):
             return True, None
 
@@ -121,6 +151,9 @@ class Isolate:
 
             return done(), events
 
+        elif isinstance(instr, Enter):
+            return done(), instr
+
         elif isinstance(instr, Exit):
             self._pc = len(self._instructions)
             return True, None
@@ -146,6 +179,19 @@ class Isolate:
         err = instr.trigger[notify.index()](self._context, notify)
         if err is not None:
             return IsolateError(message="unable to resolve notify", error=err)
+
+        self._pc += 1
+        return None
+
+    def _callee_notify_maybe_panic(self, callee_ctx: Context) -> IsolateError | None:
+        if self._pc >= len(self._instructions):
+            return IsolateError(message="isolate is done", error=None)
+
+        instr = self._instructions[self._pc]
+        if not isinstance(instr, Enter):
+            return IsolateError(message="not awaiting a call", error=None)
+
+        instr.callee_done(self._context, callee_ctx)
 
         self._pc += 1
         return None

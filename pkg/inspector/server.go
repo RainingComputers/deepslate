@@ -77,10 +77,12 @@ func SpawnInspector(platform platforms.Platform, addr string) context.CancelFunc
 func loadTemplates() *template.Template {
 	return template.Must(
 		template.New("").Funcs(template.FuncMap{
-			"hash":        hash,
-			"fmtLine":     fmtLine,
-			"formatAwait": formatAwait,
-			"isSpawn":     isSpawn,
+			"hash":     hash,
+			"fmtLine":  fmtLine,
+			"fmtStack": fmtStack,
+			"fmtTick":  fmtTick,
+			"fmtAwait": fmtAwait,
+			"isSpawn":  isSpawn,
 		}).ParseFS(content, "templates/*.html"),
 	)
 }
@@ -289,17 +291,7 @@ func handleInspectPage(
 	}
 
 	dark := dark(r)
-	hasSource := isolate.Source != ""
-
-	var sourceHTML template.HTML
-	if hasSource {
-		sourceHTML = syntaxHighlightCodeHTML(
-			isolate.Source,
-			isolate.Lang,
-			isolate.Line,
-			dark,
-		)
-	}
+	frames := buildFrames(isolate, dark)
 
 	data := inspectPageData{
 		navData: navData{
@@ -307,11 +299,10 @@ func handleInspectPage(
 			Version:  version,
 			Platform: platformName,
 		},
-		Isolate:    isolate,
-		Variables:  formatContext(isolate.Context),
-		Traces:     formatTraces(traces, isolate.Lang, dark),
-		SourceHTML: sourceHTML,
-		HasSource:  hasSource,
+		Isolate:   isolate,
+		IsolateID: isolate.ID,
+		Traces:    fmtTraces(traces, isolate.Lang, dark),
+		Frames:    frames,
 	}
 
 	writeHTML(tmpl, w, "inspect", data)
@@ -366,17 +357,7 @@ func handleInspectPageByName(
 	}
 
 	dark := dark(r)
-	hasSource := isolate.Source != ""
-
-	var sourceHTML template.HTML
-	if hasSource {
-		sourceHTML = syntaxHighlightCodeHTML(
-			isolate.Source,
-			isolate.Lang,
-			isolate.Line,
-			dark,
-		)
-	}
+	frames := buildFrames(isolate, dark)
 
 	data := inspectPageData{
 		navData: navData{
@@ -384,11 +365,10 @@ func handleInspectPageByName(
 			Version:  version,
 			Platform: platformName,
 		},
-		Isolate:    isolate,
-		Variables:  formatContext(isolate.Context),
-		Traces:     formatTraces(traces, isolate.Lang, dark),
-		SourceHTML: sourceHTML,
-		HasSource:  hasSource,
+		Isolate:   isolate,
+		IsolateID: isolate.ID,
+		Traces:    fmtTraces(traces, isolate.Lang, dark),
+		Frames:    frames,
 	}
 
 	writeHTML(tmpl, w, "inspect", data)
@@ -414,8 +394,10 @@ func handleVariablesFragment(
 		return
 	}
 
+	frames := buildFrames(isolate, dark(r))
+
 	data := variablesFragmentData{
-		Variables: formatContext(isolate.Context),
+		Frames: frames,
 	}
 
 	writeHTML(tmpl, w, "variables", data)
@@ -475,8 +457,8 @@ func handleTracesFragment(
 	}
 
 	data := tracesFragmentData{
-		Traces:    formatTraces(traces, isolate.Lang, dark(r)),
-		HasSource: isolate.Source != "",
+		Traces:    fmtTraces(traces, isolate.Lang, dark(r)),
+		HasSource: anySource(isolate),
 	}
 
 	writeHTML(tmpl, w, "traces", data)
@@ -502,20 +484,11 @@ func handleSourceFragment(
 		return
 	}
 
-	hasSource := isolate.Source != ""
-	var sourceHTML template.HTML
-	if hasSource {
-		sourceHTML = syntaxHighlightCodeHTML(
-			isolate.Source,
-			isolate.Lang,
-			isolate.Line,
-			dark(r),
-		)
-	}
+	frames := buildFrames(isolate, dark(r))
 
 	data := sourceFragmentData{
-		SourceHTML: sourceHTML,
-		HasSource:  hasSource,
+		IsolateID: isolate.ID,
+		Frames:    frames,
 	}
 
 	writeHTML(tmpl, w, "source", data)

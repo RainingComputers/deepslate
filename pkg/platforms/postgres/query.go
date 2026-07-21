@@ -44,6 +44,21 @@ func fetchOneByteSlice(pool *pgxpool.Pool, query string, args ...any) ([]byte, e
 	})
 }
 
+func fetchOneByteSliceArray(
+	pool *pgxpool.Pool, query string, args ...any,
+) ([][]byte, error) {
+	return withPool(pool, func(conn *pgxpool.Conn) ([][]byte, error) {
+		var result [][]byte
+
+		err := conn.QueryRow(context.Background(), query, args...).Scan(&result)
+		if err != nil {
+			return nil, err
+		}
+
+		return result, nil
+	})
+}
+
 func fetchOne[T any](
 	pool *pgxpool.Pool,
 	query string,

@@ -40,6 +40,7 @@ type isolateTestStep struct {
 	wantDone   bool
 	wantPC     int
 	wantEvents int
+	wantEnter  bool
 	wantErr    bool
 	wantErrMsg string
 	wantVars   map[string]any
@@ -143,7 +144,7 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 	iso := runtime.NewIsolate(ctx, instr, 0, 0)
 
 	for i, step := range tt.steps {
-		done, events, err := iso.RunStep(step.notify)
+		done, events, enter, err := iso.RunStep(step.notify)
 
 		if step.wantErr {
 			if err == nil {
@@ -180,6 +181,15 @@ func runIsolateTest(t *testing.T, tt isolateTestCase) {
 				i,
 				len(events),
 				step.wantEvents,
+			)
+		}
+
+		if (enter != nil) != step.wantEnter {
+			t.Errorf(
+				"step %d enter mismatch got %v want %v",
+				i,
+				enter != nil,
+				step.wantEnter,
 			)
 		}
 

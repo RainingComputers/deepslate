@@ -11,10 +11,12 @@ from deepslate.blocks import (
     IfBlock,
     PassBlock,
     GotoBlock,
+    CallBlock,
     ProgramBlock,
     Context,
     StartFunc,
     TriggerFunc,
+    CalleeDoneTriggerFunc,
 )
 
 
@@ -45,6 +47,18 @@ class Branch:
 class Select:
     start: list[StartFunc]
     trigger: list[TriggerFunc]
+    line: int
+
+    def instr_line(self) -> int:
+        return self.line
+
+
+@dataclass
+class Enter:
+    label: str
+    program: str
+    args: Callable[[Context], dict[str, object]]
+    callee_done: CalleeDoneTriggerFunc
     line: int
 
     def instr_line(self) -> int:
@@ -110,6 +124,17 @@ def _compile_block(ctx: _CompileContext, blk: Block) -> None:
             Select(
                 start=starts,
                 trigger=triggers,
+                line=blk.line,
+            )
+        )
+
+    elif isinstance(blk, CallBlock):
+        ctx.instructions.append(
+            Enter(
+                label=blk.label,
+                program=blk.program,
+                args=blk.args,
+                callee_done=blk.callee_done,
                 line=blk.line,
             )
         )

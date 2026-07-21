@@ -593,9 +593,8 @@ def impure_call_test() -> ds.ProgramBlock:
 			want: `from deepslate import blocks as ds
 def program_call_test() -> ds.ProgramBlock:
     return ds.program(ds.body(8,
-        ds.sub_program(2, "child_ret", lambda ctx: {},
-        lambda ctx, id: ctx.set_var("__temp_16_0__", id)),
-        ds.join(2, lambda ctx: ctx.get_var("__temp_16_0__", str), [lambda ctx, child_ctx: ctx.set_var("__temp_16_1__", ds.get_return(child_ctx, 0, int))]),
+        ds.call(2, "child_ret", "child_ret", lambda ctx: {},
+        [lambda ctx, callee_ctx: ctx.set_var("__temp_16_1__", ds.get_return(callee_ctx, 0, int))]),
         ds.sync(2, lambda ctx: ctx.set_var("result", (ctx.get_var("__temp_16_1__", int)))),
         ds.ret(3, lambda ctx: ctx.set_var("__return_0__", (ctx.get_var("result", int))))), <input>, "program_call_test")
 `,

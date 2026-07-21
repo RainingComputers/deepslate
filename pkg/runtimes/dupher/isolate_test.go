@@ -190,6 +190,29 @@ func TestIsolate(t *testing.T) {
 			},
 		},
 		{
+			name: "call does not advance pc",
+			prog: runtime.Program(runtime.Body(0,
+				runtime.Call(
+					1,
+					"Callee",
+					"Callee",
+					func(ctx runtime.Context) map[string]any {
+						return map[string]any{"a": 1}
+					},
+					[]func(runtime.Context, runtime.Context){
+						func(ctx runtime.Context, calleeCtx runtime.Context) {
+							ctx.SetVar("returned", true)
+						},
+					},
+				),
+				runtime.Sync(2, func(ctx runtime.Context) { ctx.SetVar("after", true) }),
+			), "", ""),
+			steps: []isolateTestStep{
+				{wantDone: false, wantPC: 0, wantEvents: 0, wantEnter: true},
+				{wantDone: false, wantPC: 0, wantEvents: 0, wantEnter: true},
+			},
+		},
+		{
 			name: "notify when not awaiting",
 			prog: runtime.Program(runtime.Body(0,
 				runtime.Sync(1, func(ctx runtime.Context) { ctx.SetVar("x", 1) }),

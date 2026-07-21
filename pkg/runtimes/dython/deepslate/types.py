@@ -155,14 +155,6 @@ class MutexReleaseEvent:
         return self.id
 
 
-@dataclass
-class JoinEvent:
-    id: str
-
-    def key(self) -> str:
-        return self.id
-
-
 class EventNotify(Protocol):
     def target(self) -> int: ...
 
@@ -358,20 +350,6 @@ class MutexAcquireEventNotify:
 class MutexReleaseEventNotify:
     targ: int
     idx: int
-    err: str | None
-
-    def target(self) -> int:
-        return self.targ
-
-    def index(self) -> int:
-        return self.idx
-
-
-@dataclass
-class JoinEventNotify:
-    targ: int
-    idx: int
-    ctx: "Context"
     err: str | None
 
     def target(self) -> int:
@@ -590,14 +568,6 @@ def _inter_events(events: list[Event]) -> list[EventUnion]:
                 )
             )
 
-        elif isinstance(event, JoinEvent):
-            result.append(
-                EventUnion(
-                    type="JoinEvent",
-                    id=event.id,
-                )
-            )
-
     return result
 
 
@@ -734,15 +704,15 @@ def _uninter_event_notify(
             err=u.err if u.err else None,
         )
 
-    if u.type == "JoinEventNotify":
-        return JoinEventNotify(
-            targ=u.targ,
-            idx=u.idx,
-            ctx=deser_ctx(u.ctx) if u.ctx else Context(),
-            err=u.err if u.err else None,
-        )
-
     return None
+
+
+def ser_int_list(values: list[int]) -> bytes:
+    return msgpack_encoder.encode(values)
+
+
+def ser_str_list(values: list[str]) -> bytes:
+    return msgpack_encoder.encode(values)
 
 
 def ser_ctx(ctx: Context) -> bytes:
@@ -763,6 +733,38 @@ def ser_ctx(ctx: Context) -> bytes:
     }
 
     return msgpack_encoder.encode(data)
+
+
+def deser_ctx(data: bytes) -> Context:
+    if len(data) == 0:
+        return Context()
+
+    raw = msgpack_decoder.decode(data)
+
+    nctx = NormContext(
+        ints=raw.get("ints", {}),
+        bools=raw.get("bools", {}),
+        strs=raw.get("strs", {}),
+        floats=raw.get("floats", {}),
+        bytes_=raw.get("bytes", {}),
+        errors=raw.get("errors", {}),
+        structs=raw.get("structs", {}),
+    )
+
+    vars_, vars_ser = _uninter_context(nctx)
+
+    return Context(vars=vars_, vars_ser=vars_ser)
+
+
+def ser_ctx_list(ctxs: list[Context]) -> bytes:
+    return msgpack_encoder.encode([ser_ctx(ctx) for ctx in ctxs])
+
+
+def deser_ctx_list(data: bytes) -> list[Context]:
+    return [
+        deser_ctx(ctx_bytes) if ctx_bytes else Context()
+        for ctx_bytes in msgpack_decoder.decode(data)
+    ]
 
 
 def ser_events(events: list[Event]) -> bytes:
@@ -801,27 +803,6 @@ def ser_events(events: list[Event]) -> bytes:
         data.append(d)
 
     return msgpack_encoder.encode(data)
-
-
-def deser_ctx(data: bytes) -> Context:
-    if len(data) == 0:
-        return Context()
-
-    raw = msgpack_decoder.decode(data)
-
-    nctx = NormContext(
-        ints=raw.get("ints", {}),
-        bools=raw.get("bools", {}),
-        strs=raw.get("strs", {}),
-        floats=raw.get("floats", {}),
-        bytes_=raw.get("bytes", {}),
-        errors=raw.get("errors", {}),
-        structs=raw.get("structs", {}),
-    )
-
-    vars_, vars_ser = _uninter_context(nctx)
-
-    return Context(vars=vars_, vars_ser=vars_ser)
 
 
 class FuncType(IntEnum):
@@ -871,7 +852,17 @@ def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
 
 def deser_notification(
     data: bytes,
-) -> tuple[int, int, int, int, int, str, int, Context, EventNotify | None]:
+) -> tuple[
+    int,
+    int,
+    int,
+    list[int],
+    list[int],
+    list[int],
+    list[str],
+    list[Context],
+    EventNotify | None,
+]:
     raw = msgpack_decoder.decode(data)
 
     notify_raw = raw.get("notify")
@@ -890,17 +881,19 @@ def deser_notification(
             ctx=notify_raw.get("ctx", b""),
         )
 
-    ctx_bytes = raw.get("ctx", b"")
-    ctx = deser_ctx(ctx_bytes) if ctx_bytes else Context()
+    ctxs = [
+        deser_ctx(ctx_bytes) if ctx_bytes else Context()
+        for ctx_bytes in raw.get("ctx", [])
+    ]
 
     return (
         raw.get("ack_id", 0),
         raw.get("id", 0),
-        raw.get("pc", 0),
-        raw.get("line", 0),
-        raw.get("tick", 0),
-        raw.get("program", ""),
         raw.get("arrival", 0),
-        ctx,
+        raw.get("pc", []),
+        raw.get("line", []),
+        raw.get("tick", []),
+        raw.get("program", []),
+        ctxs,
         _uninter_event_notify(notify_union, raw.get("write_id", 0)),
     )

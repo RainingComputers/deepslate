@@ -702,6 +702,80 @@ func CallerFlowSpec() {
 			},
 		},
 		{
+			name:     "call_var_shadowing",
+			flowName: "ShadowCallerFlow",
+			source: map[string]string{
+				"shadowinner.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func ShadowInnerSpec(seed int) int {
+	shared := 99
+	prelude.Sleep(3 * time.Second)
+	return shared + seed
+}
+`,
+				"shadowcaller.ds.go": `package main
+
+func ShadowCallerFlowSpec() {
+	shared := 1
+	total := ShadowInnerSpec(1)
+	_ = shared
+	_ = total
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 2 * time.Second,
+					wantVars: map[string]any{
+						"shared": 99,
+					},
+				},
+				{
+					sleep: 4 * time.Second,
+					wantVars: map[string]any{
+						"shared": 1,
+						"total":  100,
+					},
+				},
+			},
+		},
+		{
+			name:     "callee_error_halts_caller",
+			flowName: "ErrCallerFlow",
+			source: map[string]string{
+				"errinner.ds.go": `package main
+
+func ErrInnerSpec(a int) int {
+	zero := 0
+	return a / zero
+}
+`,
+				"errcaller.ds.go": `package main
+
+func ErrCallerFlowSpec() {
+	var reached int = 0
+	value := ErrInnerSpec(1)
+	reached = 1
+	_ = value
+	_ = reached
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 3 * time.Second,
+					wantVars: map[string]any{
+						"reached": 0,
+					},
+				},
+			},
+		},
+		{
 			name:     "flow_function_call_no_return",
 			flowName: "VoidCallerFlow",
 			source: map[string]string{
@@ -775,6 +849,46 @@ func JoinCallerFlowSpec() {
 					sleep: 3 * time.Second,
 					wantVars: map[string]any{
 						"value": 42,
+					},
+				},
+			},
+		},
+		{
+			name:     "nested_call_stack_suspend",
+			flowName: "StackCallerFlow",
+			source: map[string]string{
+				"stackinner.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func StackInnerSpec(a int) int {
+	prelude.Sleep(4 * time.Second)
+	return a + 1
+}
+`,
+				"stackouter.ds.go": `package main
+
+func StackOuterSpec(a int) int {
+	inner := StackInnerSpec(a)
+	return inner + 1
+}
+`,
+				"stackcaller.ds.go": `package main
+
+func StackCallerFlowSpec() {
+	value := StackOuterSpec(1)
+	_ = value
+}
+`,
+			},
+			steps: []workerTestStep{
+				{
+					sleep: 5 * time.Second,
+					wantVars: map[string]any{
+						"value": 3,
 					},
 				},
 			},

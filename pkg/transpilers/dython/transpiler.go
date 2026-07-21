@@ -1120,19 +1120,18 @@ func callExprProgram(
 		return "", "", err
 	}
 
-	spawnIdVar := retVar(node.Position, 0)
-	ctx.EmitSuspend(funcCallProgram(funcName, entries, spawnIdVar, node.Line))
-
 	retVarName := retVar(node.Position, 1)
 
 	var retEntries []string
 	if retType != "" {
 		retEntries = append(
-			retEntries, joinRetEntry(retVarName, retType, 0),
+			retEntries, callRetEntry(retVarName, retType, 0),
 		)
 	}
 
-	ctx.Emit(joinWrap(spawnIdVar, retEntries, node.Line))
+	ctx.EmitSuspend(
+		callWrap(node.Fun, funcName, entries, retEntries, node.Line),
+	)
 
 	if retType == "" {
 		return "", "", nil

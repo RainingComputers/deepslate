@@ -210,32 +210,39 @@ static PyObject* py_platform_allocate(PyObject* self, PyObject* args) {
     return PyLong_FromUnsignedLongLong(alloc_id);
 }
 
+
 static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     uint64_t platform_handle;
-    int pc;
-    int line;
-    int tick;
+    const char* pc_bytes;
+    Py_ssize_t pc_len;
+    const char* line_bytes;
+    Py_ssize_t line_len;
+    const char* tick_bytes;
+    Py_ssize_t tick_len;
+    const char* program_bytes;
+    Py_ssize_t program_len;
+    const char* source_bytes;
+    Py_ssize_t source_len;
+    const char* context_bytes;
+    Py_ssize_t context_len;
     const char* events_bytes;
     Py_ssize_t events_len;
     const char* err_msg;
     const char* name;
-    const char* program;
-    const char* source;
     const char* lang;
     uint64_t alloc_id;
-    const char* context_bytes;
-    Py_ssize_t context_len;
     PyObject* txn_id_obj;
     uint64_t id;
     int exists;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "Kiiiy#sssssKy#O", &platform_handle,
-                          &pc, &line,
-                          &tick, &events_bytes, &events_len, &err_msg, &name,
-                          &program, &source, &lang, &alloc_id, &context_bytes,
-                          &context_len, &txn_id_obj)) {
+    if (!PyArg_ParseTuple(args, "Ky#y#y#y#y#y#y#sssKO", &platform_handle,
+                          &pc_bytes, &pc_len, &line_bytes, &line_len,
+                          &tick_bytes, &tick_len, &program_bytes, &program_len,
+                          &source_bytes, &source_len, &context_bytes,
+                          &context_len, &events_bytes, &events_len,
+                          &err_msg, &name, &lang, &alloc_id, &txn_id_obj)) {
         return NULL;
     }
 
@@ -248,11 +255,14 @@ static PyObject* py_platform_spawn(PyObject* self, PyObject* args) {
     }
 
     Py_BEGIN_ALLOW_THREADS
-    ok = DSPlatformSpawn(platform_handle,
-                          pc, line, tick, (char*)events_bytes,
+    ok = DSPlatformSpawn(platform_handle, (char*)pc_bytes, (int)pc_len,
+                          (char*)line_bytes, (int)line_len, (char*)tick_bytes,
+                          (int)tick_len, (char*)program_bytes,
+                          (int)program_len, (char*)source_bytes,
+                          (int)source_len, (char*)context_bytes,
+                          (int)context_len, (char*)events_bytes,
                           (int)events_len, (char*)err_msg, (char*)name,
-                          (char*)program, (char*)source, (char*)lang, alloc_id,
-                          (char*)context_bytes, (int)context_len, txn_id_ptr,
+                          (char*)lang, alloc_id, txn_id_ptr,
                           &id, &exists, &error);
     Py_END_ALLOW_THREADS
 
@@ -329,34 +339,45 @@ static PyObject* py_platform_update(PyObject* self, PyObject* args) {
     const char* notification_bytes;
     Py_ssize_t notification_len;
     uint64_t isolate_id;
-    int curr_tick;
-    int pc;
-    int line;
-    int next_tick;
+    const char* pc_bytes;
+    Py_ssize_t pc_len;
+    const char* line_bytes;
+    Py_ssize_t line_len;
+    const char* tick_bytes;
+    Py_ssize_t tick_len;
+    const char* program_bytes;
+    Py_ssize_t program_len;
+    const char* source_bytes;
+    Py_ssize_t source_len;
+    const char* context_bytes;
+    Py_ssize_t context_len;
     const char* events_bytes;
     Py_ssize_t events_len;
     const char* err_msg;
-    const char* source;
-    const char* context_bytes;
-    Py_ssize_t context_len;
     uint64_t txn_id;
     char* error = NULL;
     int ok;
 
-    if (!PyArg_ParseTuple(args, "Ky#Kiiiiy#ssy#", &platform_handle,
+    if (!PyArg_ParseTuple(args, "Ky#Ky#y#y#y#y#y#y#s", &platform_handle,
                           &notification_bytes, &notification_len,
-                          &isolate_id, &curr_tick, &pc, &line, &next_tick,
-                          &events_bytes, &events_len, &err_msg, &source,
-                          &context_bytes, &context_len)) {
+                          &isolate_id, &pc_bytes, &pc_len, &line_bytes,
+                          &line_len, &tick_bytes, &tick_len, &program_bytes,
+                          &program_len, &source_bytes, &source_len,
+                          &context_bytes, &context_len, &events_bytes,
+                          &events_len, &err_msg)) {
         return NULL;
     }
 
     Py_BEGIN_ALLOW_THREADS
     ok = DSPlatformUpdate(platform_handle, (char*)notification_bytes,
-                          (int)notification_len, isolate_id, curr_tick, pc,
-                          line, next_tick, (char*)events_bytes, (int)events_len,
-                          (char*)err_msg, (char*)source, (char*)context_bytes,
-                          (int)context_len, &txn_id, &error);
+                          (int)notification_len, isolate_id, (char*)pc_bytes,
+                          (int)pc_len, (char*)line_bytes, (int)line_len,
+                          (char*)tick_bytes, (int)tick_len,
+                          (char*)program_bytes, (int)program_len,
+                          (char*)source_bytes, (int)source_len,
+                          (char*)context_bytes, (int)context_len,
+                          (char*)events_bytes, (int)events_len,
+                          (char*)err_msg, &txn_id, &error);
     Py_END_ALLOW_THREADS
 
     if (!ok) {
@@ -527,6 +548,29 @@ static PyObject* py_close_handle(PyObject* self, PyObject* args) {
     Py_RETURN_NONE;
 }
 
+static PyObject* py_platform_max_stack_depth(PyObject* self, PyObject* args) {
+    uint64_t platform_handle;
+    int depth;
+    char* error = NULL;
+    int ok;
+
+    if (!PyArg_ParseTuple(args, "K", &platform_handle)) {
+        return NULL;
+    }
+
+    Py_BEGIN_ALLOW_THREADS
+    ok = DSPlatformMaxStackDepth(platform_handle, &depth, &error);
+    Py_END_ALLOW_THREADS
+
+    if (!ok) {
+        PyErr_SetString(PlatformError, error);
+        free(error);
+        return NULL;
+    }
+
+    return PyLong_FromLong(depth);
+}
+
 static PyMethodDef LibdpslMethods[] = {
     {"transpile", py_transpile, METH_VARARGS, NULL},
     {"new_postgres", py_new_postgres, METH_VARARGS, NULL},
@@ -541,6 +585,7 @@ static PyMethodDef LibdpslMethods[] = {
     {"listen_ack", py_listen_ack, METH_VARARGS, NULL},
     {"listen_write", py_listen_write, METH_VARARGS, NULL},
     {"close_handle", py_close_handle, METH_VARARGS, NULL},
+    {"platform_max_stack_depth", py_platform_max_stack_depth, METH_VARARGS, NULL},
     {NULL, NULL, 0, NULL}
 };
 

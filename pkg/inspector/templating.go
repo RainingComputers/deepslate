@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,13 +53,24 @@ type isolatesPageData struct {
 	PrevBefore uint
 }
 
+type frameData struct {
+	PaneID     string
+	TabID      string
+	VarsID     string
+	PaneClass  string
+	VarsClass  string
+	Program    string
+	HasSource  bool
+	SourceHTML template.HTML
+	Variables  map[string]string
+}
+
 type inspectPageData struct {
 	navData
-	Isolate    platforms.IsolateState
-	Variables  map[string]string
-	Traces     []traceData
-	SourceHTML template.HTML
-	HasSource  bool
+	Isolate   platforms.IsolateState
+	IsolateID uint
+	Traces    []traceData
+	Frames    []frameData
 }
 
 type errorPageData struct {
@@ -68,7 +80,7 @@ type errorPageData struct {
 }
 
 type variablesFragmentData struct {
-	Variables map[string]string
+	Frames []frameData
 }
 
 type statusFragmentData struct {
@@ -81,8 +93,8 @@ type tracesFragmentData struct {
 }
 
 type sourceFragmentData struct {
-	SourceHTML template.HTML
-	HasSource  bool
+	IsolateID uint
+	Frames    []frameData
 }
 
 type statsFragmentData struct {
@@ -99,6 +111,57 @@ type isolatesTableFragmentData struct {
 	PrevBefore uint
 }
 
+func hasSource(isolate platforms.IsolateState) []bool {
+	flags := make([]bool, len(isolate.Source))
+
+	for i, source := range isolate.Source {
+		flags[i] = source != ""
+	}
+
+	return flags
+}
+
+func anySource(isolate platforms.IsolateState) bool {
+	return slices.Contains(hasSource(isolate), true)
+}
+
+func buildFrames(isolate platforms.IsolateState, dark bool) []frameData {
+	frames := make([]frameData, len(isolate.Source))
+	flags := hasSource(isolate)
+
+	for i, source := range isolate.Source {
+		paneClass := "source-tab-pane"
+		varsClass := "frame-vars"
+
+		if i == len(isolate.Source)-1 {
+			paneClass += " source-tab-pane-default"
+			varsClass += " frame-vars-default"
+		}
+
+		key := fmt.Sprintf("%d-%d", isolate.ID, i)
+
+		frames[i] = frameData{
+			PaneID:    "frame-" + key,
+			TabID:     "source-tab-" + key,
+			VarsID:    "vars-" + key,
+			PaneClass: paneClass,
+			VarsClass: varsClass,
+			Program:   isolate.Program[i],
+			HasSource: flags[i],
+			SourceHTML: syntaxHighlightCodeHTML(
+				source, isolate.Lang, isolate.Line[i], dark,
+			),
+			Variables: fmtContext(isolate.Context[i]),
+		}
+	}
+
+	return frames
+}
+
+func isSpawn(key string) bool {
+	return strings.HasPrefix(key, "spawn-")
+}
+
 func hash(v any) string {
 	h := fnv.New32a()
 	fmt.Fprintf(h, "%v", v)
@@ -113,11 +176,20 @@ func fmtLine(line int) string {
 	return strconv.Itoa(line)
 }
 
-func isSpawn(key string) bool {
-	return strings.HasPrefix(key, "spawn-")
+func fmtStack(programs []string) string {
+	return strings.Join(programs, " › ")
 }
 
-func formatContext(ctxBytes []byte) map[string]string {
+func fmtTick(ticks []int) string {
+	parts := make([]string, len(ticks))
+	for i, tick := range ticks {
+		parts[i] = strconv.Itoa(tick)
+	}
+
+	return strings.Join(parts, ".")
+}
+
+func fmtContext(ctxBytes []byte) map[string]string {
 	if len(ctxBytes) == 0 {
 		return nil
 	}
@@ -172,7 +244,7 @@ func formatContext(ctxBytes []byte) map[string]string {
 	return result
 }
 
-func formatAwait(events []byte) []string {
+func fmtAwait(events []byte) []string {
 	if len(events) == 0 {
 		return []string{}
 	}
@@ -190,7 +262,7 @@ func formatAwait(events []byte) []string {
 	return result
 }
 
-func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData {
+func fmtTraces(traces []platforms.Trace, lang string, dark bool) []traceData {
 	result := make([]traceData, len(traces))
 
 	for i, t := range traces {
@@ -203,8 +275,8 @@ func formatTraces(traces []platforms.Trace, lang string, dark bool) []traceData 
 			BeforeLine: t.LineBefore,
 			AfterLine:  t.LineAfter,
 			UpdatedUTC: time.UnixMilli(t.Updated).UTC().Format(time.RFC3339),
-			BeforeVars: formatContext(t.BeforeCtx),
-			AfterVars:  formatContext(t.AfterCtx),
+			BeforeVars: fmtContext(t.BeforeCtx),
+			AfterVars:  fmtContext(t.AfterCtx),
 		}
 
 		if t.BeforeSource != "" {

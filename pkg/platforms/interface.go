@@ -170,10 +170,6 @@ type MutexReleaseEvent struct {
 	Id string `json:"id"`
 }
 
-type JoinEvent struct {
-	Id string `json:"id"`
-}
-
 func (e HttpRequestEvent) Key() string    { return e.Url }
 func (e HttpListenEvent) Key() string     { return e.Url }
 func (e HttpListenExclEvent) Key() string { return e.Url }
@@ -191,7 +187,6 @@ func (e WaitGroupWaitEvent) Key() string   { return e.Id }
 func (e MutexCreateEvent) Key() string     { return e.Id }
 func (e MutexAcquireEvent) Key() string    { return e.Id }
 func (e MutexReleaseEvent) Key() string    { return e.Id }
-func (e JoinEvent) Key() string            { return e.Id }
 
 type EventNotify interface {
 	Target() uint
@@ -292,13 +287,6 @@ type MutexReleaseEventNotify struct {
 	Id   string
 	Err  string
 }
-type JoinEventNotify struct {
-	Targ uint
-	Idx  uint
-	Id   string
-	Ctx  Context
-	Err  string
-}
 
 func (e HttpListenEventNotify) Target() uint      { return e.Targ }
 func (e HttpListenExclEventNotify) Target() uint  { return e.Targ }
@@ -315,7 +303,6 @@ func (e WaitGroupWaitEventNotify) Target() uint   { return e.Targ }
 func (e MutexCreateEventNotify) Target() uint     { return e.Targ }
 func (e MutexAcquireEventNotify) Target() uint    { return e.Targ }
 func (e MutexReleaseEventNotify) Target() uint    { return e.Targ }
-func (e JoinEventNotify) Target() uint            { return e.Targ }
 func (e HttpListenEventNotify) Index() uint       { return e.Idx }
 func (e HttpListenExclEventNotify) Index() uint   { return e.Idx }
 func (e TimerEventNotify) Index() uint            { return e.Idx }
@@ -331,7 +318,6 @@ func (e WaitGroupWaitEventNotify) Index() uint    { return e.Idx }
 func (e MutexCreateEventNotify) Index() uint      { return e.Idx }
 func (e MutexAcquireEventNotify) Index() uint     { return e.Idx }
 func (e MutexReleaseEventNotify) Index() uint     { return e.Idx }
-func (e JoinEventNotify) Index() uint             { return e.Idx }
 func (e HttpListenEventNotify) Key() string       { return e.Url }
 func (e HttpListenExclEventNotify) Key() string   { return e.Url }
 func (e TimerEventNotify) Key() string            { return e.Id }
@@ -347,7 +333,6 @@ func (e WaitGroupWaitEventNotify) Key() string    { return e.Id }
 func (e MutexCreateEventNotify) Key() string      { return e.Id }
 func (e MutexAcquireEventNotify) Key() string     { return e.Id }
 func (e MutexReleaseEventNotify) Key() string     { return e.Id }
-func (e JoinEventNotify) Key() string             { return e.Id }
 
 type Trace struct {
 	ID           uint   `db:"id"`
@@ -370,12 +355,12 @@ type PlatformNotification struct {
 	Ack     func(txn any, err error)
 	Notify  EventNotify
 	ID      uint
-	PC      int
-	Line    int
-	Tick    int
-	Program string
 	Arrival int64
-	Ctx     Context
+	PC      []int
+	Line    []int
+	Tick    []int
+	Program []string
+	Ctx     []Context
 }
 
 type WorkersSummary struct {
@@ -387,18 +372,18 @@ type WorkersSummary struct {
 }
 
 type IsolateState struct {
-	ID        uint   `db:"id"`
-	Name      string `db:"name"`
-	Program   string `db:"program"`
-	Source    string `db:"source"`
-	Lang      string `db:"lang"`
-	Line      int    `db:"line"`
-	Tick      int    `db:"tick"`
-	Events    []byte `db:"events"`
-	Status    string `db:"status"`
-	Error     string `db:"error"`
-	Context   []byte `db:"context"`
-	CreatedAt int64  `db:"created_at"`
+	ID        uint     `db:"id"`
+	Name      string   `db:"name"`
+	Lang      string   `db:"lang"`
+	Line      []int    `db:"line"`
+	Tick      []int    `db:"tick"`
+	Program   []string `db:"program"`
+	Source    []string `db:"source"`
+	Context   [][]byte `db:"context"`
+	Events    []byte   `db:"events"`
+	Status    string   `db:"status"`
+	Error     string   `db:"error"`
+	CreatedAt int64    `db:"created_at"`
 }
 
 type IsolateListResult struct {
@@ -413,28 +398,29 @@ type IsolateListResult struct {
 type Platform interface {
 	Allocate() (uint, error)
 	Spawn(
-		pc int,
-		line int,
-		tick int,
+		pc []int,
+		line []int,
+		tick []int,
+		program []string,
+		source []string,
+		ctx []Context,
 		events []Event,
 		err error,
 		name string,
-		program string,
-		source string,
 		lang string,
 		allocid uint,
-		ctx Context,
 		txn any,
 	) (uint, bool, error)
 	Update(
 		notification PlatformNotification,
-		pc int,
-		line int,
-		next_tick int,
+		pc []int,
+		line []int,
+		next_tick []int,
+		program []string,
+		source []string,
+		ctx []Context,
 		events []Event,
 		err error,
-		source string,
-		ctx Context,
 	) (any, error)
 	GetVar(name string, var_ string) (any, error)
 	GetTrace(name string) ([]Trace, error)
@@ -449,4 +435,5 @@ type Platform interface {
 	InspectorGetByName(name string) (IsolateState, error)
 	InspectorTraces(id uint) ([]Trace, error)
 	InspectorList(before uint, after uint, limit uint) (IsolateListResult, error)
+	MaxStackDepth() int
 }

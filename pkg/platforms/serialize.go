@@ -49,12 +49,12 @@ type PlatformNotificationUnion struct {
 	AckID   uint64            `msgpack:"ack_id,omitempty"`
 	WriteID uint64            `msgpack:"write_id,omitempty"`
 	ID      uint              `msgpack:"id,omitempty"`
-	PC      int               `msgpack:"pc,omitempty"`
-	Line    int               `msgpack:"line,omitempty"`
-	Tick    int               `msgpack:"tick,omitempty"`
-	Program string            `msgpack:"program,omitempty"`
 	Arrival int64             `msgpack:"arrival,omitempty"`
-	Ctx     []byte            `msgpack:"ctx,omitempty"`
+	PC      []int             `msgpack:"pc,omitempty"`
+	Line    []int             `msgpack:"line,omitempty"`
+	Tick    []int             `msgpack:"tick,omitempty"`
+	Program []string          `msgpack:"program,omitempty"`
+	Ctx     [][]byte          `msgpack:"ctx,omitempty"`
 	Notify  *EventNotifyUnion `msgpack:"notify,omitempty"`
 }
 
@@ -239,11 +239,6 @@ func interEvents(events []Event) []EventUnion {
 				Type: "MutexReleaseEvent",
 				Id:   e.Id,
 			}
-		case JoinEvent:
-			result[i] = EventUnion{
-				Type: "JoinEvent",
-				Id:   e.Id,
-			}
 		}
 	}
 
@@ -308,8 +303,6 @@ func uninterEvents(unions []EventUnion) []Event {
 			result[i] = MutexAcquireEvent{Id: u.Id}
 		case "MutexReleaseEvent":
 			result[i] = MutexReleaseEvent{Id: u.Id}
-		case "JoinEvent":
-			result[i] = JoinEvent{Id: u.Id}
 		}
 	}
 
@@ -413,15 +406,6 @@ func interEventNotify(notify EventNotify) (*EventNotifyUnion, error) {
 			Type: "MutexReleaseEventNotify",
 			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Err: n.Err,
 		}, nil
-	case JoinEventNotify:
-		ctxBytes, err := SerCtx(n.Ctx)
-		if err != nil {
-			return nil, err
-		}
-		return &EventNotifyUnion{
-			Type: "JoinEventNotify",
-			Targ: n.Targ, Idx: n.Idx, Id: n.Id, Ctx: ctxBytes, Err: n.Err,
-		}, nil
 	}
 
 	return nil, nil
@@ -519,15 +503,6 @@ func uninterEventNotify(u *EventNotifyUnion) (EventNotify, error) {
 			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
 			Err: u.Err,
 		}, nil
-	case "JoinEventNotify":
-		ctx, err := DeserCtx(u.Ctx)
-		if err != nil {
-			return nil, err
-		}
-		return JoinEventNotify{
-			Targ: u.Targ, Idx: u.Idx, Id: u.Id,
-			Ctx: ctx, Err: u.Err,
-		}, nil
 	}
 
 	return nil, nil
@@ -538,9 +513,14 @@ func interNotification(
 	writeID uint64,
 	notification PlatformNotification,
 ) (PlatformNotificationUnion, error) {
-	ctxBytes, err := SerCtx(notification.Ctx)
-	if err != nil {
-		return PlatformNotificationUnion{}, err
+	ctxSers := make([][]byte, len(notification.Ctx))
+	for i, ctx := range notification.Ctx {
+		ctxSer, err := SerCtx(ctx)
+		if err != nil {
+			return PlatformNotificationUnion{}, err
+		}
+
+		ctxSers[i] = ctxSer
 	}
 
 	notify, err := interEventNotify(notification.Notify)
@@ -552,12 +532,12 @@ func interNotification(
 		AckID:   ackID,
 		WriteID: writeID,
 		ID:      notification.ID,
+		Arrival: notification.Arrival,
 		PC:      notification.PC,
 		Line:    notification.Line,
 		Tick:    notification.Tick,
 		Program: notification.Program,
-		Arrival: notification.Arrival,
-		Ctx:     ctxBytes,
+		Ctx:     ctxSers,
 		Notify:  notify,
 	}, nil
 }
@@ -568,13 +548,24 @@ func uninterNotification(u PlatformNotificationUnion) (PlatformNotification, err
 		return PlatformNotification{}, err
 	}
 
+	ctxs := make([]Context, len(u.Ctx))
+	for i, ctxSer := range u.Ctx {
+		ctx, err := DeserCtx(ctxSer)
+		if err != nil {
+			return PlatformNotification{}, err
+		}
+
+		ctxs[i] = ctx
+	}
+
 	return PlatformNotification{
 		ID:      u.ID,
+		Arrival: u.Arrival,
 		PC:      u.PC,
 		Line:    u.Line,
 		Tick:    u.Tick,
 		Program: u.Program,
-		Arrival: u.Arrival,
+		Ctx:     ctxs,
 		Notify:  notify,
 	}, nil
 }
@@ -606,6 +597,62 @@ func SerErr(err error) string {
 	}
 
 	return ""
+}
+
+func SerIntList(values []int) ([]byte, error) {
+	data, err := msgpack.Marshal(values)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize int list",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserIntList(data []byte) ([]int, error) {
+	var values []int
+
+	if len(data) > 0 {
+		err := msgpack.Unmarshal(data, &values)
+		if err != nil {
+			return nil, &PlatformError{
+				Message: "unable to deserialize int list",
+				Err:     err,
+			}
+		}
+	}
+
+	return values, nil
+}
+
+func SerStrList(values []string) ([]byte, error) {
+	data, err := msgpack.Marshal(values)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize string list",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserStrList(data []byte) ([]string, error) {
+	var values []string
+
+	if len(data) > 0 {
+		err := msgpack.Unmarshal(data, &values)
+		if err != nil {
+			return nil, &PlatformError{
+				Message: "unable to deserialize string list",
+				Err:     err,
+			}
+		}
+	}
+
+	return values, nil
 }
 
 func SerCtx(ctx Context) ([]byte, error) {
@@ -643,6 +690,55 @@ func DeserCtx(ctxSer []byte) (Context, error) {
 	return ctx, nil
 }
 
+func SerCtxList(ctxs []Context) ([]byte, error) {
+	ctxSers := make([][]byte, len(ctxs))
+
+	for i, ctx := range ctxs {
+		ctxSer, err := SerCtx(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		ctxSers[i] = ctxSer
+	}
+
+	data, err := msgpack.Marshal(ctxSers)
+	if err != nil {
+		return nil, &PlatformError{
+			Message: "unable to serialize context list",
+			Err:     err,
+		}
+	}
+
+	return data, nil
+}
+
+func DeserCtxList(ctxListSer []byte) ([]Context, error) {
+	var ctxSers [][]byte
+
+	if len(ctxListSer) > 0 {
+		err := msgpack.Unmarshal(ctxListSer, &ctxSers)
+		if err != nil {
+			return nil, &PlatformError{
+				Message: "unable to deserialize context list",
+				Err:     err,
+			}
+		}
+	}
+
+	ctxs := make([]Context, len(ctxSers))
+	for i, ctxSer := range ctxSers {
+		ctx, err := DeserCtx(ctxSer)
+		if err != nil {
+			return nil, err
+		}
+
+		ctxs[i] = ctx
+	}
+
+	return ctxs, nil
+}
+
 func SerCtxJSON(ctx Context) ([]byte, error) {
 	nctx, err := interContext(ctx)
 	if err != nil {
@@ -676,6 +772,36 @@ func DeserCtxJSON(ctxSer []byte) (Context, error) {
 	ctx := uninterContext(nctx)
 
 	return ctx, nil
+}
+
+func SerCtxListJSON(ctxs []Context) ([][]byte, error) {
+	ctxSers := make([][]byte, len(ctxs))
+
+	for i, ctx := range ctxs {
+		ctxSer, err := SerCtxJSON(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		ctxSers[i] = ctxSer
+	}
+
+	return ctxSers, nil
+}
+
+func DeserCtxListJSON(ctxSers [][]byte) ([]Context, error) {
+	ctxs := make([]Context, len(ctxSers))
+
+	for i, ctxSer := range ctxSers {
+		ctx, err := DeserCtxJSON(ctxSer)
+		if err != nil {
+			return nil, err
+		}
+
+		ctxs[i] = ctx
+	}
+
+	return ctxs, nil
 }
 
 func SerEvents(events []Event) ([]byte, error) {

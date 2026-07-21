@@ -1359,20 +1359,19 @@ func callExprProgram(
 		return nil, nil, err
 	}
 
-	spawnIdVar := retVar(node.Position, 0)
-	ctx.EmitSuspend(funcCallProgram(funcName, entries, spawnIdVar, node.Line))
-
 	var retEntries []string
 	var getVarExprs []string
 	for i, retType := range retTypes {
 		retVarName := retVar(node.Position, i+1)
 		retEntries = append(
-			retEntries, joinRetEntry(retVarName, retType, i),
+			retEntries, callRetEntry(retVarName, retType, i),
 		)
 		getVarExprs = append(getVarExprs, getVar(retVarName, retType))
 	}
 
-	ctx.Emit(joinWrap(spawnIdVar, retEntries, node.Line))
+	ctx.EmitSuspend(
+		callWrap(node.Fun, funcName, entries, retEntries, node.Line),
+	)
 
 	return getVarExprs, retTypes, nil
 }

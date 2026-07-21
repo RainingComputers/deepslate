@@ -722,6 +722,76 @@ async def caller_flow():
             want_traces=[],
         ),
         WorkerTestCase(
+            name="call_var_shadowing",
+            flow_name="shadow_caller_flow",
+            source={
+                "shadow_inner.py": """\
+from deepslate import flow, sleep
+
+
+@flow
+async def shadow_inner(seed: int) -> int:
+    shared: int = 99
+    await sleep(3.0)
+    return shared + seed
+""",
+                "shadow_caller_flow.py": """\
+from deepslate import flow
+from .shadow_inner import shadow_inner
+
+
+@flow
+async def shadow_caller_flow():
+    shared: int = 1
+    total: int = await shadow_inner(1)
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=2.0,
+                    want_vars={"shared": 99},
+                ),
+                WorkerTestStep(
+                    sleep=4.0,
+                    want_vars={"shared": 1, "total": 100},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="callee_error_halts_caller",
+            flow_name="err_caller_flow",
+            source={
+                "err_inner.py": """\
+from deepslate import flow
+
+
+@flow
+async def err_inner(a: int) -> int:
+    zero: int = 0
+    return a % zero
+""",
+                "err_caller_flow.py": """\
+from deepslate import flow
+from .err_inner import err_inner
+
+
+@flow
+async def err_caller_flow():
+    reached: int = 0
+    value: int = await err_inner(1)
+    reached = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=3.0,
+                    want_vars={"reached": 0},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="flow_function_call_no_return",
             flow_name="caller_flow",
             source={
@@ -862,6 +932,47 @@ async def join_caller() -> None:
                 WorkerTestStep(
                     sleep=2.0,
                     want_vars={"raw": b'{"Status": "healthy", "Code": 200}'},
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="nested_call_stack_suspend",
+            flow_name="stack_caller_flow",
+            source={
+                "stack_inner.py": """\
+from deepslate import flow, sleep
+
+
+@flow
+async def stack_inner(a: int) -> int:
+    await sleep(4.0)
+    return a + 1
+""",
+                "stack_outer.py": """\
+from deepslate import flow
+from .stack_inner import stack_inner
+
+
+@flow
+async def stack_outer(a: int) -> int:
+    inner: int = await stack_inner(a)
+    return inner + 1
+""",
+                "stack_caller_flow.py": """\
+from deepslate import flow
+from .stack_outer import stack_outer
+
+
+@flow
+async def stack_caller_flow():
+    value: int = await stack_outer(1)
+""",
+            },
+            steps=[
+                WorkerTestStep(
+                    sleep=6.0,
+                    want_vars={"value": 3},
                 ),
             ],
             want_traces=[],

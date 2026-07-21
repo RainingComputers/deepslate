@@ -29,6 +29,7 @@ func GetError(c Context, name string) *string {
 
 type StartFunc = func(ctx Context) (platforms.Event, error)
 type TriggerFunc = func(ctx Context, notify platforms.EventNotify) error
+type CalleeDoneTriggerFunc = func(ctx Context, calleeCtx Context)
 type Future struct {
 	start   StartFunc
 	trigger TriggerFunc
@@ -69,6 +70,13 @@ type GotoBlock struct {
 	line int
 	name string
 }
+type CallBlock struct {
+	label      string
+	line       int
+	program    string
+	args       func(Context) map[string]any
+	calleeDone CalleeDoneTriggerFunc
+}
 type ProgramBlock struct {
 	body   Block
 	Source string
@@ -83,6 +91,7 @@ func (RetBlock) isBlock()         {}
 func (IfBlock) isBlock()          {}
 func (PassBlock) isBlock()        {}
 func (GotoBlock) isBlock()        {}
+func (CallBlock) isBlock()        {}
 func (ProgramBlock) isBlock()     {}
 
 func Body(line int, stmts ...Block) BodyBlock {
@@ -316,24 +325,24 @@ func Release(line int, id func(Context) string) AwaitBlock {
 	)
 }
 
-func Join(line int, id func(Context) string, rets []func(Context, Context)) AwaitBlock {
-	return Await(line,
-		func(ctx Context) (platforms.Event, error) {
-			return platforms.JoinEvent{Id: id(ctx)}, nil
-		},
-		func(ctx Context, notify platforms.EventNotify) error {
-			joinNotify, ok := notify.(platforms.JoinEventNotify)
-			if !ok {
-				return nil
-			}
-
+func Call(
+	line int,
+	label string,
+	program string,
+	args func(Context) map[string]any,
+	rets []func(Context, Context),
+) CallBlock {
+	return CallBlock{
+		label:   label,
+		line:    line,
+		program: program,
+		args:    args,
+		calleeDone: func(ctx Context, calleeCtx Context) {
 			for _, ret := range rets {
-				ret(ctx, joinNotify.Ctx)
+				ret(ctx, calleeCtx)
 			}
-
-			return nil
 		},
-	)
+	}
 }
 
 func RecvAny(

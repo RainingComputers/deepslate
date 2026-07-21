@@ -26,31 +26,31 @@ def platform_listen(
 def platform_allocate(platform_handle: int) -> int: ...
 def platform_spawn(
     platform_handle: int,
-    pc: int,
-    line: int,
-    tick: int,
+    pc: bytes,
+    line: bytes,
+    tick: bytes,
+    program: bytes,
+    source: bytes,
+    context: bytes,
     events: bytes,
     err_msg: str,
     name: str,
-    program: str,
-    source: str,
     lang: str,
     alloc_id: int,
-    context: bytes,
     txn_id: int | None,
 ) -> tuple[int, int]: ...
 def platform_update(
     platform_handle: int,
     notification_bytes: bytes,
     isolate_id: int,
-    curr_tick: int,
-    pc: int,
-    line: int,
-    next_tick: int,
+    pc: bytes,
+    line: bytes,
+    tick: bytes,
+    program: bytes,
+    source: bytes,
+    context: bytes,
     events: bytes,
     err_msg: str,
-    source: str,
-    context: bytes,
 ) -> int: ...
 def platform_get_var(
     platform_handle: int,
@@ -62,3 +62,4 @@ def listen_recv(listen_handle: int) -> bytes: ...
 def listen_ack(ack_id: int, txn_id: int | None, err_msg: str) -> None: ...
 def listen_write(write_id: int, status: int, data: bytes) -> None: ...
 def close_handle(handle: int) -> None: ...
+def platform_max_stack_depth(platform_handle: int) -> int: ...

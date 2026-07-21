@@ -6,19 +6,32 @@ CREATE SEQUENCE isolate_id_seq START 1;
 CREATE TABLE isolates (
     id BIGINT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
-    program TEXT NOT NULL,
-    source TEXT NOT NULL,
     lang TEXT NOT NULL,
-    pc INT NOT NULL,
-    line INT NOT NULL,
-    tick INT NOT NULL CHECK (tick >= 0),
+    pc INT[] NOT NULL,
+    line INT[] NOT NULL,
+    tick INT[] NOT NULL,
+    program TEXT[] NOT NULL,
+    source TEXT[] NOT NULL,
+    context JSONB[] NOT NULL,
     events JSONB NOT NULL,
     status isolate_status NOT NULL,
     error TEXT NOT NULL,
-    context JSONB NOT NULL,
     lock INT NOT NULL DEFAULT -1,
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
+    CONSTRAINT tick_valid CHECK (
+        array_ndims(tick) = 1
+        AND array_length(tick, 1) >= 1
+        AND array_position(tick, NULL) IS NULL
+        AND 0 <= ALL (tick)
+    ),
+    CONSTRAINT frames_same_length CHECK (
+        array_length(pc, 1) = array_length(line, 1)
+        AND array_length(pc, 1) = array_length(tick, 1)
+        AND array_length(pc, 1) = array_length(program, 1)
+        AND array_length(pc, 1) = array_length(source, 1)
+        AND array_length(pc, 1) = array_length(context, 1)
+    ),
     CONSTRAINT await_only_for_awaiting CHECK (
         (
             status IN ('done', 'error')

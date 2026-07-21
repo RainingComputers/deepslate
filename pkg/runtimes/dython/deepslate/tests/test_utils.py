@@ -20,7 +20,7 @@ from deepslate.types import Context, EventNotify
 from deepslate.blocks import ProgramBlock
 from deepslate.isolate import Isolate, new_isolate
 from deepslate.errors import IsolateError
-from deepslate.compiler import compile, Branch, Jump
+from deepslate.compiler import compile, Branch, Enter, Jump
 
 
 @dataclass
@@ -45,6 +45,7 @@ class IsolateTestStep:
     want_done: Optional[bool] = None
     want_pc: Optional[int] = None
     want_events: Optional[int] = None
+    want_enter: Optional[bool] = None
     want_err: bool = False
     want_err_msg: str = ""
     want_vars: Optional[dict[str, Any]] = None
@@ -167,7 +168,9 @@ def assert_isolate_step(
         err_value,
     )
 
-    done, events = result
+    done, payload = result
+    enter = payload if isinstance(payload, Enter) else None
+    events = payload if isinstance(payload, list) else None
 
     if step.want_done is not None:
         assert done == step.want_done, "step %d done mismatch got %r want %r" % (
@@ -192,6 +195,15 @@ def assert_isolate_step(
             step_num,
             actual_events_count,
             step.want_events,
+        )
+
+    if step.want_enter is not None:
+        assert (
+            enter is not None
+        ) == step.want_enter, "step %d enter mismatch got %r want %r" % (
+            step_num,
+            enter is not None,
+            step.want_enter,
         )
 
     if step.want_vars is not None:

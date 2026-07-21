@@ -24,6 +24,7 @@ func GetReturn[T any](c Context, idx int) T   { return runtime.GetReturn[T](c, i
 
 type StartFunc = runtime.StartFunc
 type TriggerFunc = runtime.TriggerFunc
+type CalleeDoneTriggerFunc = runtime.CalleeDoneTriggerFunc
 type Future = runtime.Future
 
 /* -=[ Program Block Types ]=- */
@@ -37,6 +38,7 @@ type RetBlock = runtime.RetBlock
 type IfBlock = runtime.IfBlock
 type PassBlock = runtime.PassBlock
 type GotoBlock = runtime.GotoBlock
+type CallBlock = runtime.CallBlock
 type ProgramBlock = runtime.ProgramBlock
 
 type ChanRef[T any] = runtime.ChanRef[T]
@@ -79,8 +81,12 @@ func Send(line int, id func(Context) string, value func(Context) any) AwaitBlock
 func Recv[T any](line int, id func(Context) string, ret func(Context, T)) AwaitBlock {
 	return runtime.Recv[T](line, id, ret)
 }
-func Join(line int, id func(Context) string, rets []func(Context, Context)) AwaitBlock {
-	return runtime.Join(line, id, rets)
+func Call(
+	line int, label string, program string,
+	args func(Context) map[string]any,
+	rets []func(Context, Context),
+) CallBlock {
+	return runtime.Call(line, label, program, args, rets)
 }
 func RecvAny(
 	line int,

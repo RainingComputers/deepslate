@@ -238,22 +238,80 @@ func DSPlatformAllocate(
 	return 1
 }
 
+func deserStack(
+	pcBytes *C.char, pcLen C.int,
+	lineBytes *C.char, lineLen C.int,
+	tickBytes *C.char, tickLen C.int,
+	programBytes *C.char, programLen C.int,
+	sourceBytes *C.char, sourceLen C.int,
+	contextBytes *C.char, contextLen C.int,
+) ([]int, []int, []int, []string, []string, []platforms.Context, error) {
+	pc, err := platforms.DeserIntList(
+		C.GoBytes(unsafe.Pointer(pcBytes), C.int(pcLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	line, err := platforms.DeserIntList(
+		C.GoBytes(unsafe.Pointer(lineBytes), C.int(lineLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	tick, err := platforms.DeserIntList(
+		C.GoBytes(unsafe.Pointer(tickBytes), C.int(tickLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	program, err := platforms.DeserStrList(
+		C.GoBytes(unsafe.Pointer(programBytes), C.int(programLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	source, err := platforms.DeserStrList(
+		C.GoBytes(unsafe.Pointer(sourceBytes), C.int(sourceLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	ctx, err := platforms.DeserCtxList(
+		C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen)),
+	)
+	if err != nil {
+		return nil, nil, nil, nil, nil, nil, err
+	}
+
+	return pc, line, tick, program, source, ctx, nil
+}
+
 //export DSPlatformSpawn
 func DSPlatformSpawn(
 	platformHandle C.uint64_t,
-	pc C.int,
-	line C.int,
-	tick C.int,
+	pcBytes *C.char,
+	pcLen C.int,
+	lineBytes *C.char,
+	lineLen C.int,
+	tickBytes *C.char,
+	tickLen C.int,
+	programBytes *C.char,
+	programLen C.int,
+	sourceBytes *C.char,
+	sourceLen C.int,
+	contextBytes *C.char,
+	contextLen C.int,
 	eventsBytes *C.char,
 	eventsLen C.int,
 	errMsg *C.char,
 	name *C.char,
-	program *C.char,
-	source *C.char,
 	lang *C.char,
 	allocID C.uint64_t,
-	contextBytes *C.char,
-	contextLen C.int,
 	txnID *C.uint64_t,
 	idOut *C.uint64_t,
 	existsOut *C.int,
@@ -272,8 +330,11 @@ func DSPlatformSpawn(
 		return 0
 	}
 
-	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
-	ctx, err := platforms.DeserCtx(ctxSer)
+	pc, line, tick, program, source, ctx, err := deserStack(
+		pcBytes, pcLen, lineBytes, lineLen, tickBytes, tickLen,
+		programBytes, programLen, sourceBytes, sourceLen,
+		contextBytes, contextLen,
+	)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -295,17 +356,17 @@ func DSPlatformSpawn(
 	}
 
 	id, exists, err := platform.Spawn(
-		int(pc),
-		int(line),
-		int(tick),
+		pc,
+		line,
+		tick,
+		program,
+		source,
+		ctx,
 		events,
 		isolateErr,
 		C.GoString(name),
-		C.GoString(program),
-		C.GoString(source),
 		C.GoString(lang),
 		uint(allocID),
-		ctx,
 		txn,
 	)
 	if err != nil {
@@ -329,16 +390,21 @@ func DSPlatformUpdate(
 	notificationBytes *C.char,
 	notificationLen C.int,
 	isolateID C.uint64_t,
-	currTick C.int,
-	pc C.int,
-	line C.int,
-	nextTick C.int,
+	pcBytes *C.char,
+	pcLen C.int,
+	lineBytes *C.char,
+	lineLen C.int,
+	tickBytes *C.char,
+	tickLen C.int,
+	programBytes *C.char,
+	programLen C.int,
+	sourceBytes *C.char,
+	sourceLen C.int,
+	contextBytes *C.char,
+	contextLen C.int,
 	eventsBytes *C.char,
 	eventsLen C.int,
 	errMsg *C.char,
-	source *C.char,
-	contextBytes *C.char,
-	contextLen C.int,
 	txnOut *C.uint64_t,
 	errOut **C.char,
 ) C.int {
@@ -365,8 +431,11 @@ func DSPlatformUpdate(
 		return 0
 	}
 
-	ctxSer := C.GoBytes(unsafe.Pointer(contextBytes), C.int(contextLen))
-	ctx, err := platforms.DeserCtx(ctxSer)
+	pc, line, tick, program, source, ctx, err := deserStack(
+		pcBytes, pcLen, lineBytes, lineLen, tickBytes, tickLen,
+		programBytes, programLen, sourceBytes, sourceLen,
+		contextBytes, contextLen,
+	)
 	if err != nil {
 		setError(errOut, err)
 		return 0
@@ -379,14 +448,7 @@ func DSPlatformUpdate(
 	}
 
 	txn, err := platform.Update(
-		notification,
-		int(pc),
-		int(line),
-		int(nextTick),
-		events,
-		isolateErr,
-		C.GoString(source),
-		ctx,
+		notification, pc, line, tick, program, source, ctx, events, isolateErr,
 	)
 	if err != nil {
 		setError(errOut, err)
@@ -580,6 +642,22 @@ func DSCloseHandle(handle C.uint64_t) {
 	}
 
 	deleteHandle(id)
+}
+
+//export DSPlatformMaxStackDepth
+func DSPlatformMaxStackDepth(
+	platformHandle C.uint64_t,
+	depthOut *C.int,
+	errOut **C.char,
+) C.int {
+	platform, ok := getHandle[platforms.Platform](uint64(platformHandle))
+	if !ok {
+		setError(errOut, nil)
+		return 0
+	}
+
+	*depthOut = C.int(platform.MaxStackDepth())
+	return 1
 }
 
 var handleCounter uint64

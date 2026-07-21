@@ -16,6 +16,13 @@ type Select struct {
 	Trigger []TriggerFunc
 	Line    int
 }
+type Enter struct {
+	Label      string
+	Program    string
+	Args       func(Context) map[string]any
+	CalleeDone CalleeDoneTriggerFunc
+	Line       int
+}
 type Exit struct {
 	Line int
 }
@@ -30,6 +37,7 @@ type Nop struct {
 func (s Step) InstrLine() int   { return s.Line }
 func (b Branch) InstrLine() int { return b.Line }
 func (s Select) InstrLine() int { return s.Line }
+func (e Enter) InstrLine() int  { return e.Line }
 func (e Exit) InstrLine() int   { return e.Line }
 func (j Jump) InstrLine() int   { return j.Line }
 func (n Nop) InstrLine() int    { return n.Line }
@@ -78,6 +86,15 @@ func compileBlock(ctx *compileContext, blk Block) {
 			Start:   starts,
 			Trigger: triggers,
 			Line:    b.line,
+		})
+
+	case CallBlock:
+		ctx.instructions = append(ctx.instructions, Enter{
+			Label:      b.label,
+			Program:    b.program,
+			Args:       b.args,
+			CalleeDone: b.calleeDone,
+			Line:       b.line,
 		})
 
 	case SyncBlock:

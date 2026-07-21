@@ -248,18 +248,25 @@ func subProgramWrap(programName, args string, retVarName string, line int) strin
 	)
 }
 
-func joinWrap(idVar string, retEntries []string, line int) string {
+func callWrap(
+	label string, programName string, entries []string,
+	retEntries []string, line int,
+) string {
 	return fmt.Sprintf(
-		"ds.join(%d, lambda ctx: ctx.get_var(\"%s\", str), [%s])",
+		"ds.call(%d, %s, %s, lambda ctx: {%s},\n"+
+			"        [%s])",
 		line,
-		idVar,
+		strconv.Quote(label),
+		strconv.Quote(programName),
+		strings.Join(entries, ", "),
 		strings.Join(retEntries, ", "),
 	)
 }
 
-func joinRetEntry(retVarName string, retType string, retIdx int) string {
+func callRetEntry(retVarName string, retType string, retIdx int) string {
 	return fmt.Sprintf(
-		"lambda ctx, child_ctx: ctx.set_var(\"%s\", ds.get_return(child_ctx, %d, %s))",
+		"lambda ctx, callee_ctx: "+
+			"ctx.set_var(\"%s\", ds.get_return(callee_ctx, %d, %s))",
 		retVarName,
 		retIdx,
 		retType,

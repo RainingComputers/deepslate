@@ -132,7 +132,7 @@ a {
 }
 
 /* -=[Table]=- */
-.table-wrap {
+.source-table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -326,6 +326,68 @@ tr.clickable:hover {
 }
 .source td pre {
   padding: 0;
+}
+
+/* -=[Source tab]=- */
+.source-tabs {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.source-tab-bar {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  overflow-x: auto;
+}
+.source-tab {
+  padding: 0.25rem 0;
+  font-family: monospace;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.source-tab + .source-tab::before {
+  content: "›";
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-weight: normal;
+}
+.source-tab:hover {
+  color: var(--fg);
+}
+.source-tab-pane {
+  display: none;
+  scroll-margin-top: 2rem;
+}
+.source-tab-pane-default {
+  display: block;
+}
+.source-tab-bar .source-tab:last-child {
+  color: var(--fg);
+  font-weight: bold;
+}
+.source-tabs:has(.source-tab-pane:target)
+  .source-tab-pane-default:not(:target) {
+  display: none;
+}
+.source-tabs:has(.source-tab-pane:target)
+  .source-tab-bar
+  .source-tab:last-child {
+  color: var(--muted);
+  font-weight: normal;
+}
+.source-tab-pane:target {
+  display: block;
+}
+.frame-vars {
+  display: none;
+}
+.frame-vars-default {
+  display: block;
+}
+body:has(.source-tab-pane:target) .frame-vars-default {
+  display: none;
 }
 
 /* -=[Theme Toggle]=- */

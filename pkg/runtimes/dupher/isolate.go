@@ -35,39 +35,48 @@ func (i *Isolate) Tick() int {
 	return i.tick
 }
 
+func (i *Isolate) Line() int {
+	return i.lastLine()
+}
+
 func (i *Isolate) Context() Context {
 	return i.context
 }
 
-func (i *Isolate) Run(notify platforms.EventNotify) ([]platforms.Event, int, error) {
+func (i *Isolate) Run(
+	notify platforms.EventNotify,
+) ([]platforms.Event, *Enter, int, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {
-			return nil, 0, err
+			return nil, nil, 0, err
 		}
 	}
 
 	done := false
 	pending := []platforms.Event(nil)
+	enter := (*Enter)(nil)
 	err := error(nil)
 
 	for {
-		done, pending, err = i.step()
+		done, pending, enter, err = i.step()
 		if err != nil {
-			return pending, i.lastLine(), err
+			return pending, enter, i.lastLine(), err
 		}
 
-		if done || len(pending) > 0 {
-			return pending, i.lastLine(), nil
+		if done || len(pending) > 0 || enter != nil {
+			return pending, enter, i.lastLine(), nil
 		}
 	}
 }
 
-func (i *Isolate) RunStep(notify platforms.EventNotify) (bool, []platforms.Event, error) {
+func (i *Isolate) RunStep(
+	notify platforms.EventNotify,
+) (bool, []platforms.Event, *Enter, error) {
 	if notify != nil {
 		err := i.notify(notify)
 		if err != nil {
-			return false, nil, err
+			return false, nil, nil, err
 		}
 	}
 
@@ -82,7 +91,9 @@ func (i *Isolate) lastLine() int {
 	return i.instructions[i.pc].InstrLine()
 }
 
-func (i *Isolate) step() (done bool, pending []platforms.Event, err error) {
+func (i *Isolate) step() (
+	done bool, pending []platforms.Event, enter *Enter, err error,
+) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = &IsolateError{
@@ -91,7 +102,7 @@ func (i *Isolate) step() (done bool, pending []platforms.Event, err error) {
 		}
 	}()
 
-	done, pending, err = i.stepMaybePanic()
+	done, pending, enter, err = i.stepMaybePanic()
 	i.tick++
 
 	return
@@ -111,9 +122,23 @@ func (i *Isolate) notify(notify platforms.EventNotify) (err error) {
 	return
 }
 
-func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
+func (i *Isolate) calleeNotify(calleeCtx Context) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = &IsolateError{
+				Message: fmt.Sprintf("isolate panicked on callee notify: %v", r),
+			}
+		}
+	}()
+
+	err = i.calleeNotifyMaybePanic(calleeCtx)
+
+	return
+}
+
+func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, *Enter, error) {
 	if i.pc >= len(i.instructions) {
-		return true, nil, nil
+		return true, nil, nil, nil
 	}
 
 	done := func() bool {
@@ -124,17 +149,17 @@ func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
 	case Step:
 		instr.Stmt(i.context)
 		i.pc++
-		return done(), nil, nil
+		return done(), nil, nil, nil
 
 	case Branch:
 		cond := instr.Pred(i.context)
 		if cond {
 			i.pc++
-			return done(), nil, nil
+			return done(), nil, nil, nil
 		}
 
 		i.pc = instr.No
-		return done(), nil, nil
+		return done(), nil, nil, nil
 
 	case Select:
 		events := []platforms.Event{}
@@ -142,7 +167,7 @@ func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
 		for _, start := range instr.Start {
 			event, err := start(i.context)
 			if err != nil {
-				return done(), nil, &IsolateError{
+				return done(), nil, nil, &IsolateError{
 					Message: fmt.Sprintf("unable to await: %s", err),
 				}
 			}
@@ -150,22 +175,25 @@ func (i *Isolate) stepMaybePanic() (bool, []platforms.Event, error) {
 			events = append(events, event)
 		}
 
-		return done(), events, nil
+		return done(), events, nil, nil
+
+	case Enter:
+		return done(), nil, &instr, nil
 
 	case Exit:
 		i.pc = len(i.instructions)
-		return true, nil, nil
+		return true, nil, nil, nil
 
 	case Jump:
 		i.pc = instr.Loc
-		return done(), nil, nil
+		return done(), nil, nil, nil
 
 	case Nop:
 		i.pc++
-		return done(), nil, nil
+		return done(), nil, nil, nil
 	}
 
-	return done(), nil, &IsolateError{
+	return done(), nil, nil, &IsolateError{
 		Message: "unknown Instruction",
 	}
 }
@@ -190,6 +218,26 @@ func (i *Isolate) notifyMaybePanic(notify platforms.EventNotify) error {
 			Message: fmt.Sprintf("unable to resolve notify: %s", err),
 		}
 	}
+
+	i.pc++
+	return nil
+}
+
+func (i *Isolate) calleeNotifyMaybePanic(calleeCtx Context) error {
+	if i.pc >= len(i.instructions) {
+		return &IsolateError{
+			Message: "isolate is done",
+		}
+	}
+
+	enter, ok := i.instructions[i.pc].(Enter)
+	if !ok {
+		return &IsolateError{
+			Message: "not awaiting a call",
+		}
+	}
+
+	enter.CalleeDone(i.context, calleeCtx)
 
 	i.pc++
 	return nil

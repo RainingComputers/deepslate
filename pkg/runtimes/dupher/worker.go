@@ -2,9 +2,142 @@ package runtime
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/RainingComputers/deepslate/pkg/platforms"
 )
+
+func newIsolates(
+	pc []int,
+	tick []int,
+	program []string,
+	ctx []platforms.Context,
+	programs map[string][]Instruction,
+) []*Isolate {
+	isolates := make([]*Isolate, len(program))
+	for i := range program {
+		isolates[i] = NewIsolate(ctx[i], programs[program[i]], pc[i], tick[i])
+	}
+
+	return isolates
+}
+
+func destructureIsolates(
+	isolates []*Isolate,
+	program []string,
+	sources map[string]string,
+) ([]int, []int, []int, []string, []string, []platforms.Context) {
+	pc := make([]int, len(isolates))
+	line := make([]int, len(isolates))
+	tick := make([]int, len(isolates))
+	source := make([]string, len(isolates))
+	ctx := make([]platforms.Context, len(isolates))
+
+	for i, isolate := range isolates {
+		pc[i] = isolate.Pc()
+		line[i] = isolate.Line()
+		tick[i] = isolate.Tick()
+		ctx[i] = isolate.Context()
+		source[i] = sources[program[i]]
+	}
+
+	return pc, line, tick, program, source, ctx
+}
+
+func calleeContext(args map[string]any) Context {
+	return platforms.Context{
+		Vars:         args,
+		VarsSer:      make(map[string][]byte),
+		VarsVolatile: make(map[string]any),
+	}
+}
+
+func runStack(
+	pc []int,
+	tick []int,
+	program []string,
+	ctx []platforms.Context,
+	notify platforms.EventNotify,
+	programs map[string][]Instruction,
+	sources map[string]string,
+	maxStackDepth int,
+) ([]int, []int, []int, []string, []string, []platforms.Context,
+	[]platforms.Event, error,
+) {
+	program = slices.Clone(program)
+
+	isolates := newIsolates(pc, tick, program, ctx, programs)
+
+	done := func(events []platforms.Event, err error) (
+		[]int, []int, []int, []string, []string, []platforms.Context,
+		[]platforms.Event, error,
+	) {
+		outPC, outLine, outTick, outProgram, outSource, outCtx := destructureIsolates(
+			isolates, program, sources,
+		)
+
+		return outPC, outLine, outTick, outProgram, outSource, outCtx, events, err
+	}
+
+	runTop := func(
+		notify platforms.EventNotify,
+	) (bool, []platforms.Event, error) {
+		top := len(isolates) - 1
+
+		events, enter, _, err := isolates[top].Run(notify)
+		if err != nil || len(events) > 0 {
+			return true, events, err
+		}
+
+		if enter == nil {
+			if len(isolates) == 1 {
+				return true, nil, nil
+			}
+
+			calleeCtx := isolates[top].Context()
+			isolates, program = isolates[:top], program[:top]
+
+			err = isolates[top-1].calleeNotify(calleeCtx)
+			if err != nil {
+				return true, nil, err
+			}
+
+			return false, nil, nil
+		}
+
+		if len(isolates) >= maxStackDepth {
+			return true, nil, &IsolateError{
+				Message: fmt.Sprintf(
+					"call stack deeper than %d frames", maxStackDepth,
+				),
+			}
+		}
+
+		instructions, ok := programs[enter.Program]
+		if !ok {
+			return true, nil, &IsolateError{
+				Message: fmt.Sprintf("unknown program %s", enter.Program),
+			}
+		}
+
+		calleeCtx := calleeContext(enter.Args(isolates[top].Context()))
+
+		isolates = append(isolates, NewIsolate(calleeCtx, instructions, 0, 0))
+		program = append(program, enter.Program)
+
+		return false, nil, nil
+	}
+
+	for {
+		stop, events, err := runTop(notify)
+		notify = nil
+
+		if stop {
+			return done(events, err)
+		}
+	}
+}
 
 func worker(
 	platformCh chan platforms.PlatformNotification,
@@ -16,23 +149,20 @@ func worker(
 	for {
 		select {
 		case notification := <-platformCh:
-			isolate := NewIsolate(
-				notification.Ctx,
-				programs[notification.Program],
+			pc, line, tick, program, source, ctx, events, isolateErr := runStack(
 				notification.PC,
 				notification.Tick,
+				notification.Program,
+				notification.Ctx,
+				notification.Notify,
+				programs,
+				sources,
+				platform.MaxStackDepth(),
 			)
-			events, line, isolateErr := isolate.Run(notification.Notify)
 
 			txn, err := platform.Update(
-				notification,
-				isolate.Pc(),
-				line,
-				isolate.Tick(),
-				events,
-				isolateErr,
-				sources[notification.Program],
-				isolate.Context(),
+				notification, pc, line, tick, program, source, ctx,
+				events, isolateErr,
 			)
 			notification.Ack(txn, err)
 
@@ -56,22 +186,20 @@ func spawn(
 		return 0, false, err
 	}
 
-	isolate := NewIsolate(ctx, programs[program], 0, 0)
-	events, line, err := isolate.Run(nil)
+	pc, line, tick, programOut, source, ctxOut, events, isolateErr := runStack(
+		[]int{0},
+		[]int{0},
+		[]string{program},
+		[]platforms.Context{ctx},
+		nil,
+		programs,
+		sources,
+		platform.MaxStackDepth(),
+	)
 
 	id, exists, err := platform.Spawn(
-		isolate.pc,
-		line,
-		isolate.tick,
-		events,
-		err,
-		name,
-		program,
-		sources[program],
-		"go",
-		allocid,
-		isolate.context,
-		txn,
+		pc, line, tick, programOut, source, ctxOut,
+		events, isolateErr, name, "go", allocid, txn,
 	)
 	if err != nil {
 		return 0, false, err

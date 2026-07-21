@@ -16,6 +16,7 @@ from deepslate.blocks import (
     goto,
     body_labeled,
     await_block,
+    call,
 )
 from deepslate.types import TimerEvent, TimerEventNotify
 from deepslate.prelude import sleep_impl
@@ -153,6 +154,33 @@ from deepslate.errors import DSError
                     want_vars={"__return__": 42},
                 ),
                 IsolateTestStep(want_done=True, want_pc=3),
+            ],
+        ),
+        IsolateTestCase(
+            name="call does not advance pc",
+            prog=program(
+                body(
+                    0,
+                    call(
+                        1,
+                        "callee",
+                        "callee",
+                        lambda ctx: {"a": 1},
+                        [
+                            lambda ctx, callee_ctx: ctx.set_var("returned", True),
+                        ],
+                    ),
+                    sync(2, lambda ctx: ctx.set_var("after", True)),
+                ),
+                "",
+            ),
+            steps=[
+                IsolateTestStep(
+                    want_done=False, want_pc=0, want_events=0, want_enter=True
+                ),
+                IsolateTestStep(
+                    want_done=False, want_pc=0, want_events=0, want_enter=True
+                ),
             ],
         ),
         IsolateTestCase(

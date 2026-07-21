@@ -17,7 +17,6 @@ from deepslate.types import (
     MutexCreateEvent,
     MutexAcquireEvent,
     MutexReleaseEvent,
-    JoinEvent,
     CheckpointEventNotify,
     SpawnEventNotify,
     ChannelCreateEventNotify,
@@ -30,7 +29,6 @@ from deepslate.types import (
     MutexCreateEventNotify,
     MutexAcquireEventNotify,
     MutexReleaseEventNotify,
-    JoinEventNotify,
     Context,
     Event,
     EventNotify,
@@ -39,6 +37,7 @@ from deepslate.types import (
 
 StartFunc = Callable[[Context], Event | DSError]
 TriggerFunc = Callable[[Context, EventNotify], DSError | None]
+CalleeDoneTriggerFunc = Callable[[Context, Context], None]
 
 
 class ChanRef[T](str):
@@ -141,6 +140,18 @@ class PassBlock:
 class GotoBlock:
     name: str
     line: int
+
+    def is_block(self) -> None:
+        pass
+
+
+@dataclass
+class CallBlock:
+    label: str
+    line: int
+    program: str
+    args: Callable[[Context], dict[str, object]]
+    callee_done: CalleeDoneTriggerFunc
 
     def is_block(self) -> None:
         pass
@@ -304,23 +315,24 @@ def send(
     return await_block(line, _start, _trigger)
 
 
-def join(
+def call(
     line: int,
-    id: Callable[[Context], str],
+    label: str,
+    program: str,
+    args: Callable[[Context], dict[str, object]],
     rets: list[Callable[[Context, Context], None]],
-) -> AwaitBlock:
-    def _start(ctx: Context) -> Event:
-        return JoinEvent(id=id(ctx))
-
-    def _trigger(ctx: Context, notify: EventNotify) -> DSError | None:
-        if not isinstance(notify, JoinEventNotify):
-            return DSError("invalid event notify type for JoinEvent")
-
+) -> CallBlock:
+    def _callee_done(ctx: Context, callee_ctx: Context) -> None:
         for ret_fn in rets:
-            ret_fn(ctx, notify.ctx)
-        return None
+            ret_fn(ctx, callee_ctx)
 
-    return await_block(line, _start, _trigger)
+    return CallBlock(
+        label=label,
+        line=line,
+        program=program,
+        args=args,
+        callee_done=_callee_done,
+    )
 
 
 def get_return(ctx: Context, idx: int, tparam: type = object) -> Any:

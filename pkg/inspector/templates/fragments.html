@@ -41,8 +41,8 @@
                         >
                             <td>{{ .ID }}</td>
                             <td>{{ .Name }}</td>
-                            <td>{{ .Program }}</td>
-                            <td>{{ .Tick }}</td>
+                            <td>{{ fmtStack .Program }}</td>
+                            <td>{{ fmtTick .Tick }}</td>
                             <td>
                                 <span class="status status-{{ .Status }}"
                                     >{{ .Status }}</span
@@ -86,14 +86,14 @@
         </span>
         <span class="kv-key">Program</span>
         <span class="kv-value" id="iso-program-{{ hash .Isolate.Program }}">
-            {{ .Isolate.Program }}
+            {{ fmtStack .Isolate.Program }}
         </span>
         <span class="kv-key">Tick</span>
         <span class="kv-value" id="iso-tick-{{ hash .Isolate.Tick }}">
-            {{ .Isolate.Tick }}
+            {{ fmtTick .Isolate.Tick }}
         </span>
         <span class="kv-key">Awaiting</span>
-        {{ $await := formatAwait .Isolate.Events }}
+        {{ $await := fmtAwait .Isolate.Events }}
         <span class="kv-value" id="iso-await-{{ hash $await }}">
             {{ range $await }}{{ . }}{{ end }}
             {{ if not $await }}-{{ end }}
@@ -116,28 +116,77 @@
 {{ end }}
 
 {{ define "variables" }}
-    <div class="kv-grid" id="variables">
-        {{ range $k, $v := .Variables }}
-            <span class="kv-key">{{ $k }}</span>
-            <code class="kv-value" id="var-{{ $k }}-{{ hash $v }}">{{ $v }}</code>
-        {{ end }}
-        {{ if not .Variables }}
-            <span class="text-muted col-full">No variables</span>
+    <div id="variables">
+        {{ range .Frames }}
+            <div class="{{ .VarsClass }}" id="{{ .VarsID }}">
+                <div class="kv-grid">
+                    {{ range $k, $v := .Variables }}
+                        <span class="kv-key">{{ $k }}</span>
+                        <code class="kv-value" id="var-{{ $k }}-{{ hash $v }}"
+                            >{{ $v }}</code
+                        >
+                    {{ end }}
+                    {{ if not .Variables }}
+                        <span class="text-muted col-full">No variables</span>
+                    {{ end }}
+                </div>
+            </div>
         {{ end }}
     </div>
 {{ end }}
 
 {{ define "source" }}
     <div id="source">
-        {{ if .HasSource }}
-            <div
-                class="source max-h-400 overflow-y-auto"
-                id="source-code-{{ hash .SourceHTML }}"
-            >
-                {{ .SourceHTML }}
-            </div>
-        {{ else }}
+        {{ if not .Frames }}
             <span class="text-muted">Source not available</span>
+        {{ else if eq (len .Frames) 1 }}
+            {{ with index .Frames 0 }}
+                {{ if .HasSource }}
+                    <div
+                        class="source max-h-400 overflow-y-auto"
+                        id="source-code-{{ hash .SourceHTML }}"
+                    >
+                        {{ .SourceHTML }}
+                    </div>
+                {{ else }}
+                    <span class="text-muted">Source not available</span>
+                {{ end }}
+            {{ end }}
+        {{ else }}
+            <div class="source-tabs" id="frames-{{ .IsolateID }}">
+                {{ range .Frames }}
+                    <div class="{{ .PaneClass }}" id="{{ .PaneID }}">
+                        {{ if .HasSource }}
+                            <div
+                                class="source max-h-400 overflow-y-auto"
+                                id="source-code-{{ hash .SourceHTML }}"
+                            >
+                                {{ .SourceHTML }}
+                            </div>
+                        {{ else }}
+                            <span class="text-muted">Source not available</span>
+                        {{ end }}
+                    </div>
+                {{ end }}
+                <div class="source-tab-bar">
+                    {{ range .Frames }}
+                        <a class="source-tab" id="{{ .TabID }}" href="#{{ .PaneID }}"
+                            >{{ .Program }}</a
+                        >
+                    {{ end }}
+                </div>
+            </div>
+            <style>
+                {{ range .Frames }}
+                    body:has(#{{ .PaneID }}:target) #{{ .TabID }} {
+                        color: var(--fg);
+                        font-weight: bold;
+                    }
+                    body:has(#{{ .PaneID }}:target) #{{ .VarsID }} {
+                        display: block;
+                    }
+                {{ end }}
+            </style>
         {{ end }}
     </div>
 {{ end }}
