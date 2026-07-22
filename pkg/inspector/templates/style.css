@@ -350,6 +350,9 @@ tr.clickable:hover {
   text-decoration: none;
   white-space: nowrap;
 }
+.source-tab-bar .source-tab:only-child {
+  display: none;
+}
 .source-tab + .source-tab::before {
   content: "›";
   margin-right: 0.35rem;

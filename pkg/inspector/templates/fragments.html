@@ -139,19 +139,6 @@
     <div id="source">
         {{ if not .Frames }}
             <span class="text-muted">Source not available</span>
-        {{ else if eq (len .Frames) 1 }}
-            {{ with index .Frames 0 }}
-                {{ if .HasSource }}
-                    <div
-                        class="source max-h-400 overflow-y-auto"
-                        id="source-code-{{ hash .SourceHTML }}"
-                    >
-                        {{ .SourceHTML }}
-                    </div>
-                {{ else }}
-                    <span class="text-muted">Source not available</span>
-                {{ end }}
-            {{ end }}
         {{ else }}
             <div class="source-tabs" id="frames-{{ .IsolateID }}">
                 <div class="source-tab-panes" id="source-tab-panes-{{ .IsolateID }}">
@@ -160,7 +147,7 @@
                             {{ if .HasSource }}
                                 <div
                                     class="source max-h-400 overflow-y-auto"
-                                    id="source-code-{{ hash .SourceHTML }}"
+                                    id="source-code-{{ .PaneID }}-{{ hash .SourceHTML }}"
                                 >
                                     {{ .SourceHTML }}
                                 </div>
