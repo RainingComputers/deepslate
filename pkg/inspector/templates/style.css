@@ -363,16 +363,20 @@ tr.clickable:hover {
   display: none;
   scroll-margin-top: 2rem;
 }
-.source-tab-pane-default {
+.source-tab-panes > .source-tab-pane:last-child {
   display: block;
+}
+.source-tab-pane:target {
+  display: block;
+}
+.source-tabs:has(.source-tab-pane:target)
+  .source-tab-panes
+  > .source-tab-pane:last-child:not(:target) {
+  display: none;
 }
 .source-tab-bar .source-tab:last-child {
   color: var(--fg);
   font-weight: bold;
-}
-.source-tabs:has(.source-tab-pane:target)
-  .source-tab-pane-default:not(:target) {
-  display: none;
 }
 .source-tabs:has(.source-tab-pane:target)
   .source-tab-bar
@@ -380,16 +384,13 @@ tr.clickable:hover {
   color: var(--muted);
   font-weight: normal;
 }
-.source-tab-pane:target {
-  display: block;
-}
 .frame-vars {
   display: none;
 }
-.frame-vars-default {
+#variables > .frame-vars:last-child {
   display: block;
 }
-body:has(.source-tab-pane:target) .frame-vars-default {
+body:has(.source-tab-pane:target) #variables > .frame-vars:last-child {
   display: none;
 }
 

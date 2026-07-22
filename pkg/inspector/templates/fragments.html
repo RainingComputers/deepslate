@@ -118,7 +118,7 @@
 {{ define "variables" }}
     <div id="variables">
         {{ range .Frames }}
-            <div class="{{ .VarsClass }}" id="{{ .VarsID }}">
+            <div class="frame-vars" id="{{ .VarsID }}">
                 <div class="kv-grid">
                     {{ range $k, $v := .Variables }}
                         <span class="kv-key">{{ $k }}</span>
@@ -154,39 +154,41 @@
             {{ end }}
         {{ else }}
             <div class="source-tabs" id="frames-{{ .IsolateID }}">
-                {{ range .Frames }}
-                    <div class="{{ .PaneClass }}" id="{{ .PaneID }}">
-                        {{ if .HasSource }}
-                            <div
-                                class="source max-h-400 overflow-y-auto"
-                                id="source-code-{{ hash .SourceHTML }}"
-                            >
-                                {{ .SourceHTML }}
-                            </div>
-                        {{ else }}
-                            <span class="text-muted">Source not available</span>
-                        {{ end }}
-                    </div>
-                {{ end }}
-                <div class="source-tab-bar">
+                <div class="source-tab-panes" id="source-tab-panes-{{ .IsolateID }}">
+                    {{ range .Frames }}
+                        <div class="source-tab-pane" id="{{ .PaneID }}">
+                            {{ if .HasSource }}
+                                <div
+                                    class="source max-h-400 overflow-y-auto"
+                                    id="source-code-{{ hash .SourceHTML }}"
+                                >
+                                    {{ .SourceHTML }}
+                                </div>
+                            {{ else }}
+                                <span class="text-muted">Source not available</span>
+                            {{ end }}
+                        </div>
+                    {{ end }}
+                </div>
+                <div class="source-tab-bar" id="source-tab-bar-{{ .IsolateID }}">
                     {{ range .Frames }}
                         <a class="source-tab" id="{{ .TabID }}" href="#{{ .PaneID }}"
                             >{{ .Program }}</a
                         >
                     {{ end }}
                 </div>
+                <style id="source-tab-style-{{ .IsolateID }}">
+                    {{ range .Frames }}
+                        body:has(#{{ .PaneID }}:target) #{{ .TabID }} {
+                            color: var(--fg);
+                            font-weight: bold;
+                        }
+                        body:has(#{{ .PaneID }}:target) #{{ .VarsID }} {
+                            display: block;
+                        }
+                    {{ end }}
+                </style>
             </div>
-            <style>
-                {{ range .Frames }}
-                    body:has(#{{ .PaneID }}:target) #{{ .TabID }} {
-                        color: var(--fg);
-                        font-weight: bold;
-                    }
-                    body:has(#{{ .PaneID }}:target) #{{ .VarsID }} {
-                        display: block;
-                    }
-                {{ end }}
-            </style>
         {{ end }}
     </div>
 {{ end }}

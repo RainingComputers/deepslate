@@ -58,8 +58,6 @@ type frameData struct {
 	PaneID     string
 	TabID      string
 	VarsID     string
-	PaneClass  string
-	VarsClass  string
 	Program    string
 	HasSource  bool
 	SourceHTML template.HTML
@@ -126,22 +124,12 @@ func buildFrames(isolate platforms.IsolateState, dark bool) []frameData {
 	flags := hasSource(isolate)
 
 	for i, source := range isolate.Source {
-		paneClass := "source-tab-pane"
-		varsClass := "frame-vars"
-
-		if i == len(isolate.Source)-1 {
-			paneClass += " source-tab-pane-default"
-			varsClass += " frame-vars-default"
-		}
-
-		key := fmt.Sprintf("%d-%d", isolate.ID, i)
+		key := fmt.Sprintf("%s-%d", hash(isolate.Program[i]), i)
 
 		frames[i] = frameData{
 			PaneID:    "frame-" + key,
 			TabID:     "source-tab-" + key,
 			VarsID:    "vars-" + key,
-			PaneClass: paneClass,
-			VarsClass: varsClass,
 			Program:   isolate.Program[i],
 			HasSource: flags[i],
 			SourceHTML: syntaxHighlightCodeHTML(
