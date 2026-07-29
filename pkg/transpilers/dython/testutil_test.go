@@ -274,6 +274,18 @@ func mockImportMetadata(
 			Ret:      []string{"ds.HttpListenExclHandle"},
 			FuncType: transpilers.FuncTypeBlock,
 		})
+	case "http_listen_with_timeout":
+		return ok(transpilers.FuncMetadata{
+			Args:     []string{"str", "str", "float"},
+			Ret:      []string{"bytes"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
+	case "http_listen_excl_with_timeout":
+		return ok(transpilers.FuncMetadata{
+			Args:     []string{"str", "str", "float"},
+			Ret:      []string{"ds.HttpListenExclHandle"},
+			FuncType: transpilers.FuncTypeBlock,
+		})
 	case "body":
 		return ok(transpilers.FuncMetadata{
 			Args:     []string{"ds.HttpListenExclHandle"},

@@ -371,6 +371,115 @@ async def echo_excl():
             want_traces=[],
         ),
         WorkerTestCase(
+            name="http_listen_with_timeout_expires",
+            flow_name="py_timeout_main",
+            source={
+                "py_timeout_main.py": """\
+from deepslate import flow, http_listen_with_timeout, DSError
+
+
+@flow
+async def py_timeout_main() -> None:
+    timed_out: int = 0
+    data: bytes | DSError
+    data = await http_listen_with_timeout("POST", "/py_timeout_never", 1.0)
+    if not isinstance(data, bytes):
+        timed_out = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(sleep=2.0, want_vars={"timed_out": 1}),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="http_listen_with_timeout_success",
+            flow_name="py_timeout_success",
+            source={
+                "py_timeout_success.py": """\
+from deepslate import flow, http_listen_with_timeout, DSError
+
+
+@flow
+async def py_timeout_success() -> None:
+    got: int = 0
+    data: bytes | DSError
+    data = await http_listen_with_timeout("POST", "/py_timeout_ok", 60.0)
+    if isinstance(data, bytes):
+        got = 1
+"""
+            },
+            steps=[
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/py_timeout_ok",
+                        body="hi",
+                        want_status=200,
+                    ),
+                ),
+                WorkerTestStep(sleep=1.0, want_vars={"got": 1}),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="http_listen_excl_with_timeout_success",
+            flow_name="py_timeout_excl_ok",
+            source={
+                "py_timeout_excl_ok.py": """\
+from deepslate import flow, http_listen_excl_with_timeout
+from deepslate import DSError, HttpListenExclHandle, body, writer
+
+
+@flow
+async def py_timeout_excl_ok() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl_with_timeout("POST", "/py_timeout_excl_ok", 60.0)
+    if isinstance(handle, HttpListenExclHandle):
+        w = writer(handle)
+        data = body(handle)
+        w(201, data)
+"""
+            },
+            steps=[
+                WorkerTestStep(
+                    request=HttpRequest(
+                        method="POST",
+                        path="/py_timeout_excl_ok",
+                        body="hello",
+                        want_status=201,
+                        want_body="hello",
+                    ),
+                ),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
+            name="http_listen_excl_with_timeout_expires",
+            flow_name="py_timeout_excl_main",
+            source={
+                "py_timeout_excl_main.py": """\
+from deepslate import flow, http_listen_excl_with_timeout
+from deepslate import DSError, HttpListenExclHandle
+
+
+@flow
+async def py_timeout_excl_main() -> None:
+    timed_out: int = 0
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl_with_timeout(
+        "POST", "/py_timeout_excl_never", 1.0
+    )
+    if not isinstance(handle, HttpListenExclHandle):
+        timed_out = 1
+""",
+            },
+            steps=[
+                WorkerTestStep(sleep=2.0, want_vars={"timed_out": 1}),
+            ],
+            want_traces=[],
+        ),
+        WorkerTestCase(
             name="sub_program_spawn",
             flow_name="parent_flow",
             source={

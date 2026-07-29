@@ -51,7 +51,7 @@ def http_listen_impl(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(line, start, trigger)
+    return await_block(line, [(start, trigger)])
 
 
 @block(http_listen_impl)
@@ -84,7 +84,7 @@ def http_listen_excl_impl(
         ret_fn(ctx, HttpListenExclHandle(body=notify.response, write=write))
         return None
 
-    return await_block(line, start, trigger)
+    return await_block(line, [(start, trigger)])
 
 
 @block(http_listen_excl_impl)
@@ -103,6 +103,107 @@ def body(handle: HttpListenExclHandle) -> bytes:
 @pure
 def writer(handle: HttpListenExclHandle) -> WriteRespFuncRef:
     return handle.write
+
+
+def http_listen_with_timeout_impl(
+    line: int,
+    method: Callable[[Context], str],
+    url: Callable[[Context], str],
+    timeout: Callable[[Context], float],
+    ret_fn: Callable[[Context, bytes | DSError], None],
+) -> AwaitBlock:
+    def listen_start(ctx: Context) -> Event | DSError:
+        return HttpListenEvent(method=method(ctx), url=url(ctx))
+
+    def listen_trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, HttpListenEventNotify):
+            return DSError("invalid event notify type for HttpListenEvent")
+
+        ret_fn(ctx, notify.response)
+        return None
+
+    def timeout_start(ctx: Context) -> Event | DSError:
+        dur = timeout(ctx)
+        expire = int(dur * 1000) + ctx.millis_now()
+        key = "listen-timeout-" + str(timedelta(seconds=dur)) + "-" + ctx.gen_key()
+
+        return TimerEvent(id=key, expire=expire)
+
+    def timeout_trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, TimerEventNotify):
+            return DSError("invalid event notify type for TimerEvent")
+
+        ret_fn(ctx, DSError("timeout"))
+        return None
+
+    return await_block(
+        line,
+        [
+            (listen_start, listen_trigger),
+            (timeout_start, timeout_trigger),
+        ],
+    )
+
+
+@block(http_listen_with_timeout_impl)
+def http_listen_with_timeout(
+    method: str,
+    url: str,
+    timeout: float,
+) -> bytes | DSError:
+    raise NotImplementedError(_STUB_MSG)
+
+
+def http_listen_excl_with_timeout_impl(
+    line: int,
+    method: Callable[[Context], str],
+    url: Callable[[Context], str],
+    timeout: Callable[[Context], float],
+    ret_fn: Callable[[Context, HttpListenExclHandle | DSError], None],
+) -> AwaitBlock:
+    def listen_start(ctx: Context) -> Event | DSError:
+        return HttpListenExclEvent(method=method(ctx), url=url(ctx))
+
+    def listen_trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, HttpListenExclEventNotify):
+            return DSError("invalid event notify type for HttpListenExclEvent")
+
+        def write(status: int, data: bytes) -> None:
+            libdpsl.listen_write(notify.write_id, status, data)
+
+        ret_fn(ctx, HttpListenExclHandle(body=notify.response, write=write))
+        return None
+
+    def timeout_start(ctx: Context) -> Event | DSError:
+        dur = timeout(ctx)
+        expire = int(dur * 1000) + ctx.millis_now()
+        key = "listen-timeout-" + str(timedelta(seconds=dur)) + "-" + ctx.gen_key()
+
+        return TimerEvent(id=key, expire=expire)
+
+    def timeout_trigger(ctx: Context, notify: EventNotify) -> DSError | None:
+        if not isinstance(notify, TimerEventNotify):
+            return DSError("invalid event notify type for TimerEvent")
+
+        ret_fn(ctx, DSError("timeout"))
+        return None
+
+    return await_block(
+        line,
+        [
+            (listen_start, listen_trigger),
+            (timeout_start, timeout_trigger),
+        ],
+    )
+
+
+@block(http_listen_excl_with_timeout_impl)
+def http_listen_excl_with_timeout(
+    method: str,
+    url: str,
+    timeout: float,
+) -> HttpListenExclHandle | DSError:
+    raise NotImplementedError(_STUB_MSG)
 
 
 def http_request_impl(
@@ -132,7 +233,7 @@ def http_request_impl(
         ret_fn(ctx, notify.response)
         return None
 
-    return await_block(line, start, trigger)
+    return await_block(line, [(start, trigger)])
 
 
 @block(http_request_impl)
@@ -165,7 +266,7 @@ def sleep_impl(
 
         return None
 
-    return await_block(line, start, trigger)
+    return await_block(line, [(start, trigger)])
 
 
 @block(sleep_impl)

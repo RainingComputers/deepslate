@@ -674,6 +674,121 @@ func SelectParentFlowSpec() {
 			},
 		},
 		{
+			name:     "http_listen_with_timeout_expires",
+			flowName: "TimeoutMainFlow",
+			source: map[string]string{"timeoutmain.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutMainFlowSpec() {
+	data, err := prelude.HttpListenWithTimeout("POST", "/timeout_never", 1*time.Second)
+	var timedOut int = 0
+	if err != nil {
+		timedOut = 1
+	}
+	_ = data
+	_ = timedOut
+}
+`},
+			steps: []workerTestStep{
+				{sleep: 2 * time.Second, wantVars: map[string]any{"timedOut": 1}},
+			},
+		},
+		{
+			name:     "http_listen_with_timeout_success",
+			flowName: "TimeoutSuccessFlow",
+			source: map[string]string{"timeoutsuccess.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutSuccessFlowSpec() {
+	data, err := prelude.HttpListenWithTimeout("POST", "/timeout_ok", 60*time.Second)
+	var got int = 0
+	if err == nil {
+		got = 1
+	}
+	_ = data
+	_ = got
+}
+`},
+			steps: []workerTestStep{
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/timeout_ok",
+						body:       "hi",
+						wantStatus: 200,
+					},
+				},
+				{sleep: 1 * time.Second, wantVars: map[string]any{"got": 1}},
+			},
+		},
+		{
+			name:     "http_listen_excl_with_timeout_success",
+			flowName: "TimeoutExclSuccessFlow",
+			source: map[string]string{"timeoutexclok.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutExclSuccessFlowSpec() {
+	data, w, err := prelude.HttpListenExclWithTimeout(
+		"POST", "/timeout_excl_ok", 60*time.Second)
+	if err == nil {
+		w(201, data)
+	}
+	_ = data
+	_ = w
+	_ = err
+}
+`},
+			steps: []workerTestStep{
+				{
+					request: &httpRequest{
+						method:     "POST",
+						path:       "/timeout_excl_ok",
+						body:       "hello",
+						wantStatus: 201,
+						wantBody:   "hello",
+					},
+				},
+			},
+		},
+		{
+			name:     "http_listen_excl_with_timeout_expires",
+			flowName: "TimeoutExclMainFlow",
+			source: map[string]string{"timeoutexclmain.ds.go": `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutExclMainFlowSpec() {
+	data, w, err := prelude.HttpListenExclWithTimeout(
+		"POST", "/timeout_excl_never", 1*time.Second)
+	var timedOut int = 0
+	if err != nil {
+		timedOut = 1
+	}
+	_ = data
+	_ = w
+	_ = timedOut
+}
+`},
+			steps: []workerTestStep{
+				{sleep: 2 * time.Second, wantVars: map[string]any{"timedOut": 1}},
+			},
+		},
+		{
 			name:     "flow_function_call",
 			flowName: "CallerFlow",
 			source: map[string]string{

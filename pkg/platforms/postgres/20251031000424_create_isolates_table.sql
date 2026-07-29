@@ -14,6 +14,7 @@ CREATE TABLE isolates (
     source TEXT[] NOT NULL,
     context JSONB[] NOT NULL,
     events JSONB NOT NULL,
+    keys TEXT[] NOT NULL DEFAULT '{}',
     status isolate_status NOT NULL,
     error TEXT NOT NULL,
     lock INT NOT NULL DEFAULT -1,
@@ -56,22 +57,35 @@ CREATE INDEX idx_isolates_lock ON isolates (
 WHERE
 lock != -1;
 
--- Used by: timers(), requests(), serveRequest() with events @> containment
+-- Used by: timers(), requests(), serveRequest(), and the channel/waitGroup/mutex
+--          sync pollers, all with events @> containment
 -- GIN index on events JSONB array for fast containment queries
-CREATE INDEX idx_isolates_events ON isolates USING GIN (events)
+-- jsonb_path_ops: smaller and faster for @> containment (all consumers use @>)
+CREATE INDEX idx_isolates_events ON isolates USING GIN (events jsonb_path_ops)
 WHERE
     status = 'awaiting';
 
--- Used by: channelSends, channelRecvs, waitGroupAdds, waitGroupDones,
---          waitGroupWaits, mutexAcquires, mutexReleases
--- Query: candidates CTE filters WHERE status = 'awaiting' AND lock = -1
+-- Used by: the producer pollers (channelSends, waitGroupAdds, waitGroupDones,
+--          mutexReleases) candidates CTE, WHERE status = 'awaiting' AND lock = -1
 CREATE INDEX idx_isolates_awaiting_unlocked ON isolates (id)
 WHERE
     status = 'awaiting'
     AND
 lock = -1;
 
+-- Used by: the inverted waiter pollers (channelRecvs, waitGroupWaits,
+--          mutexAcquires) which drive from the ready side and probe waiters via
+--          keys @> ARRAY['<Type>:'||ready.id]. Holds one '<type>:<id>' key per
+--          id-bearing event, so the probe stays exact per event type.
+CREATE INDEX idx_isolates_keys ON isolates USING GIN (keys)
+WHERE
+    status = 'awaiting'
+    AND
+lock = -1;
+
 -- migrate:down
+DROP INDEX idx_isolates_keys;
+
 DROP INDEX idx_isolates_awaiting_unlocked;
 
 DROP INDEX idx_isolates_events;

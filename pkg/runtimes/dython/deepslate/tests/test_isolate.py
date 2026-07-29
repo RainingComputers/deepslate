@@ -18,7 +18,12 @@ from deepslate.blocks import (
     await_block,
     call,
 )
-from deepslate.types import TimerEvent, TimerEventNotify
+from deepslate.types import (
+    TimerEvent,
+    TimerEventNotify,
+    HttpListenEvent,
+    HttpListenEventNotify,
+)
 from deepslate.prelude import sleep_impl
 from deepslate.errors import DSError
 
@@ -157,6 +162,128 @@ from deepslate.errors import DSError
             ],
         ),
         IsolateTestCase(
+            name="await with notify",
+            prog=program(
+                body(
+                    0,
+                    await_block(
+                        1,
+                        [
+                            (
+                                lambda ctx: TimerEvent(id="timer1", expire=2000),
+                                lambda ctx, notify: (
+                                    ctx.set_var("triggered", True)
+                                    if cast(TimerEventNotify, notify).err is None
+                                    else None
+                                ),
+                            )
+                        ],
+                    ),
+                    sync(2, lambda ctx: ctx.set_var("done", True)),
+                ),
+                "",
+            ),
+            steps=[
+                IsolateTestStep(want_done=False, want_pc=0, want_events=1),
+                IsolateTestStep(
+                    notify=TimerEventNotify(targ=0, idx=0, err=None),
+                    want_done=True,
+                    want_pc=2,
+                    want_vars={"triggered": True, "done": True},
+                ),
+            ],
+        ),
+        IsolateTestCase(
+            name="await all first future fires",
+            prog=program(
+                body(
+                    0,
+                    await_block(
+                        1,
+                        [
+                            (
+                                lambda ctx: HttpListenEvent(method="POST", url="/listen"),
+                                lambda ctx, notify: (
+                                    ctx.set_var(
+                                        "result",
+                                        cast(
+                                            HttpListenEventNotify, notify
+                                        ).response.decode(),
+                                    )
+                                    if isinstance(notify, HttpListenEventNotify)
+                                    else None
+                                ),
+                            ),
+                            (
+                                lambda ctx: TimerEvent(id="listen-timeout", expire=5000),
+                                lambda ctx, notify: ctx.set_var("result", "timeout"),
+                            ),
+                        ],
+                    ),
+                    sync(2, lambda ctx: ctx.set_var("after", True)),
+                ),
+                "",
+            ),
+            steps=[
+                IsolateTestStep(want_done=False, want_pc=0, want_events=2),
+                IsolateTestStep(
+                    notify=HttpListenEventNotify(
+                        targ=0, idx=0, response=b"hello", err=None
+                    ),
+                    want_done=True,
+                    want_pc=2,
+                    want_events=0,
+                    want_vars={"result": "hello", "after": True},
+                ),
+            ],
+        ),
+        IsolateTestCase(
+            name="await all second future fires zero residue",
+            prog=program(
+                body(
+                    0,
+                    await_block(
+                        1,
+                        [
+                            (
+                                lambda ctx: HttpListenEvent(method="POST", url="/listen"),
+                                lambda ctx, notify: (
+                                    ctx.set_var(
+                                        "result",
+                                        cast(
+                                            HttpListenEventNotify, notify
+                                        ).response.decode(),
+                                    )
+                                    if isinstance(notify, HttpListenEventNotify)
+                                    else None
+                                ),
+                            ),
+                            (
+                                lambda ctx: TimerEvent(id="listen-timeout", expire=5000),
+                                lambda ctx, notify: (
+                                    ctx.set_var("result", "timeout")
+                                    if isinstance(notify, TimerEventNotify)
+                                    else None
+                                ),
+                            ),
+                        ],
+                    ),
+                    sync(2, lambda ctx: ctx.set_var("after", True)),
+                ),
+                "",
+            ),
+            steps=[
+                IsolateTestStep(want_done=False, want_pc=0, want_events=2),
+                IsolateTestStep(
+                    notify=TimerEventNotify(targ=0, idx=1, err=None),
+                    want_done=True,
+                    want_pc=2,
+                    want_events=0,
+                    want_vars={"result": "timeout", "after": True},
+                ),
+            ],
+        ),
+        IsolateTestCase(
             name="call does not advance pc",
             prog=program(
                 body(
@@ -180,34 +307,6 @@ from deepslate.errors import DSError
                 ),
                 IsolateTestStep(
                     want_done=False, want_pc=0, want_events=0, want_enter=True
-                ),
-            ],
-        ),
-        IsolateTestCase(
-            name="await with notify",
-            prog=program(
-                body(
-                    0,
-                    await_block(
-                        1,
-                        lambda ctx: TimerEvent(id="timer1", expire=2000),
-                        lambda ctx, notify: (
-                            ctx.set_var("triggered", True)
-                            if cast(TimerEventNotify, notify).err is None
-                            else None
-                        ),
-                    ),
-                    sync(2, lambda ctx: ctx.set_var("done", True)),
-                ),
-                "",
-            ),
-            steps=[
-                IsolateTestStep(want_done=False, want_pc=0, want_events=1),
-                IsolateTestStep(
-                    notify=TimerEventNotify(targ=0, idx=0, err=None),
-                    want_done=True,
-                    want_pc=2,
-                    want_vars={"triggered": True, "done": True},
                 ),
             ],
         ),
@@ -242,8 +341,12 @@ from deepslate.errors import DSError
                     0,
                     await_block(
                         1,
-                        lambda ctx: DSError("start failed"),
-                        lambda ctx, notify: None,
+                        [
+                            (
+                                lambda ctx: DSError("start failed"),
+                                lambda ctx, notify: None,
+                            )
+                        ],
                     ),
                 ),
                 "",
@@ -259,12 +362,16 @@ from deepslate.errors import DSError
                     0,
                     await_block(
                         1,
-                        lambda ctx: TimerEvent(id="timer2", expire=1000),
-                        lambda ctx, notify: (
-                            DSError("trigger failed")
-                            if cast(TimerEventNotify, notify).err is None
-                            else None
-                        ),
+                        [
+                            (
+                                lambda ctx: TimerEvent(id="timer2", expire=1000),
+                                lambda ctx, notify: (
+                                    DSError("trigger failed")
+                                    if cast(TimerEventNotify, notify).err is None
+                                    else None
+                                ),
+                            )
+                        ],
                     ),
                 ),
                 "",

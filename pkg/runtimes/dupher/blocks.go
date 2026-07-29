@@ -106,6 +106,14 @@ func Await(line int, start StartFunc, trigger TriggerFunc) AwaitBlock {
 	return AwaitBlock{line: line, futs: []Future{{start: start, trigger: trigger}}}
 }
 
+func NewFuture(start StartFunc, trigger TriggerFunc) Future {
+	return Future{start: start, trigger: trigger}
+}
+
+func AwaitAll(line int, futs ...Future) AwaitBlock {
+	return AwaitBlock{line: line, futs: futs}
+}
+
 func Sync(line int, stmt func(Context)) SyncBlock {
 	return SyncBlock{line: line, stmt: stmt}
 }

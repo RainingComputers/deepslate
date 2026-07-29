@@ -140,8 +140,12 @@ from deepslate.types import TimerEvent
                     0,
                     await_block(
                         1,
-                        lambda ctx: TimerEvent(id="test", expire=0),
-                        lambda ctx, notify: None,
+                        [
+                            (
+                                lambda ctx: TimerEvent(id="test", expire=0),
+                                lambda ctx, notify: None,
+                            )
+                        ],
                     ),
                 ),
                 "",

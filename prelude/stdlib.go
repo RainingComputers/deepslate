@@ -77,6 +77,130 @@ func HttpListenExclImpl(
 	)
 }
 
+//deepslate:block HttpListenWithTimeoutImpl
+func HttpListenWithTimeout(
+	method, url string,
+	timeout time.Duration,
+) ([]byte, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func HttpListenWithTimeoutImpl(
+	line int,
+	method func(Context) string,
+	url func(Context) string,
+	timeout func(Context) time.Duration,
+	ret func(Context, []byte, *string),
+) runtime.AwaitBlock {
+	return runtime.AwaitAll(
+		line,
+		runtime.NewFuture(
+			func(ctx Context) (platforms.Event, error) {
+				return platforms.HttpListenEvent{
+					Method: method(ctx),
+					Url:    url(ctx),
+				}, nil
+			},
+			func(ctx Context, notify platforms.EventNotify) error {
+				httpNotify, ok := notify.(platforms.HttpListenEventNotify)
+				if !ok {
+					return errors.New(
+						"invalid event notify type for HttpListenEvent",
+					)
+				}
+
+				ret(ctx, httpNotify.Response, nil)
+				return nil
+			},
+		),
+		runtime.NewFuture(
+			func(ctx Context) (platforms.Event, error) {
+				dur := timeout(ctx)
+				expire := dur.Milliseconds() + ctx.MillisNow()
+				key := "listen-timeout-" + dur.String() + "-" + ctx.GenKey()
+
+				return platforms.TimerEvent{
+					Id: key, Expire: uint64(expire),
+				}, nil
+			},
+			func(ctx Context, notify platforms.EventNotify) error {
+				_, ok := notify.(platforms.TimerEventNotify)
+				if !ok {
+					return errors.New(
+						"invalid event notify type for TimerEvent",
+					)
+				}
+
+				timedOut := "timeout"
+				ret(ctx, nil, &timedOut)
+				return nil
+			},
+		),
+	)
+}
+
+//deepslate:block HttpListenExclWithTimeoutImpl
+func HttpListenExclWithTimeout(
+	method, url string,
+	timeout time.Duration,
+) ([]byte, runtime.WriteRespFuncRef, error) {
+	panic("this is a stub function only to be used in .ds.go files")
+}
+
+func HttpListenExclWithTimeoutImpl(
+	line int,
+	method func(Context) string,
+	url func(Context) string,
+	timeout func(Context) time.Duration,
+	ret func(Context, []byte, runtime.WriteRespFuncRef, *string),
+) runtime.AwaitBlock {
+	return runtime.AwaitAll(
+		line,
+		runtime.NewFuture(
+			func(ctx Context) (platforms.Event, error) {
+				return platforms.HttpListenExclEvent{
+					Method: method(ctx),
+					Url:    url(ctx),
+				}, nil
+			},
+			func(ctx Context, notify platforms.EventNotify) error {
+				httpNotify, ok := notify.(platforms.HttpListenExclEventNotify)
+				if !ok {
+					return errors.New(
+						"invalid event notify type for HttpListenExclEvent",
+					)
+				}
+
+				ret(ctx, httpNotify.Response, httpNotify.Write, nil)
+				return nil
+			},
+		),
+		runtime.NewFuture(
+			func(ctx Context) (platforms.Event, error) {
+				dur := timeout(ctx)
+				expire := dur.Milliseconds() + ctx.MillisNow()
+				key := "listen-timeout-" + dur.String() + "-" + ctx.GenKey()
+
+				return platforms.TimerEvent{
+					Id: key, Expire: uint64(expire),
+				}, nil
+			},
+			func(ctx Context, notify platforms.EventNotify) error {
+				_, ok := notify.(platforms.TimerEventNotify)
+				if !ok {
+					return errors.New(
+						"invalid event notify type for TimerEvent",
+					)
+				}
+
+				timedOut := "timeout"
+				ret(ctx, nil, nil, &timedOut)
+				return nil
+			},
+		),
+	)
+}
+
 //deepslate:block HttpRequestImpl
 func HttpRequest(
 	method, url string,

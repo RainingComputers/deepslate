@@ -410,6 +410,11 @@ func (p Postgres) Update(
 			line = $5,
 			tick = $3,
 			events = $6::JSONB,
+			keys = COALESCE((
+				SELECT array_agg((ev.elem->>'type') || ':' || (ev.elem->>'id'))
+				FROM jsonb_array_elements($6::JSONB) AS ev(elem)
+				WHERE ev.elem->>'id' IS NOT NULL
+			), '{}'),
 			status = $7::isolate_status,
 			error = $8::TEXT,
 			context = $9::JSONB[],
@@ -495,6 +500,10 @@ func (p *Postgres) Listen(
 	return platformCh, nil
 }
 
+func (p *Postgres) Shutdown() {
+	clean(p.pool, p.id)
+}
+
 func spawnTxn(
 	pgTxn pgx.Tx,
 	pc []int,
@@ -535,12 +544,17 @@ func spawnTxn(
 			INSERT INTO isolates
 				(id, name, lang, pc, line, tick, program, source, context,
 				events, status, error,
-				created_at, updated_at)
+				created_at, updated_at, keys)
 			SELECT
 				$1, $2, $3, $4, $5, $6, $7, $8, $9::JSONB[],
 				$10::JSONB,
 				$11::isolate_status,
-				$12::TEXT, $13, $13
+				$12::TEXT, $13, $13,
+				COALESCE((
+					SELECT array_agg((ev.elem->>'type') || ':' || (ev.elem->>'id'))
+					FROM jsonb_array_elements($10::JSONB) AS ev(elem)
+					WHERE ev.elem->>'id' IS NOT NULL
+				), '{}')
 			ON CONFLICT (name) DO NOTHING
 			RETURNING id, name, lang, line, tick, program, source, context,
 				events, status, error,
@@ -1300,6 +1314,7 @@ func channelSends(
 				LIMIT 1
 			) e
 			WHERE i.status = 'awaiting' AND i.lock = -1
+				AND i.events @> '[{"type":"ChannelSendEvent"}]'
 			ORDER BY e.elem->>'id', i.id
 		),
 		locked AS (
@@ -1308,6 +1323,7 @@ func channelSends(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1350,7 +1366,8 @@ func channelSends(
 		func(row channelSendRow, pgTxn pgx.Tx) error {
 			err := updateWithTxn(pgTxn, `
 				UPDATE channels
-				SET buffer = array_prepend($2, buffer)
+				SET buffer = array_prepend($2, buffer),
+					seq = nextval('channel_activity_seq')
 				WHERE id = $1
 			`, row.ChannelID, row.SendValue)
 			if err != nil {
@@ -1379,21 +1396,20 @@ func channelRecvs(
 		p, platformCh, shutdownCtx, p.interval,
 
 		"channelRecvs", `
-		WITH candidates AS (
-			SELECT DISTINCT ON (e.channel_id)
-				i.id, e.channel_id AS sync_key
-			FROM isolates i,
-			LATERAL (
-				SELECT elem->>'id' AS channel_id
-				FROM jsonb_array_elements(i.events)
-					WITH ORDINALITY AS ev(elem, idx)
-				LEFT JOIN channels c ON c.id = elem->>'id'
-				WHERE elem->>'type' = 'ChannelRecvEvent'
-				ORDER BY (COALESCE(array_length(c.buffer, 1), 0) > 0) DESC, ev.idx
-				LIMIT 1
-			) e
+		WITH ready AS (
+			SELECT id FROM channels
+			WHERE cardinality(buffer) > 0
+			ORDER BY seq DESC
+			LIMIT $2
+		),
+		candidates AS (
+			SELECT DISTINCT ON (ready.id)
+				i.id, ready.id AS sync_key
+			FROM ready
+			JOIN isolates i
+				ON i.keys @> ARRAY['ChannelRecvEvent:' || ready.id]
 			WHERE i.status = 'awaiting' AND i.lock = -1
-			ORDER BY e.channel_id, i.id
+			ORDER BY ready.id, i.id
 		),
 		locked AS (
 			UPDATE isolates
@@ -1401,6 +1417,7 @@ func channelRecvs(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1498,6 +1515,7 @@ func waitGroupAdds(
 				LIMIT 1
 			) e
 			WHERE i.status = 'awaiting' AND i.lock = -1
+				AND i.events @> '[{"type":"WaitGroupAddEvent"}]'
 			ORDER BY e.elem->>'id', i.id
 		),
 		locked AS (
@@ -1506,6 +1524,7 @@ func waitGroupAdds(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1586,6 +1605,7 @@ func waitGroupDones(
 				LIMIT 1
 			) e
 			WHERE i.status = 'awaiting' AND i.lock = -1
+				AND i.events @> '[{"type":"WaitGroupDoneEvent"}]'
 			ORDER BY e.elem->>'id', i.id
 		),
 		locked AS (
@@ -1594,6 +1614,7 @@ func waitGroupDones(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1664,17 +1685,14 @@ func waitGroupWaits(
 
 		"waitGroupWaits", `
 		WITH candidates AS (
-			SELECT DISTINCT ON (e.elem->>'id')
-				i.id, e.elem->>'id' AS sync_key
-			FROM isolates i,
-			LATERAL (
-				SELECT e.elem FROM jsonb_array_elements(i.events)
-					AS e(elem)
-				WHERE e.elem->>'type' = 'WaitGroupWaitEvent'
-				LIMIT 1
-			) e
-			WHERE i.status = 'awaiting' AND i.lock = -1
-			ORDER BY e.elem->>'id', i.id
+			SELECT DISTINCT ON (wg.id)
+				i.id, wg.id AS sync_key
+			FROM wait_groups wg
+			JOIN isolates i
+				ON i.keys @> ARRAY['WaitGroupWaitEvent:' || wg.id]
+			WHERE wg.value = 0
+				AND i.status = 'awaiting' AND i.lock = -1
+			ORDER BY wg.id, i.id
 		),
 		locked AS (
 			UPDATE isolates
@@ -1682,6 +1700,7 @@ func waitGroupWaits(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1751,17 +1770,14 @@ func mutexAcquires(
 
 		"mutexAcquires", `
 		WITH candidates AS (
-			SELECT DISTINCT ON (e.elem->>'id')
-				i.id, e.elem->>'id' AS sync_key
-			FROM isolates i,
-			LATERAL (
-				SELECT e.elem FROM jsonb_array_elements(i.events)
-					AS e(elem)
-				WHERE e.elem->>'type' = 'MutexAcquireEvent'
-				LIMIT 1
-			) e
-			WHERE i.status = 'awaiting' AND i.lock = -1
-			ORDER BY e.elem->>'id', i.id
+			SELECT DISTINCT ON (m.id)
+				i.id, m.id AS sync_key
+			FROM mutexes m
+			JOIN isolates i
+				ON i.keys @> ARRAY['MutexAcquireEvent:' || m.id]
+			WHERE m.value = false
+				AND i.status = 'awaiting' AND i.lock = -1
+			ORDER BY m.id, i.id
 		),
 		locked AS (
 			UPDATE isolates
@@ -1769,6 +1785,7 @@ func mutexAcquires(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)
@@ -1857,6 +1874,7 @@ func mutexReleases(
 				LIMIT 1
 			) e
 			WHERE i.status = 'awaiting' AND i.lock = -1
+				AND i.events @> '[{"type":"MutexReleaseEvent"}]'
 			ORDER BY e.elem->>'id', i.id
 		),
 		locked AS (
@@ -1865,6 +1883,7 @@ func mutexReleases(
 			WHERE id IN (
 				SELECT i.id FROM isolates i
 				JOIN candidates c ON i.id = c.id
+				WHERE i.lock = -1
 				FOR UPDATE SKIP LOCKED
 				LIMIT $2
 			)

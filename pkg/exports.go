@@ -53,6 +53,12 @@ func BodyLabeled(line int, label string, stmts ...Block) BodyLabeledBlock {
 func Await(line int, start StartFunc, trigger TriggerFunc) AwaitBlock {
 	return runtime.Await(line, start, trigger)
 }
+func NewFuture(start StartFunc, trigger TriggerFunc) Future {
+	return runtime.NewFuture(start, trigger)
+}
+func AwaitAll(line int, futs ...Future) AwaitBlock {
+	return runtime.AwaitAll(line, futs...)
+}
 func Sync(line int, stmt func(Context)) SyncBlock { return runtime.Sync(line, stmt) }
 func Ret(line int, stmt func(Context)) RetBlock   { return runtime.Ret(line, stmt) }
 func If(line int, expr func(Context) bool, yes Block, no Block) IfBlock {

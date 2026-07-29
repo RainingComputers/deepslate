@@ -182,6 +182,73 @@ func EchoExcl() ds.ProgramBlock {
 `,
 		},
 		{
+			name: "http listen with timeout",
+			input: `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutListen() {
+	data, err := prelude.HttpListenWithTimeout("POST", "/listen", 5*time.Second)
+	_ = data
+	_ = err
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+func TimeoutListen() ds.ProgramBlock {
+	return ds.Program(ds.Body(8,
+		prelude.HttpListenWithTimeoutImpl(9, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "/listen" }, func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }, func(ctx ds.Context, value0 []byte, value1 *string) { ctx.SetVar("__temp_21_0__", (value0)); ctx.SetVar("__temp_21_1__", (value1)) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_21_0__"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_21_1__"))) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+	), <input>, "TimeoutListen")
+}
+`,
+		},
+		{
+			name: "http listen excl with timeout",
+			input: `package main
+
+import (
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+
+func TimeoutExcl() {
+	data, w, err := prelude.HttpListenExclWithTimeout("POST", "/excl", 5*time.Second)
+	_ = data
+	_ = w
+	_ = err
+}
+`,
+			want: `package main
+import (
+	ds "github.com/RainingComputers/deepslate/pkg"
+	"github.com/RainingComputers/deepslate/prelude"
+	"time"
+)
+func TimeoutExcl() ds.ProgramBlock {
+	return ds.Program(ds.Body(8,
+		prelude.HttpListenExclWithTimeoutImpl(9, func(ctx ds.Context) string { return "POST" }, func(ctx ds.Context) string { return "/excl" }, func(ctx ds.Context) time.Duration { return ((5) * (time.Second)) }, func(ctx ds.Context, value0 []byte, value1 ds.WriteRespFuncRef, value2 *string) { ctx.SetVar("__temp_23_0__", (value0)); ctx.SetVolatileVar("__temp_23_1__", (value1)); ctx.SetVar("__temp_23_2__", (value2)) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("data", (ds.GetVar[[]byte](ctx, "__temp_23_0__"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVolatileVar("w", (ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "__temp_23_1__"))) }),
+		ds.Sync(9, func(ctx ds.Context) { ctx.SetVar("err", (ds.GetError(ctx, "__temp_23_2__"))) }),
+		ds.Sync(10, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetVar[[]byte](ctx, "data"))) }),
+		ds.Sync(11, func(ctx ds.Context) { ctx.SetVolatileVar("_", (ds.GetVolatileVar[ds.WriteRespFuncRef](ctx, "w"))) }),
+		ds.Sync(12, func(ctx ds.Context) { ctx.SetVar("_", (ds.GetError(ctx, "err"))) }),
+	), <input>, "TimeoutExcl")
+}
+`,
+		},
+		{
 			name: "json marshal and unmarshal",
 			input: `package main
 

@@ -175,8 +175,11 @@ def body_labeled(line: int, label: str, *stmts: Block) -> BodyLabeledBlock:
     return BodyLabeledBlock(label=label, line=line, stmts=list(stmts))
 
 
-def await_block(line: int, start: StartFunc, trigger: TriggerFunc) -> AwaitBlock:
-    return AwaitBlock(futs=[Future(start=start, trigger=trigger)], line=line)
+def await_block(line: int, futs: list[tuple[StartFunc, TriggerFunc]]) -> AwaitBlock:
+    return AwaitBlock(
+        futs=[Future(start=start, trigger=trigger) for start, trigger in futs],
+        line=line,
+    )
 
 
 def sync(line: int, stmt: Callable[[Context], None]) -> SyncBlock:
@@ -215,7 +218,7 @@ def impure(
         stmt(ctx)
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def sub_program(
@@ -245,7 +248,7 @@ def sub_program(
             return DSError("invalid event notify type for SpawnEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
@@ -261,7 +264,7 @@ def chan(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
             return DSError("invalid event notify type for ChannelCreateEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def _unwrap_err(type_: Any) -> Any:
@@ -312,7 +315,7 @@ def send(
             return DSError("invalid event notify type for ChannelSendEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def call(
@@ -403,7 +406,7 @@ def recv(
         ret(ctx, _decode_chan_val(notify.value, type_))
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def wait_group(
@@ -423,7 +426,7 @@ def wait_group(
             return DSError("invalid event notify type for WaitGroupCreateEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def wait_group_add(
@@ -439,7 +442,7 @@ def wait_group_add(
             return DSError("invalid event notify type for WaitGroupAddEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def done(line: int, id: Callable[[Context], str]) -> AwaitBlock:
@@ -451,7 +454,7 @@ def done(line: int, id: Callable[[Context], str]) -> AwaitBlock:
             return DSError("invalid event notify type for WaitGroupDoneEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def wait(line: int, id: Callable[[Context], str]) -> AwaitBlock:
@@ -463,7 +466,7 @@ def wait(line: int, id: Callable[[Context], str]) -> AwaitBlock:
             return DSError("invalid event notify type for WaitGroupWaitEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def mutex(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
@@ -479,7 +482,7 @@ def mutex(line: int, ret: Callable[[Context, str], None]) -> AwaitBlock:
             return DSError("invalid event notify type for MutexCreateEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def acquire(line: int, id: Callable[[Context], str]) -> AwaitBlock:
@@ -491,7 +494,7 @@ def acquire(line: int, id: Callable[[Context], str]) -> AwaitBlock:
             return DSError("invalid event notify type for MutexAcquireEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def release(line: int, id: Callable[[Context], str]) -> AwaitBlock:
@@ -503,7 +506,7 @@ def release(line: int, id: Callable[[Context], str]) -> AwaitBlock:
             return DSError("invalid event notify type for MutexReleaseEvent")
         return None
 
-    return await_block(line, _start, _trigger)
+    return await_block(line, [(_start, _trigger)])
 
 
 def program(body_blk: Block, source: str, name: str = "") -> ProgramBlock:

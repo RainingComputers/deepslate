@@ -125,6 +125,38 @@ def echo_excl() -> ds.ProgramBlock:
 `,
 		},
 		{
+			name: "http listen with timeout",
+			input: `async def timeout_listen() -> None:
+    data: bytes | DSError
+    data = await http_listen_with_timeout("POST", "/listen", 5.0)
+    _ = data
+`,
+			want: `from deepslate import blocks as ds
+def timeout_listen() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("data", (b""))),
+        http_listen_with_timeout.impl(3, lambda ctx: "POST", lambda ctx: "/listen", lambda ctx: 5.0, lambda ctx, value: (ctx.set_var("__temp_20_0__", (value)))),
+        ds.sync(3, lambda ctx: ctx.set_var("data", (ctx.get_var("__temp_20_0__", bytes)))),
+        ds.sync(4, lambda ctx: ctx.set_var("_", (ctx.get_var("data", bytes))))), <input>, "timeout_listen")
+`,
+		},
+		{
+			name: "http listen excl with timeout",
+			input: `async def timeout_excl() -> None:
+    handle: HttpListenExclHandle | DSError
+    handle = await http_listen_excl_with_timeout("POST", "/excl", 5.0)
+    _ = handle
+`,
+			want: `from deepslate import blocks as ds
+def timeout_excl() -> ds.ProgramBlock:
+    return ds.program(ds.body(8,
+        ds.sync(2, lambda ctx: ctx.set_var("handle", (None))),
+        http_listen_excl_with_timeout.impl(3, lambda ctx: "POST", lambda ctx: "/excl", lambda ctx: 5.0, lambda ctx, value: (ctx.set_volatile_var("__temp_20_0__", (value)))),
+        ds.sync(3, lambda ctx: ctx.set_volatile_var("handle", (ctx.get_volatile_var("__temp_20_0__")))),
+        ds.sync(4, lambda ctx: ctx.set_volatile_var("_", (ctx.get_volatile_var("handle"))))), <input>, "timeout_excl")
+`,
+		},
+		{
 			name: "json marshal and unmarshal",
 			input: `async def json_operations() -> None:
     data: list[int] = [1, 2, 3]

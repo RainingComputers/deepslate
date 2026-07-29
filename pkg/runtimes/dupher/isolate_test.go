@@ -190,6 +190,99 @@ func TestIsolate(t *testing.T) {
 			},
 		},
 		{
+			name: "await all first future fires",
+			prog: runtime.Program(runtime.Body(0,
+				runtime.AwaitAll(1,
+					runtime.NewFuture(
+						func(ctx runtime.Context) (platforms.Event, error) {
+							return platforms.HttpListenEvent{
+								Method: "POST", Url: "/listen",
+							}, nil
+						},
+						func(ctx runtime.Context, notify platforms.EventNotify) error {
+							n, ok := notify.(platforms.HttpListenEventNotify)
+							if ok {
+								ctx.SetVar("result", string(n.Response))
+							}
+							return nil
+						},
+					),
+					runtime.NewFuture(
+						func(ctx runtime.Context) (platforms.Event, error) {
+							return platforms.TimerEvent{
+								Id: "listen-timeout", Expire: 5000,
+							}, nil
+						},
+						func(ctx runtime.Context, notify platforms.EventNotify) error {
+							ctx.SetVar("result", "timeout")
+							return nil
+						},
+					),
+				),
+				runtime.Sync(2, func(ctx runtime.Context) { ctx.SetVar("after", true) }),
+			), "", ""),
+			steps: []isolateTestStep{
+				{wantDone: false, wantPC: 0, wantEvents: 2},
+				{
+					notify: platforms.HttpListenEventNotify{
+						Targ: 0, Idx: 0, Response: []byte("hello"),
+					},
+					wantDone:   true,
+					wantPC:     2,
+					wantEvents: 0,
+					wantVars:   map[string]any{"result": "hello", "after": true},
+				},
+			},
+		},
+		{
+			name: "await all second future fires zero residue",
+			prog: runtime.Program(runtime.Body(0,
+				runtime.AwaitAll(1,
+					runtime.NewFuture(
+						func(ctx runtime.Context) (platforms.Event, error) {
+							return platforms.HttpListenEvent{
+								Method: "POST", Url: "/listen",
+							}, nil
+						},
+						func(ctx runtime.Context, notify platforms.EventNotify) error {
+							n, ok := notify.(platforms.HttpListenEventNotify)
+							if ok {
+								ctx.SetVar("result", string(n.Response))
+							}
+							return nil
+						},
+					),
+					runtime.NewFuture(
+						func(ctx runtime.Context) (platforms.Event, error) {
+							return platforms.TimerEvent{
+								Id: "listen-timeout", Expire: 5000,
+							}, nil
+						},
+						func(ctx runtime.Context, notify platforms.EventNotify) error {
+							_, ok := notify.(platforms.TimerEventNotify)
+							if ok {
+								ctx.SetVar("result", "timeout")
+							}
+							return nil
+						},
+					),
+				),
+				runtime.Sync(2, func(ctx runtime.Context) { ctx.SetVar("after", true) }),
+			), "", ""),
+			steps: []isolateTestStep{
+				{wantDone: false, wantPC: 0, wantEvents: 2},
+				{
+					notify: platforms.TimerEventNotify{
+						Targ: 0, Idx: 1,
+					},
+					wantDone:   true,
+					wantPC:     2,
+					wantEvents: 0,
+					wantVars:   map[string]any{"result": "timeout", "after": true},
+				},
+			},
+		},
+		{
 			name: "call does not advance pc",
 			prog: runtime.Program(runtime.Body(0,
 				runtime.Call(
