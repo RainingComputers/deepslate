@@ -8,6 +8,7 @@ from typing import Any, Callable, TypeVar, Union, get_args, get_origin
 
 from deepslate import blocks, dpslio
 from deepslate.errors import DSError
+from deepslate.serde import Struct
 from deepslate.types import Context, FuncMetadata, FuncMetadataOptional, FuncType
 
 
@@ -303,6 +304,18 @@ def _dython_types(
     return result, ""
 
 
+def _is_pydantic_model(annotation: Any) -> bool:
+    return hasattr(annotation, "model_validate") and hasattr(annotation, "model_fields")
+
+
+def _is_user_struct_type(annotation: Any) -> bool:
+    return (
+        dataclasses.is_dataclass(annotation)
+        or issubclass(annotation, Struct)
+        or _is_pydantic_model(annotation)
+    )
+
+
 def _dython_type(
     annotation: Any, allow_any: bool = True, allow_sync_primitives: bool = False
 ) -> tuple[str, str]:
@@ -372,12 +385,10 @@ def _dython_type(
         if annotation is dpslio.WaitGroup:
             return "ds.WgRef", ""
 
-    if inspect.isclass(annotation) and dataclasses.is_dataclass(annotation):
+    if inspect.isclass(annotation) and _is_user_struct_type(annotation):
         type_params: tuple[Any, ...] = getattr(annotation, "__type_params__", ())
         if len(type_params) > 0:
-            return "", (
-                f"dataclass {annotation.__name__}" " must not have type parameters"
-            )
+            return "", (f"type {annotation.__name__}" " must not have type parameters")
 
         return annotation.__name__, ""
 

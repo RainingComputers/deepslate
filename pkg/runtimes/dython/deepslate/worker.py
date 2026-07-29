@@ -2,10 +2,9 @@ from typing import Callable, Any
 import logging
 import threading
 
-import msgspec
-
 from deepslate import libdpsl
 from deepslate.blocks import ProgramBlock
+from deepslate.serde import msgpack_decode
 from deepslate.types import (
     Context,
     Event,
@@ -303,11 +302,11 @@ def spawn_workers(
 
     def get_fn(name: str, var_name: str) -> Any:
         result_bytes = libdpsl.platform_get_var(platform_handle, name, var_name)
-        return msgspec.msgpack.decode(result_bytes)
+        return msgpack_decode(result_bytes)
 
     def trace_fn(name: str) -> list[dict[str, Any]]:
         result_bytes = libdpsl.platform_get_trace(platform_handle, name)
-        return msgspec.msgpack.decode(result_bytes)
+        return msgpack_decode(result_bytes)
 
     listen_handle = libdpsl.platform_listen(platform_handle, parallelism, spawn_child_fn)
 

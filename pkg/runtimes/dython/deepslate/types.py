@@ -2,13 +2,9 @@ from enum import IntEnum
 from typing import Protocol, Any, Optional
 from dataclasses import dataclass, field
 
-import msgspec
-
 from deepslate.context import Context
 from deepslate.errors import DSError
-
-msgpack_encoder = msgspec.msgpack.Encoder()
-msgpack_decoder = msgspec.msgpack.Decoder()
+from deepslate.serde import msgpack_encode, msgpack_decode
 
 
 class Event(Protocol):
@@ -418,7 +414,7 @@ def _inter_context(vars_: dict[str, Any]) -> NormContext:
         elif value is None:
             nctx.errors[name] = None
         else:
-            data = msgpack_encoder.encode(value)
+            data = msgpack_encode(value)
             nctx.structs[name] = data
 
     return nctx
@@ -708,11 +704,11 @@ def _uninter_event_notify(
 
 
 def ser_int_list(values: list[int]) -> bytes:
-    return msgpack_encoder.encode(values)
+    return msgpack_encode(values)
 
 
 def ser_str_list(values: list[str]) -> bytes:
-    return msgpack_encoder.encode(values)
+    return msgpack_encode(values)
 
 
 def ser_ctx(ctx: Context) -> bytes:
@@ -732,14 +728,14 @@ def ser_ctx(ctx: Context) -> bytes:
         "structs": nctx.structs,
     }
 
-    return msgpack_encoder.encode(data)
+    return msgpack_encode(data)
 
 
 def deser_ctx(data: bytes) -> Context:
     if len(data) == 0:
         return Context()
 
-    raw = msgpack_decoder.decode(data)
+    raw = msgpack_decode(data)
 
     nctx = NormContext(
         ints=raw.get("ints", {}),
@@ -757,13 +753,13 @@ def deser_ctx(data: bytes) -> Context:
 
 
 def ser_ctx_list(ctxs: list[Context]) -> bytes:
-    return msgpack_encoder.encode([ser_ctx(ctx) for ctx in ctxs])
+    return msgpack_encode([ser_ctx(ctx) for ctx in ctxs])
 
 
 def deser_ctx_list(data: bytes) -> list[Context]:
     return [
         deser_ctx(ctx_bytes) if ctx_bytes else Context()
-        for ctx_bytes in msgpack_decoder.decode(data)
+        for ctx_bytes in msgpack_decode(data)
     ]
 
 
@@ -802,7 +798,7 @@ def ser_events(events: list[Event]) -> bytes:
 
         data.append(d)
 
-    return msgpack_encoder.encode(data)
+    return msgpack_encode(data)
 
 
 class FuncType(IntEnum):
@@ -830,7 +826,7 @@ class FuncMetadataOptional:
 
 
 def ser_func_metadata_optional(meta: FuncMetadataOptional) -> bytes:
-    return msgpack_encoder.encode(
+    return msgpack_encode(
         {
             "ok": meta.ok,
             "metadata": (
@@ -863,7 +859,7 @@ def deser_notification(
     list[Context],
     EventNotify | None,
 ]:
-    raw = msgpack_decoder.decode(data)
+    raw = msgpack_decode(data)
 
     notify_raw = raw.get("notify")
     notify_union: EventNotifyUnion | None = None

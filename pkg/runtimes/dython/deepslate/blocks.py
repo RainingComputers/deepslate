@@ -1,9 +1,8 @@
 from typing import Protocol, Callable, Any, Union, get_origin, get_args
 from dataclasses import dataclass
 
-import msgspec
-
 from deepslate.errors import DSError
+from deepslate.serde import msgpack_encode, msgpack_decode, Struct, Raw
 from deepslate.types import (
     CheckpointEvent,
     SpawnEvent,
@@ -56,7 +55,7 @@ class WriteRespFuncRef(Protocol):
     def __call__(self, status: int, data: bytes) -> None: ...
 
 
-class HttpListenExclHandle(msgspec.Struct):
+class HttpListenExclHandle(Struct):
     body: bytes
     write: WriteRespFuncRef
 
@@ -283,20 +282,20 @@ def _unwrap_err(type_: Any) -> Any:
 
 
 def _decode_chan_val(data: bytes, type_: Any) -> Any:
-    is_error, body = msgspec.msgpack.decode(data, type=tuple[bool, msgspec.Raw])
+    is_error, body = msgpack_decode(data, tuple[bool, Raw])
     if is_error:
-        return DSError(msgspec.msgpack.decode(body, type=str))
+        return DSError(msgpack_decode(body, str))
 
     stripped = _unwrap_err(type_)
     origin = get_origin(stripped)
-    return msgspec.msgpack.decode(body, type=origin if origin else stripped)
+    return msgpack_decode(body, origin if origin else stripped)
 
 
 def _encode_chan_val(value: Any) -> bytes:
     if isinstance(value, DSError):
-        return msgspec.msgpack.encode((True, value.message))
+        return msgpack_encode((True, value.message))
 
-    return msgspec.msgpack.encode((False, value))
+    return msgpack_encode((False, value))
 
 
 def send(

@@ -1,9 +1,9 @@
 from typing import Any, Callable
 from datetime import timedelta
-import msgspec
 
 from deepslate import libdpsl
 from deepslate.constants import _STUB_MSG
+from deepslate.serde import json_encode, json_decode
 
 from deepslate.blocks import (
     AwaitBlock,
@@ -27,9 +27,6 @@ from deepslate.types import (
     HttpListenExclEventNotify,
     TimerEventNotify,
 )
-
-json_encoder = msgspec.json.Encoder()
-json_decoder = msgspec.json.Decoder()
 
 
 def http_listen_impl(
@@ -283,7 +280,7 @@ def json_marshal_impl(
         v = value(ctx)
 
         try:
-            ret_fn(ctx, json_encoder.encode(v))
+            ret_fn(ctx, json_encode(v))
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 
@@ -305,7 +302,7 @@ def json_unmarshal_impl[T](
         bytes_data = data(ctx)
 
         try:
-            ret_fn(ctx, msgspec.json.decode(bytes_data, type=tparam))
+            ret_fn(ctx, json_decode(bytes_data, tparam))
         except Exception as e:
             ret_fn(ctx, DSError(str(e), error=e))
 

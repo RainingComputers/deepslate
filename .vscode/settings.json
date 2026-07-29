@@ -75,6 +75,7 @@
     "pthread",
     "pybindgen",
     "pycache",
+    "pydantic",
     "pylib",
     "pypiwheel",
     "pytest",

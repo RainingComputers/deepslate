@@ -2,6 +2,9 @@ import types
 from dataclasses import dataclass
 from typing import Any, Callable, TypeVar
 
+import msgspec
+import pydantic
+
 from deepslate import dpslio
 from deepslate.blocks import SyncBlock
 from deepslate.imports import (
@@ -449,6 +452,34 @@ def test_pure_dataclass_param_and_return() -> None:
     assert func.metadata.err == ""
     assert func.metadata.args == ["MyData"]
     assert func.metadata.ret == "MyData"
+
+
+def test_pure_struct_param_and_return() -> None:
+    class MyStruct(msgspec.Struct):
+        x: int
+        y: str
+
+    @pure
+    def func(data: MyStruct) -> MyStruct:
+        return data
+
+    assert func.metadata.err == ""
+    assert func.metadata.args == ["MyStruct"]
+    assert func.metadata.ret == "MyStruct"
+
+
+def test_pure_pydantic_param_and_return() -> None:
+    class MyModel(pydantic.BaseModel):
+        x: int
+        y: str
+
+    @pure
+    def func(data: MyModel) -> MyModel:
+        return data
+
+    assert func.metadata.err == ""
+    assert func.metadata.args == ["MyModel"]
+    assert func.metadata.ret == "MyModel"
 
 
 def test_pure_any_param() -> None:

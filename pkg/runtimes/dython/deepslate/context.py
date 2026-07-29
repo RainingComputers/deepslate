@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import uuid
 import time
 
-import msgspec
+from deepslate.serde import msgpack_decode
 
 
 @dataclass
@@ -33,7 +33,7 @@ class Context:
             raise NameError(f"variable '{name}' is not defined")
 
         origin = get_origin(tparam)
-        value: Any = msgspec.msgpack.decode(data, type=origin if origin else tparam)
+        value: Any = msgpack_decode(data, origin if origin else tparam)
 
         self.vars[name] = value
 
